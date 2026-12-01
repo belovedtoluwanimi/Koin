@@ -3,6 +3,12 @@ import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
+/** Postgres error code (Drizzle wraps driver errors; the code is on `cause`). */
+function pgCode(e: unknown): string {
+  const err = e as { code?: string; cause?: { code?: string } };
+  return err?.cause?.code ?? err?.code ?? "unknown";
+}
+
 /**
  * Health check for uptime monitors and deployment debugging.
  * Reports only a status category and an error code — never messages,
@@ -22,7 +28,7 @@ export async function GET() {
     const { db } = await import("@/server/db");
     await db().execute(sql`select 1`);
   } catch (e) {
-    const code = (e as { code?: string }).code ?? "unknown";
+    const code = pgCode(e);
     return NextResponse.json({ status: "error", database: "unreachable", code }, { status: 503, headers });
   }
   try {
@@ -30,7 +36,7 @@ export async function GET() {
     const rows = await db().execute<{ n: number }>(sql`select count(*)::int as n from permissions`);
     if (!Number(rows[0]?.n)) return NextResponse.json({ status: "error", database: "not_seeded_reference_data" }, { status: 503, headers });
   } catch (e) {
-    const code = (e as { code?: string }).code ?? "unknown";
+    const code = pgCode(e);
     return NextResponse.json({ status: "error", database: code === "42P01" ? "not_migrated" : "query_failed", code }, { status: 503, headers });
   }
   return NextResponse.json({ status: "ok", database: "ok" }, { headers });
