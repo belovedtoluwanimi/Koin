@@ -244,7 +244,7 @@ npm run build && npm run test:e2e         # 18 Playwright tests (desktop + Pixel
 ## Deployment (Vercel + Neon)
 
 1. Create a Neon project. Use the **pooled** connection string for `DATABASE_URL`, and the direct (unpooled) string when running migrations.
-2. Run migrations from your machine or CI: `DATABASE_URL=<direct url> npm run db:migrate`. The script enables `pg_trgm` and `citext`, applies the schema and RLS, and syncs the permission catalog and plans.
+2. Migrations run automatically on every Vercel deploy (the `vercel-build` script runs `scripts/migrate.ts` before `next build`, using `DATABASE_URL_UNPOOLED` when present). It enables `pg_trgm` and `citext`, applies the schema and RLS, and syncs the permission catalog and plans; already-applied migrations are skipped. To run it by hand: `DATABASE_URL=<direct url> npm run db:migrate`.
 3. Import the repo into Vercel and set `DATABASE_URL`, `NEXT_PUBLIC_APP_URL`, `ENCRYPTION_KEY`, `CRON_SECRET` (and optionally `RESEND_API_KEY`, `EMAIL_FROM`, `WHATSAPP_WEBHOOK_VERIFY_TOKEN`). Set `DATABASE_POOL_MAX=3`.
 4. Deploy. `vercel.json` registers a daily cron job (Hobby-compatible; see [Background jobs](#background-jobs) for more frequent options).
 5. Optional: `npm run db:seed` against a staging database for demos. Don't seed production.

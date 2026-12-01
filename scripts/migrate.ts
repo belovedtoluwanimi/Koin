@@ -7,9 +7,11 @@ import postgres from "postgres";
 import { syncReferenceData } from "./reference-data";
 
 async function main() {
-  const url = process.env.DATABASE_URL;
+  // Prefer the direct (unpooled) connection for DDL. Vercel's Neon integration
+  // provides it as DATABASE_URL_UNPOOLED; otherwise fall back to DATABASE_URL.
+  const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
-  const client = postgres(url, { max: 1, onnotice: () => {} });
+  const client = postgres(url, { max: 1, onnotice: () => {}, prepare: !/pooler|pgbouncer/i.test(url) });
   await client`CREATE EXTENSION IF NOT EXISTS pg_trgm`.catch(() => {});
   await client`CREATE EXTENSION IF NOT EXISTS citext`.catch(() => {});
   await migrate(drizzle(client), { migrationsFolder: "./drizzle" });
