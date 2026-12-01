@@ -1,0 +1,735 @@
+import "server-only";
+import { and, asc, count, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Ctx } from "@/server/authz/context";
+import { q } from "@/server/db/sql";
+import type { Tx } from "@/server/db";
+import {
+  automations,
+  followUpStages,
+  followUpTasks,
+  followUps,
+  organizationMemberships,
+  people,
+  rolePermissions,
+  roles,
+  users,
+  type AutomationStep,
+} from "@/server/db/schema";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
+import { recordActivity } from "./activity";
+import { enqueueJob } from "./jobs";
+import { sendTemplateByKey } from "./messaging";
+import { notify } from "./notifications";
+import { assertTeamMember, createPerson, displayName, findPersonOrThrow, personInput, phoneSchema } from "./people";
+
+const uuid = z.uuid();
+const ensureId = (id: string, what = "that") => {
+  if (!uuid.safeParse(id).success) throw new NotFoundError(`We couldn't find ${what}.`);
+};
+
+/* ─────────────────────────── Stages ─────────────────────────── */
+
+export async function listStages(ctx: Ctx, tx?: Tx) {
+  const q = (t: Tx) =>
+    t.select().from(followUpStages).where(eq(followUpStages.organizationId, ctx.orgId)).orderBy(asc(followUpStages.position));
+  return tx ? q(tx) : ctx.run(q);
+}
+
+export async function saveStages(ctx: Ctx, stages: { id?: string; name: string }[]) {
+  ctx.require("organization.manage");
+  const clean = stages.map((s) => ({ ...s, name: s.name.trim().slice(0, 60) })).filter((s) => s.name);
+  if (clean.length < 2) throw new ValidationError("A journey needs at least two stages.");
+  await ctx.run(async (tx) => {
+    const existing = await listStages(ctx, tx);
+    const keep = new Set(clean.map((s) => s.id).filter(Boolean));
+    for (const [i, s] of clean.entries()) {
+      const isFinal = i === clean.length - 1;
+      if (s.id && existing.some((e) => e.id === s.id)) {
+        await tx
+          .update(followUpStages)
+          .set({ name: s.name, position: i, isFinal })
+          .where(and(eq(followUpStages.id, s.id), eq(followUpStages.organizationId, ctx.orgId)));
+      } else {
+        await tx.insert(followUpStages).values({ organizationId: ctx.orgId, name: s.name, position: i, isFinal });
+      }
+    }
+    for (const e of existing.filter((e) => !keep.has(e.id))) {
+      const [inUse] = await tx.select({ n: count() }).from(followUps).where(eq(followUps.stageId, e.id));
+      if ((inUse?.n ?? 0) > 0) throw new ValidationError(`"${e.name}" still has people in it. Move them before removing the stage.`);
+      await tx.delete(followUpStages).where(and(eq(followUpStages.id, e.id), eq(followUpStages.organizationId, ctx.orgId)));
+    }
+  });
+}
+
+/* ─────────────────────────── Visitors ─────────────────────────── */
+
+export const visitorInput = z.object({
+  firstName: z.string().trim().min(1, "First name is required").max(80),
+  lastName: z.string().trim().max(80).default(""),
+  email: personInput.shape.email,
+  phone: phoneSchema.nullish(),
+  visitDate: z
+    .string()
+    .trim()
+    .refine((v) => !Number.isNaN(Date.parse(v)), "Enter a valid date")
+    .optional(),
+  source: z.enum(["manual", "public_form", "qr", "event", "website", "whatsapp", "import"]).default("manual"),
+  howHeard: z.string().trim().max(200).nullish(),
+  wantsContact: z.boolean().default(true),
+  wantsGroup: z.boolean().default(false),
+  whatsappOptIn: z.boolean().default(false),
+  assignedToId: z.uuid().nullish(),
+  notes: z.string().trim().max(2000).nullish(),
+});
+export type VisitorInput = z.input<typeof visitorInput>;
+
+/**
+ * Records a visitor and starts their follow-up journey, then runs the
+ * church's "visitor created" automations — all in one transaction so the
+ * dashboard never sees a half-created visitor.
+ */
+export async function createVisitor(ctx: Ctx, raw: VisitorInput, existingTx?: Tx) {
+  ctx.require("followup.create");
+  const input = visitorInput.parse(raw);
+  const exec = async (tx: Tx) => {
+    const visitDate = input.visitDate ?? new Date().toISOString().slice(0, 10);
+    await assertTeamMember(tx, ctx.orgId, input.assignedToId);
+
+    // Reuse an existing person with the same email/phone instead of creating a duplicate.
+    const match =
+      input.email || input.phone
+        ? (
+            await tx
+              .select()
+              .from(people)
+              .where(
+                and(
+                  eq(people.organizationId, ctx.orgId),
+                  isNull(people.deletedAt),
+                  or(input.email ? eq(people.email, input.email) : sql`false`, input.phone ? eq(people.phone, input.phone) : sql`false`),
+                ),
+              )
+              .limit(1)
+          )[0]
+        : undefined;
+
+    const person =
+      match ??
+      (await createPerson(
+        { ...ctx, require: () => {} },
+        {
+          firstName: input.firstName,
+          lastName: input.lastName,
+          email: input.email ?? "",
+          phone: input.phone ?? "",
+          status: "visitor",
+          firstVisitAt: visitDate,
+          whatsappOptIn: input.whatsappOptIn,
+          notes: input.notes ?? "",
+          tags: input.wantsGroup ? ["wants-group"] : [],
+        },
+        tx,
+      ));
+
+    const [active] = await tx
+      .select({ id: followUps.id })
+      .from(followUps)
+      .where(and(eq(followUps.personId, person.id), eq(followUps.organizationId, ctx.orgId), eq(followUps.status, "active")))
+      .limit(1);
+    if (active) {
+      await recordActivity(tx, ctx, {
+        personId: person.id,
+        type: "visit",
+        summary: "Visited again",
+        permission: "followup.view",
+        resourceType: "follow_up",
+        resourceId: active.id,
+      });
+      return { personId: person.id, followUpId: active.id, existing: true };
+    }
+
+    const [first] = await listStages(ctx, tx);
+    if (!first) throw new ValidationError("Set up your follow-up journey stages first.");
+    const [fu] = await tx
+      .insert(followUps)
+      .values({
+        organizationId: ctx.orgId,
+        personId: person.id,
+        stageId: first.id,
+        assignedToId: input.assignedToId ?? null,
+        source: input.source,
+        howHeard: input.howHeard,
+        wantsContact: input.wantsContact,
+        wantsGroup: input.wantsGroup,
+        visitDate,
+        createdById: ctx.userId,
+      })
+      .returning();
+    await recordActivity(tx, ctx, {
+      personId: person.id,
+      type: "visit",
+      summary: match ? "Visited again — follow-up started" : "First visit",
+      permission: "followup.view",
+      resourceType: "follow_up",
+      resourceId: fu!.id,
+      occurredAt: new Date(`${visitDate}T12:00:00Z`),
+    });
+    if (input.assignedToId) {
+      await notify(tx, ctx.orgId, {
+        userId: input.assignedToId,
+        type: "followup.assigned",
+        title: `${displayName(person)} is yours to follow up`,
+        href: `/people/${person.id}`,
+      });
+    }
+    await runAutomations(ctx, tx, "visitor_created", { personId: person.id, followUpId: fu!.id, wantsContact: input.wantsContact });
+    return { personId: person.id, followUpId: fu!.id, existing: false };
+  };
+  return existingTx ? exec(existingTx) : ctx.run(exec);
+}
+
+/* ─────────────────────────── Automations ─────────────────────────── */
+
+async function membersWithRoleKey(tx: Tx, orgId: string, roleKey: string) {
+  return tx
+    .select({ userId: organizationMemberships.userId })
+    .from(organizationMemberships)
+    .innerJoin(roles, eq(roles.id, organizationMemberships.roleId))
+    .where(
+      and(
+        eq(organizationMemberships.organizationId, orgId),
+        eq(organizationMemberships.status, "active"),
+        eq(roles.systemKey, roleKey),
+      ),
+    )
+    .orderBy(asc(organizationMemberships.joinedAt));
+}
+
+/** Users who can coordinate follow-up (hold followup.assign, or are owners). */
+export async function followUpLeaders(tx: Tx, orgId: string) {
+  const rows = await tx
+    .selectDistinct({ userId: organizationMemberships.userId })
+    .from(organizationMemberships)
+    .innerJoin(roles, eq(roles.id, organizationMemberships.roleId))
+    .leftJoin(rolePermissions, and(eq(rolePermissions.roleId, roles.id), eq(rolePermissions.permissionKey, "followup.assign")))
+    .where(
+      and(
+        eq(organizationMemberships.organizationId, orgId),
+        eq(organizationMemberships.status, "active"),
+        or(eq(roles.isOwner, true), sql`${rolePermissions.permissionKey} is not null`),
+      ),
+    )
+    .limit(10);
+  return rows.map((r) => r.userId);
+}
+
+export async function runAutomations(
+  ctx: Ctx,
+  tx: Tx,
+  trigger: "visitor_created",
+  subject: { personId: string; followUpId: string; wantsContact: boolean },
+) {
+  const list = await tx
+    .select()
+    .from(automations)
+    .where(and(eq(automations.organizationId, ctx.orgId), eq(automations.trigger, trigger), eq(automations.isEnabled, true)));
+  for (const a of list) {
+    for (const step of a.steps) await runStep(ctx, tx, a, step, subject);
+  }
+}
+
+export async function runStep(
+  ctx: Ctx,
+  tx: Tx,
+  automation: { id: string; cursor: number },
+  step: AutomationStep,
+  subject: { personId: string; followUpId: string; wantsContact: boolean },
+) {
+  const [fu] = await tx
+    .select()
+    .from(followUps)
+    .where(and(eq(followUps.id, subject.followUpId), eq(followUps.organizationId, ctx.orgId)))
+    .limit(1);
+  if (!fu) return;
+  const sys: Ctx = { ...ctx, can: () => true, require: () => {} };
+  switch (step.type) {
+    case "assign_round_robin": {
+      if (fu.assignedToId) return;
+      let candidates = step.roleKey ? await membersWithRoleKey(tx, ctx.orgId, step.roleKey) : [];
+      if (candidates.length === 0) candidates = (await followUpLeaders(tx, ctx.orgId)).map((userId) => ({ userId }));
+      if (candidates.length === 0) return;
+      const pick = candidates[automation.cursor % candidates.length]!;
+      await tx.update(automations).set({ cursor: automation.cursor + 1 }).where(eq(automations.id, automation.id));
+      automation.cursor += 1;
+      await tx.update(followUps).set({ assignedToId: pick.userId }).where(eq(followUps.id, fu.id));
+      return;
+    }
+    case "send_template": {
+      if (!subject.wantsContact) return;
+      if (step.delayHours && step.delayHours > 0) {
+        await enqueueJob(
+          tx,
+          ctx.orgId,
+          "automation_step",
+          { automationId: automation.id, step: { ...step, delayHours: 0 }, subject },
+          new Date(Date.now() + step.delayHours * 3600_000),
+        );
+        return;
+      }
+      await sendTemplateByKey(sys, tx, subject.personId, step.templateKey);
+      return;
+    }
+    case "create_task": {
+      await tx.insert(followUpTasks).values({
+        organizationId: ctx.orgId,
+        followUpId: fu.id,
+        personId: fu.personId,
+        title: step.title,
+        method: step.method,
+        assignedToId: fu.assignedToId,
+        dueAt: new Date(Date.now() + step.dueInHours * 3600_000),
+        createdById: ctx.userId,
+      });
+      return;
+    }
+    case "notify_assignee": {
+      if (!fu.assignedToId) return;
+      const person = await findPersonOrThrow(tx, ctx.orgId, fu.personId);
+      await notify(tx, ctx.orgId, {
+        userId: fu.assignedToId,
+        type: "followup.assigned",
+        title: `New visitor: ${displayName(person)}`,
+        body: "You've been assigned to welcome them. A follow-up task is waiting for you.",
+        href: `/people/${person.id}`,
+      });
+      return;
+    }
+  }
+}
+
+/* ─────────────────────────── Journey board ─────────────────────────── */
+
+export async function listJourney(ctx: Ctx, opts: { mine?: boolean; q?: string } = {}) {
+  ctx.require("followup.view");
+  return ctx.run(async (tx) => {
+    const stages = await listStages(ctx, tx);
+    const rows = await tx
+      .select({
+        id: followUps.id,
+        stageId: followUps.stageId,
+        visitDate: followUps.visitDate,
+        source: followUps.source,
+        lastContactAt: followUps.lastContactAt,
+        personId: people.id,
+        firstName: people.firstName,
+        lastName: people.lastName,
+        phone: people.phone,
+        assignedToId: followUps.assignedToId,
+        assigneeName: users.name,
+        nextDue: sql<Date | null>`(select min(${followUpTasks.dueAt}) from ${followUpTasks} where ${q(followUpTasks.followUpId)} = ${q(followUps.id)} and ${q(followUpTasks.status)} = 'pending')`,
+      })
+      .from(followUps)
+      .innerJoin(people, eq(people.id, followUps.personId))
+      .leftJoin(users, eq(users.id, followUps.assignedToId))
+      .where(
+        and(
+          eq(followUps.organizationId, ctx.orgId),
+          eq(followUps.status, "active"),
+          isNull(people.deletedAt),
+          opts.mine && ctx.userId ? eq(followUps.assignedToId, ctx.userId) : undefined,
+          opts.q ? sql`lower(${people.firstName} || ' ' || ${people.lastName}) like ${`%${opts.q.toLowerCase().slice(0, 80)}%`}` : undefined,
+        ),
+      )
+      .orderBy(desc(followUps.visitDate))
+      .limit(500);
+    return { stages, items: rows };
+  });
+}
+
+export async function getFollowUpForPerson(ctx: Ctx, personId: string) {
+  ctx.require("followup.view");
+  ensureId(personId, "that person");
+  return ctx.run(async (tx) => {
+    const [fu] = await tx
+      .select({
+        id: followUps.id,
+        stageId: followUps.stageId,
+        status: followUps.status,
+        source: followUps.source,
+        howHeard: followUps.howHeard,
+        wantsContact: followUps.wantsContact,
+        wantsGroup: followUps.wantsGroup,
+        visitDate: followUps.visitDate,
+        assignedToId: followUps.assignedToId,
+        assigneeName: users.name,
+      })
+      .from(followUps)
+      .leftJoin(users, eq(users.id, followUps.assignedToId))
+      .where(and(eq(followUps.personId, personId), eq(followUps.organizationId, ctx.orgId)))
+      .orderBy(desc(followUps.createdAt))
+      .limit(1);
+    const stages = await listStages(ctx, tx);
+    const tasks = await tx
+      .select({
+        id: followUpTasks.id,
+        title: followUpTasks.title,
+        method: followUpTasks.method,
+        dueAt: followUpTasks.dueAt,
+        status: followUpTasks.status,
+        outcome: followUpTasks.outcome,
+        completedAt: followUpTasks.completedAt,
+        assignedToId: followUpTasks.assignedToId,
+        assigneeName: users.name,
+      })
+      .from(followUpTasks)
+      .leftJoin(users, eq(users.id, followUpTasks.assignedToId))
+      .where(and(eq(followUpTasks.personId, personId), eq(followUpTasks.organizationId, ctx.orgId)))
+      .orderBy(desc(followUpTasks.dueAt))
+      .limit(20);
+    return { followUp: fu ?? null, stages, tasks };
+  });
+}
+
+async function loadFollowUp(tx: Tx, orgId: string, id: string) {
+  ensureId(id, "that follow-up");
+  const [fu] = await tx
+    .select()
+    .from(followUps)
+    .where(and(eq(followUps.id, id), eq(followUps.organizationId, orgId)))
+    .limit(1);
+  if (!fu) throw new NotFoundError("We couldn't find that follow-up.");
+  return fu;
+}
+
+export async function moveStage(ctx: Ctx, followUpId: string, stageId: string) {
+  ctx.require("followup.edit");
+  ensureId(stageId, "that stage");
+  await ctx.run(async (tx) => {
+    const fu = await loadFollowUp(tx, ctx.orgId, followUpId);
+    const stages = await listStages(ctx, tx);
+    const stage = stages.find((s) => s.id === stageId);
+    if (!stage) throw new NotFoundError("We couldn't find that stage.");
+    if (fu.stageId === stage.id) return;
+    await tx
+      .update(followUps)
+      .set({
+        stageId: stage.id,
+        status: stage.isFinal ? "completed" : "active",
+        completedAt: stage.isFinal ? new Date() : null,
+      })
+      .where(eq(followUps.id, fu.id));
+    if (stage.isFinal) {
+      await tx
+        .update(people)
+        .set({ status: "member", joinedAt: sql`coalesce(${people.joinedAt}, current_date)` })
+        .where(and(eq(people.id, fu.personId), eq(people.organizationId, ctx.orgId)));
+    } else if (stage.position >= 4) {
+      await tx
+        .update(people)
+        .set({ status: "regular" })
+        .where(and(eq(people.id, fu.personId), eq(people.organizationId, ctx.orgId), eq(people.status, "visitor")));
+    }
+    await recordActivity(tx, ctx, {
+      personId: fu.personId,
+      type: "journey",
+      summary: `Journey moved to ${stage.name}`,
+      permission: "followup.view",
+      resourceType: "follow_up",
+      resourceId: fu.id,
+    });
+  });
+}
+
+export async function assignFollowUp(ctx: Ctx, followUpId: string, userId: string) {
+  ctx.require("followup.assign");
+  await ctx.run(async (tx) => {
+    const fu = await loadFollowUp(tx, ctx.orgId, followUpId);
+    await assertTeamMember(tx, ctx.orgId, userId);
+    await tx.update(followUps).set({ assignedToId: userId }).where(eq(followUps.id, fu.id));
+    await tx
+      .update(followUpTasks)
+      .set({ assignedToId: userId })
+      .where(and(eq(followUpTasks.followUpId, fu.id), eq(followUpTasks.status, "pending")));
+    const person = await findPersonOrThrow(tx, ctx.orgId, fu.personId);
+    if (userId !== ctx.userId) {
+      await notify(tx, ctx.orgId, {
+        userId,
+        type: "followup.assigned",
+        title: `${displayName(person)} is yours to follow up`,
+        href: `/people/${person.id}`,
+      });
+    }
+    await recordActivity(tx, ctx, {
+      personId: fu.personId,
+      type: "assignment",
+      summary: "Follow-up reassigned",
+      permission: "followup.view",
+      resourceType: "follow_up",
+      resourceId: fu.id,
+    });
+  });
+}
+
+/* ─────────────────────────── Tasks ─────────────────────────── */
+
+export const taskInput = z.object({
+  personId: z.uuid(),
+  title: z.string().trim().min(2, "Give the task a short title").max(120),
+  method: z.enum(["whatsapp", "call", "sms", "email", "visit", "in_person"]).default("whatsapp"),
+  dueAt: z.coerce.date(),
+  assignedToId: z.uuid().nullish(),
+});
+
+export async function createTask(ctx: Ctx, raw: z.input<typeof taskInput>) {
+  ctx.require("followup.create");
+  const input = taskInput.parse(raw);
+  return ctx.run(async (tx) => {
+    const person = await findPersonOrThrow(tx, ctx.orgId, input.personId);
+    const assignee = input.assignedToId ?? ctx.userId;
+    if (assignee !== ctx.userId) ctx.require("followup.assign");
+    await assertTeamMember(tx, ctx.orgId, assignee);
+    const [fu] = await tx
+      .select({ id: followUps.id })
+      .from(followUps)
+      .where(and(eq(followUps.personId, person.id), eq(followUps.organizationId, ctx.orgId), eq(followUps.status, "active")))
+      .limit(1);
+    const [task] = await tx
+      .insert(followUpTasks)
+      .values({
+        organizationId: ctx.orgId,
+        followUpId: fu?.id ?? null,
+        personId: person.id,
+        title: input.title,
+        method: input.method,
+        dueAt: input.dueAt,
+        assignedToId: assignee,
+        createdById: ctx.userId,
+      })
+      .returning();
+    if (assignee && assignee !== ctx.userId) {
+      await notify(tx, ctx.orgId, {
+        userId: assignee,
+        type: "followup.assigned",
+        title: `${input.title}: ${displayName(person)}`,
+        href: `/follow-up`,
+      });
+    }
+    return task!;
+  });
+}
+
+async function loadTask(tx: Tx, orgId: string, id: string) {
+  ensureId(id, "that task");
+  const [t] = await tx
+    .select()
+    .from(followUpTasks)
+    .where(and(eq(followUpTasks.id, id), eq(followUpTasks.organizationId, orgId)))
+    .limit(1);
+  if (!t) throw new NotFoundError("We couldn't find that task.");
+  return t;
+}
+
+/**
+ * Completes a task. Team members may complete their own tasks; completing
+ * someone else's requires followup.assign. Optionally advances the journey
+ * and schedules the next touchpoint.
+ */
+export async function completeTask(
+  ctx: Ctx,
+  taskId: string,
+  input: { outcome?: string; advance?: boolean; nextInDays?: number | null },
+) {
+  ctx.require("followup.complete");
+  return ctx.run(async (tx) => {
+    const task = await loadTask(tx, ctx.orgId, taskId);
+    if (task.status !== "pending") throw new ValidationError("This task is already closed.");
+    if (task.assignedToId !== ctx.userId && !ctx.can("followup.assign")) {
+      throw new ForbiddenError("This task belongs to someone else. Ask a follow-up leader to reassign it.");
+    }
+    const outcome = input.outcome?.trim().slice(0, 1000) || null;
+    await tx
+      .update(followUpTasks)
+      .set({ status: "completed", completedAt: new Date(), completedById: ctx.userId, outcome })
+      .where(eq(followUpTasks.id, task.id));
+    await recordActivity(tx, ctx, {
+      personId: task.personId,
+      type: "followup.completed",
+      summary: `Follow-up completed — ${task.title}`,
+      permission: "followup.view",
+      resourceType: "task",
+      resourceId: task.id,
+    });
+    if (task.followUpId) {
+      const fu = await loadFollowUp(tx, ctx.orgId, task.followUpId);
+      await tx.update(followUps).set({ lastContactAt: new Date() }).where(eq(followUps.id, fu.id));
+      if (input.advance) {
+        const stages = await listStages(ctx, tx);
+        const idx = stages.findIndex((s) => s.id === fu.stageId);
+        const next = stages[idx + 1];
+        if (next && !next.isFinal) {
+          await tx.update(followUps).set({ stageId: next.id }).where(eq(followUps.id, fu.id));
+          await recordActivity(tx, ctx, {
+            personId: fu.personId,
+            type: "journey",
+            summary: `Journey moved to ${next.name}`,
+            permission: "followup.view",
+            resourceType: "follow_up",
+            resourceId: fu.id,
+          });
+        }
+      }
+      if (input.nextInDays && input.nextInDays > 0 && input.nextInDays <= 90) {
+        await tx.insert(followUpTasks).values({
+          organizationId: ctx.orgId,
+          followUpId: fu.id,
+          personId: fu.personId,
+          title: "Check in again",
+          method: task.method,
+          dueAt: new Date(Date.now() + input.nextInDays * 86400_000),
+          assignedToId: task.assignedToId,
+          createdById: ctx.userId,
+        });
+      }
+    }
+    return { personId: task.personId };
+  });
+}
+
+export async function rescheduleTask(ctx: Ctx, taskId: string, dueAt: Date) {
+  ctx.require("followup.edit");
+  if (Number.isNaN(dueAt.getTime())) throw new ValidationError("Choose a valid date.");
+  await ctx.run(async (tx) => {
+    const task = await loadTask(tx, ctx.orgId, taskId);
+    if (task.status !== "pending") throw new ValidationError("This task is already closed.");
+    await tx.update(followUpTasks).set({ dueAt, overdueNotifiedAt: null }).where(eq(followUpTasks.id, task.id));
+  });
+}
+
+export async function reassignTask(ctx: Ctx, taskId: string, userId: string) {
+  ctx.require("followup.assign");
+  await ctx.run(async (tx) => {
+    const task = await loadTask(tx, ctx.orgId, taskId);
+    await assertTeamMember(tx, ctx.orgId, userId);
+    await tx.update(followUpTasks).set({ assignedToId: userId, overdueNotifiedAt: null }).where(eq(followUpTasks.id, task.id));
+    const person = await findPersonOrThrow(tx, ctx.orgId, task.personId);
+    await notify(tx, ctx.orgId, {
+      userId,
+      type: "followup.assigned",
+      title: `${task.title}: ${displayName(person)}`,
+      body: "This follow-up was reassigned to you.",
+      href: `/follow-up`,
+    });
+  });
+}
+
+export async function cancelTask(ctx: Ctx, taskId: string) {
+  ctx.require("followup.edit");
+  await ctx.run(async (tx) => {
+    const task = await loadTask(tx, ctx.orgId, taskId);
+    await tx.update(followUpTasks).set({ status: "cancelled" }).where(eq(followUpTasks.id, task.id));
+  });
+}
+
+export type TaskScope = "mine" | "all" | "overdue" | "unassigned";
+
+export async function listTasks(ctx: Ctx, scope: TaskScope = "mine", limit = 50) {
+  ctx.require("followup.view");
+  const now = new Date();
+  return ctx.run((tx) =>
+    tx
+      .select({
+        id: followUpTasks.id,
+        title: followUpTasks.title,
+        method: followUpTasks.method,
+        dueAt: followUpTasks.dueAt,
+        status: followUpTasks.status,
+        personId: people.id,
+        firstName: people.firstName,
+        lastName: people.lastName,
+        phone: people.phone,
+        assignedToId: followUpTasks.assignedToId,
+        assigneeName: users.name,
+      })
+      .from(followUpTasks)
+      .innerJoin(people, eq(people.id, followUpTasks.personId))
+      .leftJoin(users, eq(users.id, followUpTasks.assignedToId))
+      .where(
+        and(
+          eq(followUpTasks.organizationId, ctx.orgId),
+          eq(followUpTasks.status, "pending"),
+          isNull(people.deletedAt),
+          scope === "mine" && ctx.userId ? eq(followUpTasks.assignedToId, ctx.userId) : undefined,
+          scope === "overdue" ? lt(followUpTasks.dueAt, now) : undefined,
+          scope === "unassigned" ? isNull(followUpTasks.assignedToId) : undefined,
+        ),
+      )
+      .orderBy(asc(followUpTasks.dueAt))
+      .limit(Math.min(limit, 200)),
+  );
+}
+
+/** Cron: notifies assignees and follow-up leaders about newly overdue tasks (once per task). */
+export async function processOverdueTasks(ctx: Ctx) {
+  return ctx.run(async (tx) => {
+    const overdue = await tx
+      .select({
+        id: followUpTasks.id,
+        title: followUpTasks.title,
+        assignedToId: followUpTasks.assignedToId,
+        personId: followUpTasks.personId,
+        firstName: people.firstName,
+        lastName: people.lastName,
+      })
+      .from(followUpTasks)
+      .innerJoin(people, eq(people.id, followUpTasks.personId))
+      .where(
+        and(
+          eq(followUpTasks.organizationId, ctx.orgId),
+          eq(followUpTasks.status, "pending"),
+          lt(followUpTasks.dueAt, new Date()),
+          isNull(followUpTasks.overdueNotifiedAt),
+        ),
+      )
+      .limit(200);
+    if (overdue.length === 0) return 0;
+    const leaders = await followUpLeaders(tx, ctx.orgId);
+    for (const t of overdue) {
+      const name = `${t.firstName} ${t.lastName}`.trim();
+      const recipients = new Set([t.assignedToId, ...leaders].filter(Boolean) as string[]);
+      for (const userId of recipients) {
+        await notify(tx, ctx.orgId, {
+          userId,
+          type: "followup.overdue",
+          title: `Follow-up overdue: ${name}`,
+          body: userId === t.assignedToId ? `"${t.title}" is past due. A quick message goes a long way.` : `"${t.title}" is past due.`,
+          href: `/people/${t.personId}`,
+        });
+      }
+    }
+    await tx
+      .update(followUpTasks)
+      .set({ overdueNotifiedAt: new Date() })
+      .where(inArray(followUpTasks.id, overdue.map((o) => o.id)));
+    return overdue.length;
+  });
+}
+
+export async function followUpStats(ctx: Ctx, since: Date) {
+  ctx.require("followup.view");
+  return ctx.run(async (tx) => {
+    const [visitors] = await tx
+      .select({ n: count() })
+      .from(followUps)
+      .where(and(eq(followUps.organizationId, ctx.orgId), gt(followUps.createdAt, since)));
+    const [completed] = await tx
+      .select({ n: count() })
+      .from(followUpTasks)
+      .where(and(eq(followUpTasks.organizationId, ctx.orgId), eq(followUpTasks.status, "completed"), gt(followUpTasks.completedAt, since)));
+    const [overdue] = await tx
+      .select({ n: count() })
+      .from(followUpTasks)
+      .where(and(eq(followUpTasks.organizationId, ctx.orgId), eq(followUpTasks.status, "pending"), lt(followUpTasks.dueAt, new Date())));
+    return { visitors: visitors?.n ?? 0, completed: completed?.n ?? 0, overdue: overdue?.n ?? 0 };
+  });
+}

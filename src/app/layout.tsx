@@ -1,0 +1,39 @@
+import type { Metadata, Viewport } from "next";
+import { Geist, Instrument_Serif } from "next/font/google";
+import { ThemeSync } from "@/components/theme/theme-switcher";
+import { THEME_SCRIPT } from "@/lib/theme";
+import "./globals.css";
+
+const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
+const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-instrument-serif", display: "swap" });
+
+export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
+  title: { default: "KOIN — Church Connection, made intentional", template: "%s · KOIN" },
+  description:
+    "KOIN brings follow-up, discipleship, pastoral care, prayer and church communication into one intentional connection platform. Built by Grove Connect.",
+  applicationName: "KOIN",
+  openGraph: { siteName: "KOIN by Grove Connect", type: "website" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0f1412",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    // suppressHydrationWarning: the pre-paint theme script adds the "dark" class before React hydrates.
+    <html lang="en" className={`${geist.variable} ${serif.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className="min-h-dvh">
+        {children}
+        <ThemeSync />
+      </body>
+    </html>
+  );
+}

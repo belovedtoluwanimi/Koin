@@ -1,0 +1,151 @@
+"use server";
+
+import { z } from "zod";
+import type { ActionState } from "@/components/ui/form";
+import { act, bool, str } from "@/server/action";
+import { clientInfo } from "@/server/auth/session";
+import { systemCtx } from "@/server/authz/context";
+import { runInTenant } from "@/server/db";
+import { NotFoundError, ValidationError } from "@/server/errors";
+import { rateLimit } from "@/server/rate-limit";
+import { createVisitor } from "@/server/services/followup";
+import { findPublicOrganization } from "@/server/services/organizations";
+import { phoneSchema } from "@/server/services/people";
+import { createPrayer } from "@/server/services/prayer";
+
+const MIN_FILL_MS = 3000;
+
+/**
+ * Shared guard for public forms. The church is resolved ONLY from the slug in
+ * the URL — no organization id is ever accepted from the browser.
+ * Returns null when the submission looks automated (silently "succeeds").
+ */
+async function guard(fd: FormData) {
+  const slug = str(fd, "slug");
+  const org = await findPublicOrganization(slug);
+  if (!org || !org.formsEnabled) throw new NotFoundError("This form isn't available.");
+  const { ip } = await clientInfo();
+  await rateLimit(`public:${org.slug}:${ip}`, 10, 3600);
+  const started = Number(str(fd, "t"));
+  const tooFast = !Number.isFinite(started) || Date.now() - started < MIN_FILL_MS;
+  const honeypot = str(fd, "website").trim() !== "";
+  return { org, bot: tooFast || honeypot };
+}
+
+const source = (fd: FormData) => (str(fd, "src") === "qr" ? ("qr" as const) : ("public_form" as const));
+const text = (max: number) => z.string().trim().max(max);
+
+export async function submitConnectCard(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const { org, bot } = await guard(fd);
+    const input = z
+      .object({
+        firstName: text(80).min(1, "Please tell us your first name"),
+        lastName: text(80),
+        phone: phoneSchema,
+        email: z
+          .string()
+          .trim()
+          .toLowerCase()
+          .max(200)
+          .refine((v) => v === "" || z.email().safeParse(v).success, "Enter a valid email address"),
+        howHeard: text(120),
+        prayer: text(2000),
+        prayerPrivacy: z.enum(["private", "team", "anonymous"]).catch("private"),
+      })
+      .superRefine((v, ctx) => {
+        if (!v.phone && !v.email) ctx.addIssue({ code: "custom", path: ["phone"], message: "Leave a phone number or email so we can reach you" });
+      })
+      .parse({
+        firstName: str(fd, "firstName"),
+        lastName: str(fd, "lastName"),
+        phone: str(fd, "phone"),
+        email: str(fd, "email"),
+        howHeard: str(fd, "howHeard"),
+        prayer: str(fd, "prayer"),
+        prayerPrivacy: str(fd, "prayerPrivacy"),
+      });
+    const data = { name: input.firstName, church: org.name };
+    if (bot) return { message: "Thank you", data };
+
+    await runInTenant(org.id, null, async (tx) => {
+      const ctx = systemCtx(org.id);
+      const res = await createVisitor(
+        ctx,
+        {
+          firstName: input.firstName,
+          lastName: input.lastName,
+          phone: input.phone ?? "",
+          email: input.email,
+          howHeard: input.howHeard || null,
+          wantsContact: bool(fd, "wantsContact"),
+          wantsGroup: bool(fd, "wantsGroup"),
+          whatsappOptIn: bool(fd, "whatsappOptIn"),
+          source: source(fd),
+        },
+        tx,
+      );
+      if (input.prayer.length >= 3) {
+        await createPrayer(
+          ctx,
+          {
+            body: input.prayer,
+            visibility: input.prayerPrivacy,
+            personId: res.personId,
+            submitterName: `${input.firstName} ${input.lastName}`.trim(),
+            submitterContact: input.phone ?? input.email ?? null,
+            source: source(fd),
+          },
+          tx,
+        );
+      }
+    });
+    return { message: "Thank you", data };
+  });
+}
+
+export async function submitPrayerRequest(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const { org, bot } = await guard(fd);
+    const anonymous = bool(fd, "anonymous");
+    const input = z
+      .object({
+        body: text(4000).min(3, "Share a little about what we can pray for"),
+        category: z.enum(["general", "health", "family", "provision", "guidance", "salvation", "thanksgiving", "other"]).catch("general"),
+        privacy: z.enum(["private", "team"]).catch("private"),
+        name: text(120),
+        contact: text(200),
+        urgent: z.boolean(),
+      })
+      .parse({
+        body: str(fd, "body"),
+        category: str(fd, "category"),
+        privacy: str(fd, "privacy"),
+        name: str(fd, "name"),
+        contact: str(fd, "contact"),
+        urgent: bool(fd, "urgent"),
+      });
+    const data = { name: anonymous ? "" : input.name.split(" ")[0] ?? "", church: org.name };
+    if (bot) return { message: "Thank you", data };
+    if (input.contact && !z.email().safeParse(input.contact).success && !phoneSchema.safeParse(input.contact).success) {
+      throw new ValidationError("Enter a valid phone number or email, or leave it blank.", { contact: ["Enter a valid phone number or email"] });
+    }
+    await runInTenant(org.id, null, (tx) =>
+      createPrayer(
+        systemCtx(org.id),
+        {
+          body: input.body,
+          category: input.category,
+          urgency: input.urgent ? "urgent" : "normal",
+          // Anonymous requests hide identity from everyone except prayer leaders.
+          visibility: anonymous ? "anonymous" : input.privacy,
+          submitterName: input.name || null,
+          submitterContact: input.contact || null,
+          source: source(fd),
+        },
+        tx,
+      ),
+    );
+    return { message: "Thank you", data };
+  });
+}

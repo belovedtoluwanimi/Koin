@@ -1,0 +1,235 @@
+@import "tailwindcss";
+
+/* Dark mode is class-based (html.dark), driven by a saved user preference. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * KOIN design tokens.
+ * Near-black ink, warm ivory and deep emerald, supported by muted sage and
+ * warm grays. Semantic colors are used sparingly.
+ */
+@theme {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-ink: #0f1412;
+  --color-ink-soft: #1b211e;
+  --color-ivory: #f6f3ec;
+  --color-ivory-deep: #ede8dc;
+  /* Card / input surface. Use instead of bg-white so it adapts to dark mode. */
+  --color-surface: #ffffff;
+
+  --color-emerald-50: #ecf4f0;
+  --color-emerald-100: #d3e6dc;
+  --color-emerald-200: #a9cdb9;
+  --color-emerald-300: #74ad8f;
+  --color-emerald-400: #3f8a68;
+  --color-emerald-500: #1c6f51;
+  --color-emerald-600: #0e5a46;
+  --color-emerald-700: #0b4a3a;
+  --color-emerald-800: #093b2f;
+  --color-emerald-900: #062a21;
+
+  --color-sage-50: #f3f6f2;
+  --color-sage-100: #e5ebe3;
+  --color-sage-200: #cfd9cc;
+  --color-sage-300: #a7b8a8;
+  --color-sage-400: #7f9581;
+  --color-sage-500: #5e7461;
+
+  --color-sand-50: #fbfaf7;
+  --color-sand-100: #f4f2ec;
+  --color-sand-200: #e8e4da;
+  --color-sand-300: #d7d1c4;
+  --color-sand-400: #aca594;
+  --color-sand-500: #7d7767;
+  --color-sand-600: #5d584c;
+  --color-sand-700: #433f36;
+  --color-sand-800: #2b2823;
+  --color-sand-900: #1a1815;
+
+  --color-success: #2f7a4f;
+  --color-success-soft: #e6f2ea;
+  --color-warning: #a86a12;
+  --color-warning-soft: #fbf0dc;
+  --color-danger: #b0433a;
+  --color-danger-soft: #f8e7e4;
+  --color-info: #2d6390;
+  --color-info-soft: #e5eef6;
+
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+
+  --shadow-card: 0 1px 0 rgb(15 20 18 / 0.04), 0 1px 2px rgb(15 20 18 / 0.04);
+  --shadow-pop: 0 12px 32px -8px rgb(15 20 18 / 0.18), 0 2px 6px rgb(15 20 18 / 0.06);
+
+  --animate-fade-in: fade-in 180ms ease-out;
+  --animate-rise: rise 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+}
+
+/*
+ * Dark palette. Every Tailwind colour utility reads these variables, so the
+ * whole app flips without per-component dark: classes. Ink and ivory swap
+ * roles; the warm-gray scale inverts; emerald stays recognisable.
+ */
+html.dark {
+  color-scheme: dark;
+  --color-ink: #eceee9;
+  --color-ink-soft: #d9dcd6;
+  --color-ivory: #0c0f0e;
+  --color-ivory-deep: #141816;
+  --color-surface: #151918;
+
+  --color-emerald-50: #0f2a21;
+  --color-emerald-100: #143a2d;
+  --color-emerald-200: #1d5541;
+  --color-emerald-300: #3f8a68;
+  --color-emerald-400: #5fb18c;
+  --color-emerald-500: #2f9a73;
+  --color-emerald-600: #17785b;
+  --color-emerald-700: #7fd3ad;
+  --color-emerald-800: #9fe0c2;
+  --color-emerald-900: #c6efdb;
+
+  --color-sage-50: #141a17;
+  --color-sage-100: #1b231f;
+  --color-sage-200: #26312b;
+  --color-sage-300: #3d4b42;
+  --color-sage-400: #6f8573;
+  --color-sage-500: #a3baa6;
+
+  --color-sand-50: #0e1110;
+  --color-sand-100: #171b19;
+  --color-sand-200: #262b28;
+  --color-sand-300: #363c38;
+  --color-sand-400: #646b66;
+  --color-sand-500: #8d938e;
+  --color-sand-600: #aab0ab;
+  --color-sand-700: #c5c9c4;
+  --color-sand-800: #dde0db;
+  --color-sand-900: #eff1ed;
+
+  --color-success: #62c38f;
+  --color-success-soft: #12281c;
+  --color-warning: #e2a94f;
+  --color-warning-soft: #2c2312;
+  --color-danger: #ec8076;
+  --color-danger-soft: #321a18;
+  --color-info: #85b5e2;
+  --color-info-soft: #132338;
+
+  --shadow-card: 0 1px 0 rgb(0 0 0 / 0.3), 0 1px 2px rgb(0 0 0 / 0.25);
+  --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 2px 8px rgb(0 0 0 / 0.4);
+}
+
+/* Areas designed to stay light (marketing site, brand panels) re-declare the light palette. */
+.theme-light {
+  color-scheme: light;
+  --color-ink: #0f1412;
+  --color-ink-soft: #1b211e;
+  --color-ivory: #f6f3ec;
+  --color-ivory-deep: #ede8dc;
+  --color-surface: #ffffff;
+  --color-emerald-50: #ecf4f0;
+  --color-emerald-100: #d3e6dc;
+  --color-emerald-200: #a9cdb9;
+  --color-emerald-300: #74ad8f;
+  --color-emerald-400: #3f8a68;
+  --color-emerald-500: #1c6f51;
+  --color-emerald-600: #0e5a46;
+  --color-emerald-700: #0b4a3a;
+  --color-emerald-800: #093b2f;
+  --color-emerald-900: #062a21;
+  --color-sage-50: #f3f6f2;
+  --color-sage-100: #e5ebe3;
+  --color-sage-200: #cfd9cc;
+  --color-sage-300: #a7b8a8;
+  --color-sage-400: #7f9581;
+  --color-sage-500: #5e7461;
+  --color-sand-50: #fbfaf7;
+  --color-sand-100: #f4f2ec;
+  --color-sand-200: #e8e4da;
+  --color-sand-300: #d7d1c4;
+  --color-sand-400: #aca594;
+  --color-sand-500: #7d7767;
+  --color-sand-600: #5d584c;
+  --color-sand-700: #433f36;
+  --color-sand-800: #2b2823;
+  --color-sand-900: #1a1815;
+  --color-success: #2f7a4f;
+  --color-success-soft: #e6f2ea;
+  --color-warning: #a86a12;
+  --color-warning-soft: #fbf0dc;
+  --color-danger: #b0433a;
+  --color-danger-soft: #f8e7e4;
+  --color-info: #2d6390;
+  --color-info-soft: #e5eef6;
+  --shadow-card: 0 1px 0 rgb(15 20 18 / 0.04), 0 1px 2px rgb(15 20 18 / 0.04);
+  --shadow-pop: 0 12px 32px -8px rgb(15 20 18 / 0.18), 0 2px 6px rgb(15 20 18 / 0.06);
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-sand-50 text-ink font-sans;
+    font-feature-settings: "ss01", "cv11";
+  }
+  ::selection {
+    background: var(--color-emerald-100);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-emerald-500);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .skeleton {
+    background: linear-gradient(90deg, var(--color-sand-100) 25%, var(--color-sand-200) 37%, var(--color-sand-100) 63%);
+    background-size: 400% 100%;
+    animation: var(--animate-shimmer);
+    border-radius: 6px;
+  }
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}

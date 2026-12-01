@@ -1,0 +1,375 @@
+import { CalendarClock, ChevronLeft, HeartHandshake, Mail, MessageCircle, Phone, Plus } from "lucide-react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AccessDenied } from "@/components/app/access-denied";
+import { StatusBadge } from "@/components/app/status";
+import { Timeline } from "@/components/app/timeline";
+import { AddTaskButton } from "@/components/followup/add-task";
+import { AssigneeSelect, StageStepper } from "@/components/followup/journey-controls";
+import { TaskActions } from "@/components/followup/task-actions";
+import { MessageComposer } from "@/components/messages/composer";
+import { AttendanceButton, EditPersonButton, PersonMenu } from "@/components/people/profile-actions";
+import { Button } from "@/components/ui/button";
+import { Avatar, Badge, Card, CardHeader, Progress } from "@/components/ui/primitives";
+import { label } from "@/lib/constants";
+import { cn, formatDate, relative } from "@/lib/utils";
+import { requireOrgPage } from "@/server/authz/context";
+import { NotFoundError } from "@/server/errors";
+import { listActivities } from "@/server/services/activity";
+import { listCases } from "@/server/services/care";
+import { getFollowUpForPerson } from "@/server/services/followup";
+import { listMessages, listTemplates } from "@/server/services/messaging";
+import { getOrganizationProfile } from "@/server/services/organizations";
+import { displayName, getPersonProfile, listAssignableTeam } from "@/server/services/people";
+import { listPrayer } from "@/server/services/prayer";
+import { runInTenant } from "@/server/db";
+import { integrations } from "@/server/db/schema";
+import { and, eq } from "drizzle-orm";
+
+export default async function PersonPage({ params }: { params: Promise<{ org: string; id: string }> }) {
+  const { org, id } = await params;
+  const ctx = await requireOrgPage(org);
+  if (!ctx.can("people.view")) return <AccessDenied what="people profiles" />;
+  const base = `/w/${org}`;
+
+  let profile;
+  try {
+    profile = await getPersonProfile(ctx, id);
+  } catch (e) {
+    if (e instanceof NotFoundError) notFound();
+    throw e;
+  }
+  const { person, leader, groups, pathways, lastSeen } = profile;
+  const name = displayName(person);
+  const canCare = ctx.can("care.view") || ctx.can("care.view_all");
+
+  const [followUp, team, timeline, cases, prayers, messages, templates, settings, waConnected] = await Promise.all([
+    ctx.can("followup.view") ? getFollowUpForPerson(ctx, id) : null,
+    listAssignableTeam(ctx),
+    listActivities(ctx, { personId: id, permissions: ctx.permissions, limit: 25 }),
+    canCare ? listCases(ctx, { personId: id, status: "all" }) : [],
+    listPrayer(ctx, "all", 10, id),
+    ctx.can("messages.view") ? listMessages(ctx, { personId: id, limit: 5 }) : [],
+    ctx.can("messages.send") ? listTemplates(ctx) : [],
+    ctx.can("people.edit") ? getOrganizationProfile(ctx) : null,
+    runInTenant(ctx.orgId, ctx.userId, async (tx) => {
+      const [r] = await tx
+        .select({ status: integrations.status })
+        .from(integrations)
+        .where(and(eq(integrations.organizationId, ctx.orgId), eq(integrations.provider, "whatsapp")));
+      return r?.status === "connected";
+    }),
+  ]);
+  const fu = followUp?.followUp;
+  const pendingTasks = followUp?.tasks.filter((t) => t.status === "pending") ?? [];
+  const doneTasks = followUp?.tasks.filter((t) => t.status === "completed").slice(0, 3) ?? [];
+  const waNumber = person.phone?.replace(/[^0-9]/g, "");
+
+  const overview: [string, React.ReactNode][] = [
+    ["First visited", formatDate(person.firstVisitAt)],
+    ["Joined", person.joinedAt ? formatDate(person.joinedAt) : <span className="text-sand-400">Not yet</span>],
+    [
+      "Group",
+      groups.length ? (
+        groups.map((g, i) => (
+          <span key={g.id}>
+            {i > 0 && ", "}
+            {ctx.canAny("groups.view", "groups.manage") ? (
+              <Link className="hover:underline" href={`${base}/groups/${g.id}`}>
+                {g.name}
+              </Link>
+            ) : (
+              g.name
+            )}
+          </span>
+        ))
+      ) : (
+        <span className="text-sand-400">Not in a group yet</span>
+      ),
+    ],
+    ["Assigned leader", leader?.name ?? <span className="text-sand-400">No one yet</span>],
+    ["Last seen", lastSeen ? `${formatDate(lastSeen)}` : <span className="text-sand-400">No attendance recorded</span>],
+  ];
+  if (person.dateOfBirth) overview.push(["Birthday", formatDate(person.dateOfBirth).replace(/ \d{4}$/, "")]);
+  if (person.city) overview.push(["Area", person.city]);
+
+  return (
+    <div className="animate-rise">
+      <Link href={`${base}/people`} className="mb-4 inline-flex items-center gap-1 text-[13px] font-medium text-sand-500 hover:text-ink">
+        <ChevronLeft className="size-4" /> People
+      </Link>
+
+      <header className="mb-6 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-4">
+          <Avatar name={name} size="xl" className="max-sm:size-16 max-sm:text-xl" />
+          <div className="min-w-0">
+            <h1 className="text-[26px] font-semibold tracking-tight sm:text-[30px]">{name}</h1>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <StatusBadge value={person.status} />
+              {person.tags.map((t) => (
+                <Link key={t} href={`${base}/people?tag=${encodeURIComponent(t)}`}>
+                  <Badge>{t}</Badge>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {waNumber && (
+            <Button variant="secondary" asChild>
+              <a href={`https://wa.me/${waNumber}`} target="_blank" rel="noopener noreferrer">
+                <MessageCircle /> WhatsApp
+              </a>
+            </Button>
+          )}
+          {person.phone && (
+            <Button variant="secondary" size="icon" asChild>
+              <a href={`tel:${person.phone}`} aria-label={`Call ${name}`}>
+                <Phone />
+              </a>
+            </Button>
+          )}
+          {person.email && (
+            <Button variant="secondary" size="icon" asChild>
+              <a href={`mailto:${person.email}`} aria-label={`Email ${name}`}>
+                <Mail />
+              </a>
+            </Button>
+          )}
+          {ctx.can("people.edit") && (
+            <>
+              <AttendanceButton slug={org} personId={id} />
+              <EditPersonButton
+                slug={org}
+                personId={id}
+                team={team}
+                ministries={settings?.settings.ministries ?? []}
+                defaults={{ ...person, tags: person.tags, ministries: person.ministries }}
+              />
+            </>
+          )}
+          {ctx.can("people.delete") && <PersonMenu slug={org} personId={id} name={name} />}
+        </div>
+      </header>
+
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card>
+            <CardHeader title="Overview" />
+            <dl className="grid gap-x-6 gap-y-4 px-5 pb-5 sm:grid-cols-2">
+              {overview.map(([k, v]) => (
+                <div key={k}>
+                  <dt className="text-xs text-sand-500">{k}</dt>
+                  <dd className="mt-0.5 text-sm text-ink">{v}</dd>
+                </div>
+              ))}
+              {pathways.map((p) => {
+                const pct = p.total ? (p.completed / p.total) * 100 : 0;
+                return (
+                  <div key={p.participantId} className="sm:col-span-2">
+                    <dt className="text-xs text-sand-500">Discipleship</dt>
+                    <dd className="mt-1 text-sm">
+                      <div className="flex items-center justify-between gap-3">
+                        <Link href={`${base}/discipleship/${p.pathwayId}`} className="font-medium hover:underline">
+                          {p.name}
+                        </Link>
+                        <span className="text-[13px] text-sand-500 tabular">
+                          {p.status === "completed" ? "Completed" : `${p.completed} of ${p.total} steps`}
+                        </span>
+                      </div>
+                      <Progress value={pct} className="mt-2" label={`${p.name} progress`} />
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+            {(person.phone || person.email || person.ministries.length > 0) && (
+              <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-sand-100 px-5 py-4 text-[13px] text-sand-600">
+                {person.phone && <span>{person.phone}</span>}
+                {person.email && <span>{person.email}</span>}
+                {person.ministries.length > 0 && <span>Serves in {person.ministries.join(", ")}</span>}
+                {person.whatsappOptIn && <span className="text-emerald-700">WhatsApp opted in</span>}
+              </div>
+            )}
+          </Card>
+
+          {fu && followUp && (
+            <Card>
+              <CardHeader
+                title="Follow-up journey"
+                description={`Visited ${formatDate(fu.visitDate)} · ${label(fu.source)}${fu.howHeard ? ` · ${fu.howHeard}` : ""}`}
+                action={ctx.can("followup.create") ? <AddTaskButton slug={org} personId={id} team={team} canAssign={ctx.can("followup.assign")} me={ctx.userId} /> : null}
+              />
+              <div className="flex flex-col gap-5 px-5 pb-5">
+                <StageStepper slug={org} followUpId={fu.id} personId={id} stages={followUp.stages} currentId={fu.stageId} canEdit={ctx.can("followup.edit")} />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <p className="mb-1.5 text-xs text-sand-500">Follow-up owner</p>
+                    {ctx.can("followup.assign") ? (
+                      <AssigneeSelect slug={org} followUpId={fu.id} personId={id} team={team} current={fu.assignedToId} />
+                    ) : (
+                      <p className="text-sm">{fu.assigneeName ?? "Unassigned"}</p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2 sm:items-end">
+                    {fu.wantsContact ? <Badge tone="emerald">Happy to be contacted</Badge> : <Badge tone="warning">Prefers no contact</Badge>}
+                    {fu.wantsGroup && <Badge tone="info">Interested in a group</Badge>}
+                  </div>
+                </div>
+                {pendingTasks.length > 0 && (
+                  <ul className="flex flex-col gap-2">
+                    {pendingTasks.map((t) => {
+                      const overdue = new Date(t.dueAt) < new Date();
+                      return (
+                        <li key={t.id} className={cn("rounded-lg border p-3.5", overdue ? "border-danger/25 bg-danger-soft/40" : "border-sand-200")}>
+                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <p className="text-sm font-medium">{t.title}</p>
+                              <p className="text-xs text-sand-500">
+                                {label(t.method)} · {t.assigneeName ?? "Unassigned"}
+                              </p>
+                            </div>
+                            <span className={cn("flex items-center gap-1 text-xs", overdue ? "font-semibold text-danger" : "text-sand-500")}>
+                              <CalendarClock className="size-3.5" />
+                              {overdue ? `Follow-up overdue · due ${relative(t.dueAt)}` : `Due ${relative(t.dueAt)}`}
+                            </span>
+                          </div>
+                          <TaskActions
+                            slug={org}
+                            task={t}
+                            personName={person.preferredName || person.firstName}
+                            team={team}
+                            canComplete={ctx.can("followup.complete") && (t.assignedToId === ctx.userId || ctx.can("followup.assign"))}
+                            canEdit={ctx.can("followup.edit")}
+                            canAssign={ctx.can("followup.assign")}
+                          />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {doneTasks.length > 0 && (
+                  <div>
+                    <p className="mb-2 text-xs font-medium text-sand-500">Recent contact</p>
+                    <ul className="flex flex-col gap-2">
+                      {doneTasks.map((t) => (
+                        <li key={t.id} className="text-sm">
+                          <span className="text-ink">{t.title}</span>
+                          <span className="text-sand-500"> · {formatDate(t.completedAt, { short: true })}</span>
+                          {t.outcome && <p className="mt-0.5 text-[13px] text-sand-600">&ldquo;{t.outcome}&rdquo;</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </Card>
+          )}
+
+          {ctx.can("messages.send") && (
+            <Card>
+              <CardHeader
+                title="Send a message"
+                action={
+                  ctx.can("messages.view") && messages.length > 0 ? (
+                    <Link href={`${base}/messages?person=${id}`} className="text-[13px] font-medium text-emerald-700 hover:underline">
+                      History
+                    </Link>
+                  ) : null
+                }
+              />
+              <div className="px-5 pb-5">
+                <MessageComposer
+                  slug={org}
+                  personId={id}
+                  firstName={person.preferredName || person.firstName}
+                  hasPhone={!!person.phone}
+                  hasEmail={!!person.email}
+                  templates={templates}
+                  whatsappConnected={waConnected}
+                />
+                {messages.length > 0 && (
+                  <ul className="mt-5 flex flex-col gap-2 border-t border-sand-100 pt-4">
+                    {messages.map((m) => (
+                      <li key={m.id} className="rounded-lg bg-sand-50 px-3.5 py-2.5">
+                        <div className="mb-1 flex items-center justify-between gap-2 text-xs text-sand-500">
+                          <span>
+                            {label(m.channel)} · {m.senderName ?? "KOIN"} · {relative(m.createdAt)}
+                          </span>
+                          <StatusBadge value={m.status} />
+                        </div>
+                        <p className="line-clamp-2 text-[13px] text-sand-700">{m.body}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </Card>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-6">
+          {canCare && (
+            <Card>
+              <CardHeader
+                title="Care"
+                action={
+                  ctx.can("care.create") ? (
+                    <Button size="sm" variant="secondary" asChild>
+                      <Link href={`${base}/care/new?person=${id}`}>
+                        <Plus /> Open case
+                      </Link>
+                    </Button>
+                  ) : null
+                }
+              />
+              <div className="px-5 pb-5">
+                {cases.length === 0 ? (
+                  <p className="text-sm text-sand-500">No care cases you can see.</p>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {cases.map((c) => (
+                      <li key={c.id}>
+                        <Link href={`${base}/care/${c.id}`} className="flex items-center gap-3 rounded-md border border-sand-200 p-3 hover:bg-sand-50">
+                          <HeartHandshake className="size-4 text-sand-400" />
+                          <span className="min-w-0 flex-1 truncate text-sm">{c.title}</span>
+                          <StatusBadge value={c.status} />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </Card>
+          )}
+
+          {prayers.length > 0 && (
+            <Card>
+              <CardHeader title="Prayer" />
+              <ul className="flex flex-col gap-3 px-5 pb-5">
+                {prayers.map((p) => (
+                  <li key={p.id}>
+                    <Link href={`${base}/prayer?focus=${p.id}`} className="block rounded-md border border-sand-200 p-3 hover:bg-sand-50">
+                      <p className="line-clamp-2 text-[13px] text-sand-700">{p.body}</p>
+                      <div className="mt-2 flex items-center gap-2">
+                        <StatusBadge value={p.status} />
+                        <span className="text-xs text-sand-500">{relative(p.createdAt)}</span>
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader title="Activity" />
+            <div className="px-5 pb-5">
+              {timeline.length === 0 ? <p className="text-sm text-sand-500">Nothing yet.</p> : <Timeline items={timeline} />}
+            </div>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

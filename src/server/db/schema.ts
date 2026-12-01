@@ -1,0 +1,913 @@
+/**
+ * KOIN database schema.
+ *
+ * Conventions
+ * - Every tenant-owned table has `organization_id` (FK → organizations, cascade)
+ *   and is protected by a Postgres Row-Level Security policy (see
+ *   drizzle/0001_rls.sql). Application code must query tenant tables through
+ *   `runInTenant()` which sets `koin.org_id` for the transaction.
+ * - Global tables (users, sessions, auth tokens, plans, permission catalog,
+ *   organizations) are not tenant-scoped.
+ * - Soft deletion (`deleted_at`) is used for records people care about
+ *   recovering or auditing (people, groups, cases, prayer requests, orgs).
+ */
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  customType,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+const citext = customType<{ data: string }>({ dataType: () => "citext" });
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+const id = () => uuid("id").primaryKey().defaultRandom();
+const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
+const createdAt = () => ts("created_at").notNull().defaultNow();
+const updatedAt = () =>
+  ts("updated_at")
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date());
+const orgId = () =>
+  uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" });
+
+/* ───────────────────────────── Enums ───────────────────────────── */
+
+export const membershipStatus = pgEnum("membership_status", ["active", "suspended", "removed"]);
+export const subscriptionStatus = pgEnum("subscription_status", ["trialing", "active", "past_due", "canceled"]);
+export const authTokenKind = pgEnum("auth_token_kind", ["email_verification", "password_reset"]);
+export const personStatus = pgEnum("person_status", ["visitor", "regular", "member", "inactive"]);
+export const attendanceKind = pgEnum("attendance_kind", ["service", "group", "class", "event"]);
+export const followUpSource = pgEnum("follow_up_source", [
+  "manual",
+  "public_form",
+  "qr",
+  "event",
+  "website",
+  "whatsapp",
+  "import",
+]);
+export const followUpStatus = pgEnum("follow_up_status", ["active", "completed", "closed"]);
+export const contactMethod = pgEnum("contact_method", ["whatsapp", "call", "sms", "email", "visit", "in_person"]);
+export const taskStatus = pgEnum("task_status", ["pending", "completed", "cancelled"]);
+export const careCategory = pgEnum("care_category", [
+  "family",
+  "health",
+  "grief",
+  "financial",
+  "spiritual",
+  "relationship",
+  "crisis",
+  "other",
+]);
+export const carePriority = pgEnum("care_priority", ["low", "normal", "high", "urgent"]);
+export const careStatus = pgEnum("care_status", ["open", "assigned", "in_progress", "waiting", "resolved", "reopened"]);
+export const participantStatus = pgEnum("participant_status", ["active", "paused", "completed", "withdrawn"]);
+export const prayerVisibility = pgEnum("prayer_visibility", ["private", "team", "community", "anonymous"]);
+export const prayerStatus = pgEnum("prayer_status", ["new", "assigned", "praying", "follow_up", "answered", "closed"]);
+export const prayerUrgency = pgEnum("prayer_urgency", ["normal", "urgent"]);
+export const messageChannel = pgEnum("message_channel", ["whatsapp", "email", "sms"]);
+export const messageDirection = pgEnum("message_direction", ["outbound", "inbound"]);
+export const messageStatus = pgEnum("message_status", [
+  "scheduled",
+  "queued",
+  "sent",
+  "delivered",
+  "read",
+  "failed",
+  "not_sent",
+]);
+export const integrationProvider = pgEnum("integration_provider", ["whatsapp", "email", "sms"]);
+export const integrationStatus = pgEnum("integration_status", ["connected", "disconnected", "error"]);
+export const automationTrigger = pgEnum("automation_trigger", ["visitor_created", "prayer_created", "care_created"]);
+export const jobStatus = pgEnum("job_status", ["pending", "running", "done", "failed"]);
+
+/* ─────────────────────────── Global tables ─────────────────────────── */
+
+export const users = pgTable("users", {
+  id: id(),
+  email: citext("email").notNull().unique(),
+  name: text("name").notNull(),
+  passwordHash: text("password_hash").notNull(),
+  emailVerifiedAt: ts("email_verified_at"),
+  phone: text("phone"),
+  /** Appearance preference: "system" | "light" | "dark". */
+  theme: text("theme").notNull().default("system"),
+  lastLoginAt: ts("last_login_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    /** SHA-256 hash of the session token; the raw token only lives in the cookie. */
+    id: text("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: ts("expires_at").notNull(),
+    lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+    userAgent: text("user_agent"),
+    ipAddress: text("ip_address"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
+
+export const authTokens = pgTable(
+  "auth_tokens",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: authTokenKind("kind").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: ts("expires_at").notNull(),
+    usedAt: ts("used_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("auth_tokens_user_idx").on(t.userId, t.kind)],
+);
+
+export const rateLimits = pgTable("rate_limits", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull().default(0),
+  windowStart: ts("window_start").notNull().defaultNow(),
+});
+
+/** Catalog of every permission KOIN understands. Synced from code (src/lib/permissions.ts). */
+export const permissions = pgTable("permissions", {
+  key: text("key").primaryKey(),
+  module: text("module").notNull(),
+  label: text("label").notNull(),
+  description: text("description").notNull(),
+  sensitive: boolean("sensitive").notNull().default(false),
+});
+
+export const subscriptionPlans = pgTable("subscription_plans", {
+  code: text("code").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  priceMonthlyCents: integer("price_monthly_cents"),
+  /** Feature limits; `null` means unlimited. */
+  limits: jsonb("limits").$type<PlanLimits>().notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export type PlanLimits = {
+  people: number | null;
+  teamUsers: number | null;
+  whatsappMessagesPerMonth: number | null;
+  automations: number | null;
+  storageMb: number | null;
+};
+
+export const organizations = pgTable("organizations", {
+  id: id(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  description: text("description"),
+  logoFileId: uuid("logo_file_id"),
+  coverFileId: uuid("cover_file_id"),
+  address: text("address"),
+  city: text("city"),
+  country: text("country"),
+  timezone: text("timezone").notNull().default("Africa/Lagos"),
+  phone: text("phone"),
+  email: text("email"),
+  website: text("website"),
+  socialLinks: jsonb("social_links").$type<Record<string, string>>().notNull().default({}),
+  size: text("size"),
+  churchType: text("church_type"),
+  primaryAdminId: uuid("primary_admin_id").references(() => users.id, { onDelete: "set null" }),
+  onboardingStep: integer("onboarding_step").notNull().default(0),
+  onboardingCompletedAt: ts("onboarding_completed_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  deletedAt: ts("deleted_at"),
+});
+
+/* ─────────────────────── Tenant: access control ─────────────────────── */
+
+export const organizationSettings = pgTable("organization_settings", {
+  organizationId: uuid("organization_id")
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  ministries: text("ministries").array().notNull().default(sql`'{}'::text[]`),
+  followUpDueHours: integer("follow_up_due_hours").notNull().default(48),
+  absenceThresholdWeeks: integer("absence_threshold_weeks").notNull().default(3),
+  discipleshipStallDays: integer("discipleship_stall_days").notNull().default(21),
+  publicFormsEnabled: boolean("public_forms_enabled").notNull().default(true),
+  notificationDefaults: jsonb("notification_defaults")
+    .$type<Record<string, { inApp: boolean; email: boolean; whatsapp: boolean }>>()
+    .notNull()
+    .default({}),
+  updatedAt: updatedAt(),
+});
+
+export const roles = pgTable(
+  "roles",
+  {
+    id: id(),
+    organizationId: orgId(),
+    name: text("name").notNull(),
+    description: text("description"),
+    /** Stable key for built-in roles (e.g. "pastor"); null for custom roles. */
+    systemKey: text("system_key"),
+    isOwner: boolean("is_owner").notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("roles_org_name_uq").on(t.organizationId, t.name)],
+);
+
+export const rolePermissions = pgTable(
+  "role_permissions",
+  {
+    organizationId: orgId(),
+    roleId: uuid("role_id")
+      .notNull()
+      .references(() => roles.id, { onDelete: "cascade" }),
+    permissionKey: text("permission_key")
+      .notNull()
+      .references(() => permissions.key, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.roleId, t.permissionKey] })],
+);
+
+export const organizationMemberships = pgTable(
+  "organization_memberships",
+  {
+    id: id(),
+    organizationId: orgId(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    roleId: uuid("role_id")
+      .notNull()
+      .references(() => roles.id, { onDelete: "restrict" }),
+    status: membershipStatus("status").notNull().default("active"),
+    title: text("title"),
+    /** Per-member overrides on top of the role. */
+    grantedPermissions: text("granted_permissions").array().notNull().default(sql`'{}'::text[]`),
+    revokedPermissions: text("revoked_permissions").array().notNull().default(sql`'{}'::text[]`),
+    joinedAt: ts("joined_at").notNull().defaultNow(),
+    lastActiveAt: ts("last_active_at"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("memberships_org_user_uq").on(t.organizationId, t.userId),
+    index("memberships_user_idx").on(t.userId),
+  ],
+);
+
+export const invitations = pgTable(
+  "invitations",
+  {
+    id: id(),
+    organizationId: orgId(),
+    email: citext("email").notNull(),
+    roleId: uuid("role_id")
+      .notNull()
+      .references(() => roles.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    invitedById: uuid("invited_by_id").references(() => users.id, { onDelete: "set null" }),
+    expiresAt: ts("expires_at").notNull(),
+    acceptedAt: ts("accepted_at"),
+    revokedAt: ts("revoked_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("invitations_org_idx").on(t.organizationId, t.email)],
+);
+
+export const files = pgTable("files", {
+  id: id(),
+  organizationId: orgId(),
+  uploadedById: uuid("uploaded_by_id").references(() => users.id, { onDelete: "set null" }),
+  contentType: text("content_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  /** Public files (logos) may be served without authentication. */
+  isPublic: boolean("is_public").notNull().default(false),
+  data: bytea("data").notNull(),
+  createdAt: createdAt(),
+});
+
+/* ───────────────────────────── People ───────────────────────────── */
+
+export const people = pgTable(
+  "people",
+  {
+    id: id(),
+    organizationId: orgId(),
+    firstName: text("first_name").notNull(),
+    lastName: text("last_name").notNull().default(""),
+    preferredName: text("preferred_name"),
+    email: citext("email"),
+    phone: text("phone"),
+    dateOfBirth: date("date_of_birth"),
+    gender: text("gender"),
+    address: text("address"),
+    city: text("city"),
+    photoFileId: uuid("photo_file_id").references(() => files.id, { onDelete: "set null" }),
+    status: personStatus("status").notNull().default("visitor"),
+    firstVisitAt: date("first_visit_at"),
+    joinedAt: date("joined_at"),
+    faithDecisionAt: date("faith_decision_at"),
+    assignedLeaderId: uuid("assigned_leader_id").references(() => users.id, { onDelete: "set null" }),
+    ministries: text("ministries").array().notNull().default(sql`'{}'::text[]`),
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    /** General (non-pastoral) notes. Pastoral notes live in care_notes. */
+    notes: text("notes"),
+    whatsappOptIn: boolean("whatsapp_opt_in").notNull().default(false),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts("deleted_at"),
+  },
+  (t) => [
+    index("people_org_name_idx").on(t.organizationId, t.lastName, t.firstName),
+    index("people_org_status_idx").on(t.organizationId, t.status),
+    index("people_org_email_idx").on(t.organizationId, t.email),
+    index("people_org_phone_idx").on(t.organizationId, t.phone),
+    index("people_name_trgm_idx").using(
+      "gin",
+      sql`(lower(${t.firstName} || ' ' || ${t.lastName})) gin_trgm_ops`,
+    ),
+  ],
+);
+
+export const attendance = pgTable(
+  "attendance",
+  {
+    id: id(),
+    organizationId: orgId(),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    kind: attendanceKind("kind").notNull(),
+    groupId: uuid("group_id").references(() => groups.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    recordedById: uuid("recorded_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("attendance_person_idx").on(t.organizationId, t.personId, t.date),
+    index("attendance_group_idx").on(t.groupId, t.date),
+  ],
+);
+
+/* ───────────────────────────── Groups ───────────────────────────── */
+
+export const groups = pgTable(
+  "groups",
+  {
+    id: id(),
+    organizationId: orgId(),
+    name: text("name").notNull(),
+    description: text("description"),
+    category: text("category"),
+    leaderId: uuid("leader_id").references(() => users.id, { onDelete: "set null" }),
+    assistantLeaderId: uuid("assistant_leader_id").references(() => users.id, { onDelete: "set null" }),
+    meetingDay: text("meeting_day"),
+    meetingTime: text("meeting_time"),
+    location: text("location"),
+    notes: text("notes"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts("deleted_at"),
+  },
+  (t) => [index("groups_org_idx").on(t.organizationId, t.name), index("groups_leader_idx").on(t.leaderId)],
+);
+
+export const groupMembers = pgTable(
+  "group_members",
+  {
+    organizationId: orgId(),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    joinedAt: ts("joined_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.personId] }), index("group_members_person_idx").on(t.personId)],
+);
+
+/* ──────────────────────────── Follow-up ──────────────────────────── */
+
+export const followUpStages = pgTable(
+  "follow_up_stages",
+  {
+    id: id(),
+    organizationId: orgId(),
+    name: text("name").notNull(),
+    position: integer("position").notNull(),
+    /** Reaching this stage completes the journey. */
+    isFinal: boolean("is_final").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index("follow_up_stages_org_idx").on(t.organizationId, t.position)],
+);
+
+export const followUps = pgTable(
+  "follow_ups",
+  {
+    id: id(),
+    organizationId: orgId(),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    stageId: uuid("stage_id")
+      .notNull()
+      .references(() => followUpStages.id, { onDelete: "restrict" }),
+    assignedToId: uuid("assigned_to_id").references(() => users.id, { onDelete: "set null" }),
+    source: followUpSource("source").notNull().default("manual"),
+    status: followUpStatus("status").notNull().default("active"),
+    howHeard: text("how_heard"),
+    wantsContact: boolean("wants_contact").notNull().default(true),
+    wantsGroup: boolean("wants_group").notNull().default(false),
+    visitDate: date("visit_date").notNull(),
+    lastContactAt: ts("last_contact_at"),
+    completedAt: ts("completed_at"),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("follow_ups_org_status_idx").on(t.organizationId, t.status, t.stageId),
+    index("follow_ups_person_idx").on(t.personId),
+    index("follow_ups_assignee_idx").on(t.assignedToId),
+  ],
+);
+
+export const followUpTasks = pgTable(
+  "follow_up_tasks",
+  {
+    id: id(),
+    organizationId: orgId(),
+    followUpId: uuid("follow_up_id").references(() => followUps.id, { onDelete: "cascade" }),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    method: contactMethod("method").notNull().default("whatsapp"),
+    assignedToId: uuid("assigned_to_id").references(() => users.id, { onDelete: "set null" }),
+    dueAt: ts("due_at").notNull(),
+    status: taskStatus("status").notNull().default("pending"),
+    outcome: text("outcome"),
+    completedAt: ts("completed_at"),
+    completedById: uuid("completed_by_id").references(() => users.id, { onDelete: "set null" }),
+    overdueNotifiedAt: ts("overdue_notified_at"),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("tasks_org_status_due_idx").on(t.organizationId, t.status, t.dueAt),
+    index("tasks_assignee_idx").on(t.assignedToId, t.status),
+    index("tasks_follow_up_idx").on(t.followUpId),
+  ],
+);
+
+export type AutomationStep =
+  | { type: "assign_round_robin"; roleKey?: string }
+  | { type: "send_template"; templateKey: string; delayHours?: number }
+  | { type: "create_task"; title: string; method: (typeof contactMethod.enumValues)[number]; dueInHours: number }
+  | { type: "notify_assignee" };
+
+export const automations = pgTable("automations", {
+  id: id(),
+  organizationId: orgId(),
+  name: text("name").notNull(),
+  trigger: automationTrigger("trigger").notNull(),
+  isEnabled: boolean("is_enabled").notNull().default(true),
+  steps: jsonb("steps").$type<AutomationStep[]>().notNull(),
+  /** Round-robin cursor so assignment rotates fairly. */
+  cursor: integer("cursor").notNull().default(0),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const scheduledJobs = pgTable(
+  "scheduled_jobs",
+  {
+    id: id(),
+    organizationId: orgId(),
+    kind: text("kind").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    runAt: ts("run_at").notNull(),
+    status: jobStatus("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("jobs_due_idx").on(t.status, t.runAt)],
+);
+
+/* ────────────────────────────── Care ────────────────────────────── */
+
+export const careCases = pgTable(
+  "care_cases",
+  {
+    id: id(),
+    organizationId: orgId(),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    category: careCategory("category").notNull().default("other"),
+    priority: carePriority("priority").notNull().default("normal"),
+    status: careStatus("status").notNull().default("open"),
+    assignedToId: uuid("assigned_to_id").references(() => users.id, { onDelete: "set null" }),
+    nextAction: text("next_action"),
+    nextActionAt: ts("next_action_at"),
+    escalatedAt: ts("escalated_at"),
+    escalatedToId: uuid("escalated_to_id").references(() => users.id, { onDelete: "set null" }),
+    resolvedAt: ts("resolved_at"),
+    resolutionSummary: text("resolution_summary"),
+    openedById: uuid("opened_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts("deleted_at"),
+  },
+  (t) => [
+    index("care_org_status_idx").on(t.organizationId, t.status, t.priority),
+    index("care_assignee_idx").on(t.assignedToId),
+    index("care_person_idx").on(t.personId),
+  ],
+);
+
+export const careNotes = pgTable(
+  "care_notes",
+  {
+    id: id(),
+    organizationId: orgId(),
+    caseId: uuid("case_id")
+      .notNull()
+      .references(() => careCases.id, { onDelete: "cascade" }),
+    authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    /** Private pastoral notes require `care.private_notes`. */
+    isPrivate: boolean("is_private").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index("care_notes_case_idx").on(t.caseId, t.createdAt)],
+);
+
+/* ─────────────────────────── Discipleship ─────────────────────────── */
+
+export const discipleshipPathways = pgTable("discipleship_pathways", {
+  id: id(),
+  organizationId: orgId(),
+  name: text("name").notNull(),
+  description: text("description"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const discipleshipSteps = pgTable(
+  "discipleship_steps",
+  {
+    id: id(),
+    organizationId: orgId(),
+    pathwayId: uuid("pathway_id")
+      .notNull()
+      .references(() => discipleshipPathways.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    title: text("title").notNull(),
+    description: text("description"),
+    resourceUrl: text("resource_url"),
+    assignment: text("assignment"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("disc_steps_pathway_idx").on(t.pathwayId, t.position)],
+);
+
+export const discipleshipSessions = pgTable(
+  "discipleship_sessions",
+  {
+    id: id(),
+    organizationId: orgId(),
+    pathwayId: uuid("pathway_id")
+      .notNull()
+      .references(() => discipleshipPathways.id, { onDelete: "cascade" }),
+    stepId: uuid("step_id").references(() => discipleshipSteps.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    startsAt: ts("starts_at").notNull(),
+    location: text("location"),
+    leaderId: uuid("leader_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("disc_sessions_org_idx").on(t.organizationId, t.startsAt)],
+);
+
+export const discipleshipParticipants = pgTable(
+  "discipleship_participants",
+  {
+    id: id(),
+    organizationId: orgId(),
+    pathwayId: uuid("pathway_id")
+      .notNull()
+      .references(() => discipleshipPathways.id, { onDelete: "cascade" }),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    mentorId: uuid("mentor_id").references(() => users.id, { onDelete: "set null" }),
+    status: participantStatus("status").notNull().default("active"),
+    startedAt: ts("started_at").notNull().defaultNow(),
+    lastProgressAt: ts("last_progress_at"),
+    completedAt: ts("completed_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("disc_participant_uq").on(t.pathwayId, t.personId),
+    index("disc_participants_org_idx").on(t.organizationId, t.status),
+    index("disc_participants_person_idx").on(t.personId),
+  ],
+);
+
+export const discipleshipProgress = pgTable(
+  "discipleship_progress",
+  {
+    organizationId: orgId(),
+    participantId: uuid("participant_id")
+      .notNull()
+      .references(() => discipleshipParticipants.id, { onDelete: "cascade" }),
+    stepId: uuid("step_id")
+      .notNull()
+      .references(() => discipleshipSteps.id, { onDelete: "cascade" }),
+    completedAt: ts("completed_at").notNull().defaultNow(),
+    recordedById: uuid("recorded_by_id").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [primaryKey({ columns: [t.participantId, t.stepId] })],
+);
+
+/* ───────────────────────────── Prayer ───────────────────────────── */
+
+export const prayerRequests = pgTable(
+  "prayer_requests",
+  {
+    id: id(),
+    organizationId: orgId(),
+    personId: uuid("person_id").references(() => people.id, { onDelete: "set null" }),
+    submitterName: text("submitter_name"),
+    submitterContact: text("submitter_contact"),
+    body: text("body").notNull(),
+    category: text("category").notNull().default("general"),
+    urgency: prayerUrgency("urgency").notNull().default("normal"),
+    visibility: prayerVisibility("visibility").notNull().default("team"),
+    status: prayerStatus("status").notNull().default("new"),
+    source: followUpSource("source").notNull().default("manual"),
+    prayedCount: integer("prayed_count").notNull().default(0),
+    answeredAt: ts("answered_at"),
+    testimony: text("testimony"),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts("deleted_at"),
+  },
+  (t) => [
+    index("prayer_org_status_idx").on(t.organizationId, t.status, t.createdAt),
+    index("prayer_person_idx").on(t.personId),
+  ],
+);
+
+export const prayerAssignments = pgTable(
+  "prayer_assignments",
+  {
+    organizationId: orgId(),
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => prayerRequests.id, { onDelete: "cascade" }),
+    assigneeId: uuid("assignee_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    assignedById: uuid("assigned_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.requestId, t.assigneeId] }), index("prayer_assign_user_idx").on(t.assigneeId)],
+);
+
+export const prayerLogs = pgTable(
+  "prayer_logs",
+  {
+    id: id(),
+    organizationId: orgId(),
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => prayerRequests.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("prayer_logs_request_idx").on(t.requestId)],
+);
+
+/* ──────────────────────────── Messaging ──────────────────────────── */
+
+export const messageTemplates = pgTable(
+  "message_templates",
+  {
+    id: id(),
+    organizationId: orgId(),
+    key: text("key").notNull(),
+    name: text("name").notNull(),
+    category: text("category").notNull(),
+    channel: messageChannel("channel").notNull().default("whatsapp"),
+    subject: text("subject"),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("templates_org_key_uq").on(t.organizationId, t.key)],
+);
+
+export const messages = pgTable(
+  "messages",
+  {
+    id: id(),
+    organizationId: orgId(),
+    personId: uuid("person_id").references(() => people.id, { onDelete: "set null" }),
+    channel: messageChannel("channel").notNull(),
+    direction: messageDirection("direction").notNull().default("outbound"),
+    toAddress: text("to_address").notNull(),
+    subject: text("subject"),
+    body: text("body").notNull(),
+    templateId: uuid("template_id").references(() => messageTemplates.id, { onDelete: "set null" }),
+    status: messageStatus("status").notNull(),
+    statusReason: text("status_reason"),
+    providerMessageId: text("provider_message_id"),
+    scheduledFor: ts("scheduled_for"),
+    sentAt: ts("sent_at"),
+    sentById: uuid("sent_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("messages_org_created_idx").on(t.organizationId, t.createdAt),
+    index("messages_person_idx").on(t.personId, t.createdAt),
+    index("messages_status_idx").on(t.status, t.scheduledFor),
+  ],
+);
+
+export const integrations = pgTable(
+  "integrations",
+  {
+    id: id(),
+    organizationId: orgId(),
+    provider: integrationProvider("provider").notNull(),
+    status: integrationStatus("status").notNull().default("disconnected"),
+    /** AES-256-GCM encrypted JSON credentials. Never sent to the client. */
+    encryptedConfig: text("encrypted_config"),
+    /** Non-secret display metadata, e.g. a masked phone number. */
+    displayInfo: jsonb("display_info").$type<Record<string, string>>().notNull().default({}),
+    connectedById: uuid("connected_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("integrations_org_provider_uq").on(t.organizationId, t.provider)],
+);
+
+/* ────────────────────────── Notifications ────────────────────────── */
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: id(),
+    organizationId: orgId(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    title: text("title").notNull(),
+    body: text("body"),
+    href: text("href"),
+    readAt: ts("read_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("notifications_user_idx").on(t.organizationId, t.userId, t.readAt, t.createdAt)],
+);
+
+export const notificationPreferences = pgTable(
+  "notification_preferences",
+  {
+    organizationId: orgId(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    inApp: boolean("in_app").notNull().default(true),
+    email: boolean("email").notNull().default(false),
+    whatsapp: boolean("whatsapp").notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.organizationId, t.userId, t.type] })],
+);
+
+/* ───────────────────────── Activity & audit ───────────────────────── */
+
+export const activities = pgTable(
+  "activities",
+  {
+    id: id(),
+    organizationId: orgId(),
+    personId: uuid("person_id").references(() => people.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id").references(() => users.id, { onDelete: "set null" }),
+    type: text("type").notNull(),
+    summary: text("summary").notNull(),
+    /** Permission a viewer must hold to see this activity entry. */
+    permission: text("permission").notNull(),
+    resourceType: text("resource_type"),
+    resourceId: uuid("resource_id"),
+    occurredAt: ts("occurred_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("activities_person_idx").on(t.personId, t.occurredAt),
+    index("activities_org_idx").on(t.organizationId, t.occurredAt),
+  ],
+);
+
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: id(),
+    organizationId: orgId(),
+    actorId: uuid("actor_id").references(() => users.id, { onDelete: "set null" }),
+    action: text("action").notNull(),
+    resourceType: text("resource_type"),
+    resourceId: text("resource_id"),
+    summary: text("summary").notNull(),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    ipAddress: text("ip_address"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("audit_org_created_idx").on(t.organizationId, t.createdAt)],
+);
+
+/* ───────────────────────────── Billing ───────────────────────────── */
+
+export const subscriptions = pgTable("subscriptions", {
+  organizationId: uuid("organization_id")
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  planCode: text("plan_code")
+    .notNull()
+    .references(() => subscriptionPlans.code),
+  status: subscriptionStatus("status").notNull().default("trialing"),
+  currentPeriodEnd: ts("current_period_end"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Tables protected by tenant RLS. Kept in one place so the RLS migration and tests agree. */
+export const TENANT_TABLES = [
+  "organization_settings",
+  "roles",
+  "role_permissions",
+  "organization_memberships",
+  "invitations",
+  "files",
+  "people",
+  "attendance",
+  "groups",
+  "group_members",
+  "follow_up_stages",
+  "follow_ups",
+  "follow_up_tasks",
+  "automations",
+  "scheduled_jobs",
+  "care_cases",
+  "care_notes",
+  "discipleship_pathways",
+  "discipleship_steps",
+  "discipleship_sessions",
+  "discipleship_participants",
+  "discipleship_progress",
+  "prayer_requests",
+  "prayer_assignments",
+  "prayer_logs",
+  "message_templates",
+  "messages",
+  "integrations",
+  "notifications",
+  "notification_preferences",
+  "activities",
+  "audit_logs",
+  "subscriptions",
+] as const;

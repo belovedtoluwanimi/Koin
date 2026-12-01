@@ -1,0 +1,64 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import type { ActionState } from "@/components/ui/form";
+import { act, bool, list, str } from "@/server/action";
+import { requireOrg } from "@/server/authz/context";
+import * as groups from "@/server/services/groups";
+
+const refresh = (slug: string, id?: string) => {
+  revalidatePath(`/w/${slug}/groups`);
+  if (id) revalidatePath(`/w/${slug}/groups/${id}`);
+};
+
+export async function saveGroupAction(slug: string, id: string | null, _: ActionState, fd: FormData): Promise<ActionState> {
+  let saved = "";
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug);
+    saved = await groups.saveGroup(ctx, id, {
+      name: str(fd, "name"),
+      description: str(fd, "description") || null,
+      category: str(fd, "category") || null,
+      leaderId: str(fd, "leaderId") || null,
+      assistantLeaderId: str(fd, "assistantLeaderId") || null,
+      meetingDay: str(fd, "meetingDay") || null,
+      meetingTime: str(fd, "meetingTime") || null,
+      location: str(fd, "location") || null,
+      isActive: id ? bool(fd, "isActive") : true,
+    });
+    return "Group saved.";
+  });
+  if (res?.error) return res;
+  refresh(slug, saved);
+  if (!id) redirect(`/w/${slug}/groups/${saved}`);
+  return res;
+}
+
+export async function addMembersAction(slug: string, id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug);
+    const n = await groups.addGroupMembers(ctx, id, list(fd, "personId"));
+    return `Added ${n} ${n === 1 ? "person" : "people"}.`;
+  });
+  refresh(slug, id);
+  return res;
+}
+
+export async function removeMemberAction(slug: string, id: string, personId: string): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug);
+    await groups.removeGroupMember(ctx, id, personId);
+  });
+  refresh(slug, id);
+  return res;
+}
+
+export async function attendanceAction(slug: string, id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug);
+    const n = await groups.recordGroupAttendance(ctx, id, str(fd, "date"), list(fd, "present"));
+    return `Attendance saved — ${n} present.`;
+  });
+  refresh(slug, id);
+  return res;
+}

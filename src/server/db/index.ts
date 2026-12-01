@@ -1,0 +1,81 @@
+import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { sql } from "drizzle-orm";
+import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import { env } from "@/server/env";
+import * as schema from "./schema";
+
+export type Database = PostgresJsDatabase<typeof schema>;
+export type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+export type DbOrTx = Database | Tx;
+
+const globalForDb = globalThis as unknown as { koinSql?: postgres.Sql; koinDb?: Database };
+
+function create(): Database {
+  const url = env().DATABASE_URL;
+  const client =
+    globalForDb.koinSql ??
+    postgres(url, {
+      max: env().DATABASE_POOL_MAX,
+      // Transaction-mode poolers (Neon "-pooler", PgBouncer) do not support prepared statements.
+      prepare: !/pooler|pgbouncer/i.test(url),
+      onnotice: () => {},
+    });
+  globalForDb.koinSql = client;
+  return drizzle(client, { schema, casing: "snake_case" });
+}
+
+/** Raw database handle. Only use directly for GLOBAL tables (users, sessions, organizations...). */
+export function db(): Database {
+  if (!globalForDb.koinDb) globalForDb.koinDb = create();
+  return globalForDb.koinDb;
+}
+
+type TenantScope = { orgId: string; tx: Tx };
+const scope = new AsyncLocalStorage<TenantScope>();
+
+/**
+ * Run `fn` inside a transaction bound to one organization.
+ * Sets `koin.org_id` / `koin.user_id` (transaction-local) which the Postgres
+ * RLS policies use, so even a query that forgets its `organization_id`
+ * filter cannot read or write another church's rows.
+ * Nested calls for the same org reuse the open transaction.
+ */
+export async function runInTenant<T>(orgId: string, userId: string | null, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  const current = scope.getStore();
+  if (current) {
+    if (current.orgId !== orgId) throw new Error("Cross-tenant nesting is not allowed");
+    return fn(current.tx);
+  }
+  return db().transaction(async (tx) => {
+    await tx.execute(
+      sql`select set_config('koin.org_id', ${orgId}, true), set_config('koin.user_id', ${userId ?? ""}, true)`,
+    );
+    return scope.run({ orgId, tx }, () => fn(tx));
+  });
+}
+
+/** Scope used to look up the signed-in user's own memberships across organizations. */
+export async function runAsUser<T>(userId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return db().transaction(async (tx) => {
+    await tx.execute(sql`select set_config('koin.user_id', ${userId}, true)`);
+    return fn(tx);
+  });
+}
+
+/**
+ * Bypass tenant RLS. Reserved for narrowly-scoped system operations:
+ * organization creation, invitation acceptance, public files, scheduled jobs
+ * and seeding. Every call site must apply its own organization filter.
+ */
+export async function runAsSystem<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  const current = scope.getStore();
+  if (current) throw new Error("runAsSystem cannot be nested inside a tenant scope");
+  return db().transaction(async (tx) => {
+    await tx.execute(sql`select set_config('koin.bypass_rls', 'on', true)`);
+    return fn(tx);
+  });
+}
+
+export { schema };

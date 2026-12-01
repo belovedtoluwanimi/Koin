@@ -1,0 +1,71 @@
+import type { Metadata } from "next";
+import { AccessDenied } from "@/components/app/access-denied";
+import { AutomationForm, LogoForm, MinistriesForm, OrgProfileForm, SettingsForm, StagesEditor } from "@/components/admin/organization";
+import { PublicLinks } from "@/components/admin/public-links";
+import { Section } from "@/components/admin/section";
+import { PageHeader } from "@/components/ui/primitives";
+import { DEFAULT_MINISTRIES } from "@/lib/constants";
+import { fileUrl } from "@/lib/files";
+import { SYSTEM_ROLES } from "@/lib/permissions";
+import { requireOrgPage } from "@/server/authz/context";
+import { env } from "@/server/env";
+import { getVisitorAutomation } from "@/server/services/automations";
+import { listStages } from "@/server/services/followup";
+import { getOrganizationProfile } from "@/server/services/organizations";
+
+export const metadata: Metadata = { title: "Church settings" };
+
+export default async function OrganizationPage({ params }: { params: Promise<{ org: string }> }) {
+  const { org: slug } = await params;
+  const ctx = await requireOrgPage(slug);
+  if (!ctx.can("organization.manage")) return <AccessDenied what="church settings" />;
+  const [{ org, settings }, stages, automation] = await Promise.all([getOrganizationProfile(ctx), listStages(ctx), getVisitorAutomation(ctx)]);
+  const roleOptions = Object.entries(SYSTEM_ROLES)
+    .filter(([k]) => k !== "owner")
+    .map(([key, r]) => ({ key, name: r.name }));
+
+  return (
+    <>
+      <PageHeader eyebrow="Administration" title="Church settings" description="Your church profile, how KOIN pays attention on your behalf, and your public forms." />
+      <div className="rounded-lg border border-sand-200 bg-surface p-5 shadow-card sm:p-8">
+        <Section title="Church profile" description="Contact details and how your church appears on public forms.">
+          <OrgProfileForm
+            slug={slug}
+            org={{
+              name: org.name,
+              description: org.description,
+              address: org.address,
+              city: org.city,
+              country: org.country,
+              timezone: org.timezone,
+              phone: org.phone,
+              email: org.email,
+              website: org.website,
+              size: org.size,
+              churchType: org.churchType,
+              socialLinks: org.socialLinks ?? {},
+            }}
+          />
+        </Section>
+        <Section title="Logo" description="Shown in your workspace and on your public connect card.">
+          <LogoForm slug={slug} logoUrl={fileUrl(org.logoFileId)} />
+        </Section>
+        <Section title="Attention & care settings" description="These thresholds shape the gentle prompts on your dashboard. They assist pastoral judgment — they never replace it.">
+          <SettingsForm slug={slug} settings={settings} />
+        </Section>
+        <Section title="Ministries" description="Used to tag people and organise your teams.">
+          <MinistriesForm slug={slug} selected={settings.ministries} options={DEFAULT_MINISTRIES} />
+        </Section>
+        <Section id="journey" title="Follow-up journey" description="The stages a visitor moves through as they connect with your church.">
+          <StagesEditor slug={slug} stages={stages.map((s) => ({ id: s.id, name: s.name }))} />
+        </Section>
+        <Section id="automation" title="New visitor automation" description="Make sure every visitor is welcomed — even on your busiest Sunday.">
+          <AutomationForm slug={slug} config={automation.config} templates={automation.templates} roles={roleOptions} />
+        </Section>
+        <Section id="forms" title="Public forms & QR codes" description="Print the QR codes on your bulletin or screens. Responses go straight into your follow-up and prayer inboxes.">
+          <PublicLinks baseUrl={env().NEXT_PUBLIC_APP_URL.replace(/\/$/, "")} slug={slug} enabled={settings.publicFormsEnabled} />
+        </Section>
+      </div>
+    </>
+  );
+}

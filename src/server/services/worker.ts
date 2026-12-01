@@ -1,0 +1,58 @@
+import "server-only";
+import { and, eq, isNull } from "drizzle-orm";
+import { systemCtx } from "@/server/authz/context";
+import { runAsSystem, runInTenant } from "@/server/db";
+import { automations, organizations, users, type AutomationStep } from "@/server/db/schema";
+import { appUrl, sendEmail } from "@/server/email";
+import { runStep, processOverdueTasks } from "./followup";
+import { claimDueJobs, finishJob } from "./jobs";
+import { deliverMessage } from "./messaging";
+
+/**
+ * Processes due background jobs and periodic checks. Invoked by Vercel Cron
+ * (/api/cron) and opportunistically after user actions via `after()`.
+ */
+export async function processDueJobs(limit = 25) {
+  const jobs = await claimDueJobs(limit);
+  for (const job of jobs) {
+    try {
+      if (job.kind === "send_message") {
+        await deliverMessage(job.organizationId, String(job.payload.messageId));
+      } else if (job.kind === "notification_email") {
+        const [u] = await runAsSystem((tx) => tx.select({ email: users.email }).from(users).where(eq(users.id, String(job.payload.userId))));
+        const [org] = await runAsSystem((tx) =>
+          tx.select({ name: organizations.name, slug: organizations.slug }).from(organizations).where(eq(organizations.id, job.organizationId)),
+        );
+        if (u && org) {
+          const href = String(job.payload.href || "");
+          await sendEmail({
+            to: u.email,
+            subject: `${job.payload.title} · ${org.name}`,
+            text: `${job.payload.title}\n\n${job.payload.body ?? ""}\n\n${appUrl(`/w/${org.slug}${href}`)}`,
+          });
+        }
+      } else if (job.kind === "automation_step") {
+        const ctx = systemCtx(job.organizationId);
+        await runInTenant(job.organizationId, null, async (tx) => {
+          const [a] = await tx
+            .select()
+            .from(automations)
+            .where(and(eq(automations.id, String(job.payload.automationId)), eq(automations.organizationId, job.organizationId)));
+          if (!a?.isEnabled) return;
+          await runStep(ctx, tx, a, job.payload.step as AutomationStep, job.payload.subject as { personId: string; followUpId: string; wantsContact: boolean });
+        });
+      }
+      await finishJob(job.id);
+    } catch (e) {
+      await finishJob(job.id, e instanceof Error ? e.message : "Job failed", job.attempts);
+    }
+  }
+  return jobs.length;
+}
+
+export async function runPeriodicChecks() {
+  const orgs = await runAsSystem((tx) => tx.select({ id: organizations.id }).from(organizations).where(isNull(organizations.deletedAt)));
+  let overdue = 0;
+  for (const o of orgs) overdue += await processOverdueTasks(systemCtx(o.id));
+  return { organizations: orgs.length, overdueNotified: overdue };
+}

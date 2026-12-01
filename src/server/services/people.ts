@@ -1,0 +1,510 @@
+import "server-only";
+import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
+import type { Ctx } from "@/server/authz/context";
+import { q } from "@/server/db/sql";
+import type { Tx } from "@/server/db";
+import {
+  attendance,
+  discipleshipParticipants,
+  discipleshipPathways,
+  discipleshipProgress,
+  discipleshipSteps,
+  groupMembers,
+  groups,
+  organizationMemberships,
+  people,
+  roles,
+  users,
+} from "@/server/db/schema";
+import { NotFoundError, ValidationError } from "@/server/errors";
+import { recordActivity } from "./activity";
+import { audit } from "./audit";
+import { assertWithinLimit } from "./limits";
+
+/* ─────────────────────────── Validation ─────────────────────────── */
+
+export const phoneSchema = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[\s().-]/g, ""))
+  .refine((v) => v === "" || /^\+?[0-9]{7,15}$/.test(v), "Enter a valid phone number, e.g. +234 803 123 4567")
+  .transform((v) => v || null);
+
+const optionalText = (max = 200) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => v || null)
+    .nullish();
+const optionalDate = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || !Number.isNaN(Date.parse(v)), "Enter a valid date")
+  .transform((v) => v || null)
+  .nullish();
+
+export const personInput = z.object({
+  firstName: z.string().trim().min(1, "First name is required").max(80),
+  lastName: z.string().trim().max(80).default(""),
+  preferredName: optionalText(80),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(200)
+    .refine((v) => v === "" || z.email().safeParse(v).success, "Enter a valid email address")
+    .transform((v) => v || null)
+    .nullish(),
+  phone: phoneSchema.nullish(),
+  dateOfBirth: optionalDate,
+  gender: optionalText(30),
+  address: optionalText(300),
+  city: optionalText(100),
+  status: z.enum(["visitor", "regular", "member", "inactive"]).default("visitor"),
+  firstVisitAt: optionalDate,
+  joinedAt: optionalDate,
+  faithDecisionAt: optionalDate,
+  assignedLeaderId: z.uuid().nullish().or(z.literal("").transform(() => null)),
+  tags: z.array(z.string().trim().min(1).max(40)).max(30).default([]),
+  ministries: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+  notes: optionalText(5000),
+  whatsappOptIn: z.boolean().default(false),
+});
+export type PersonInput = z.input<typeof personInput>;
+
+export const displayName = (p: { firstName: string; lastName: string; preferredName?: string | null }) =>
+  `${p.preferredName || p.firstName} ${p.lastName}`.trim();
+
+/* ─────────────────────────── Team members ─────────────────────────── */
+
+/** Ensures a user id is an active member of this church (prevents assigning to outsiders). */
+export async function assertTeamMember(tx: Tx, orgId: string, userId: string | null | undefined) {
+  if (!userId) return;
+  const [m] = await tx
+    .select({ id: organizationMemberships.id })
+    .from(organizationMemberships)
+    .where(
+      and(
+        eq(organizationMemberships.organizationId, orgId),
+        eq(organizationMemberships.userId, userId),
+        eq(organizationMemberships.status, "active"),
+      ),
+    )
+    .limit(1);
+  if (!m) throw new ValidationError("That team member isn't part of this church.");
+}
+
+/** Team members for assignment pickers. Returns only names and roles. */
+export async function listAssignableTeam(ctx: Ctx) {
+  return ctx.run((tx) =>
+    tx
+      .select({ id: users.id, name: users.name, role: roles.name, roleKey: roles.systemKey })
+      .from(organizationMemberships)
+      .innerJoin(users, eq(users.id, organizationMemberships.userId))
+      .innerJoin(roles, eq(roles.id, organizationMemberships.roleId))
+      .where(and(eq(organizationMemberships.organizationId, ctx.orgId), eq(organizationMemberships.status, "active")))
+      .orderBy(asc(users.name)),
+  );
+}
+
+/* ─────────────────────────── Queries ─────────────────────────── */
+
+export function personSearchCondition(q: string): SQL | undefined {
+  const term = q.trim().toLowerCase().slice(0, 100);
+  if (!term) return undefined;
+  const like = `%${term.replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
+  return or(
+    sql`lower(${people.firstName} || ' ' || ${people.lastName}) like ${like}`,
+    ilike(people.preferredName, like),
+    ilike(people.email, like),
+    ilike(people.phone, like),
+  );
+}
+
+export type PeopleFilter = { q?: string; status?: string; tag?: string; page?: number; pageSize?: number };
+
+export async function listPeople(ctx: Ctx, f: PeopleFilter = {}) {
+  ctx.require("people.view");
+  const pageSize = Math.min(Math.max(f.pageSize ?? 25, 1), 100);
+  const page = Math.max(f.page ?? 1, 1);
+  const status = ["visitor", "regular", "member", "inactive"].includes(f.status ?? "")
+    ? (f.status as "visitor" | "regular" | "member" | "inactive")
+    : undefined;
+  const where = and(
+    eq(people.organizationId, ctx.orgId),
+    isNull(people.deletedAt),
+    status ? eq(people.status, status) : undefined,
+    f.tag ? sql`${f.tag} = any(${people.tags})` : undefined,
+    f.q ? personSearchCondition(f.q) : undefined,
+  );
+  return ctx.run(async (tx) => {
+    const rows = await tx
+      .select({
+        id: people.id,
+        firstName: people.firstName,
+        lastName: people.lastName,
+        preferredName: people.preferredName,
+        email: people.email,
+        phone: people.phone,
+        status: people.status,
+        tags: people.tags,
+        photoFileId: people.photoFileId,
+        firstVisitAt: people.firstVisitAt,
+        createdAt: people.createdAt,
+        leaderName: users.name,
+        lastSeen: sql<string | null>`(select max(${attendance.date}) from ${attendance} where ${q(attendance.personId)} = ${q(people.id)})`,
+      })
+      .from(people)
+      .leftJoin(users, eq(users.id, people.assignedLeaderId))
+      .where(where)
+      .orderBy(asc(people.firstName), asc(people.lastName))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize);
+    const [total] = await tx.select({ n: count() }).from(people).where(where);
+    return { rows, total: total?.n ?? 0, page, pageSize };
+  });
+}
+
+export async function peopleStatusCounts(ctx: Ctx) {
+  ctx.require("people.view");
+  return ctx.run(async (tx) => {
+    const rows = await tx
+      .select({ status: people.status, n: count() })
+      .from(people)
+      .where(and(eq(people.organizationId, ctx.orgId), isNull(people.deletedAt)))
+      .groupBy(people.status);
+    return Object.fromEntries(rows.map((r) => [r.status, r.n])) as Record<string, number>;
+  });
+}
+
+export async function findPersonOrThrow(tx: Tx, orgId: string, id: string) {
+  if (!z.uuid().safeParse(id).success) throw new NotFoundError("We couldn't find that person.");
+  const [p] = await tx
+    .select()
+    .from(people)
+    .where(and(eq(people.id, id), eq(people.organizationId, orgId), isNull(people.deletedAt)))
+    .limit(1);
+  if (!p) throw new NotFoundError("We couldn't find that person.");
+  return p;
+}
+
+export async function getPersonProfile(ctx: Ctx, id: string) {
+  ctx.require("people.view");
+  return ctx.run(async (tx) => {
+    const person = await findPersonOrThrow(tx, ctx.orgId, id);
+    const [leader] = person.assignedLeaderId
+      ? await tx.select({ id: users.id, name: users.name }).from(users).where(eq(users.id, person.assignedLeaderId))
+      : [];
+    const personGroups = await tx
+      .select({ id: groups.id, name: groups.name })
+      .from(groupMembers)
+      .innerJoin(groups, eq(groups.id, groupMembers.groupId))
+      .where(and(eq(groupMembers.personId, id), eq(groupMembers.organizationId, ctx.orgId), isNull(groups.deletedAt)));
+    const pathways = ctx.can("discipleship.view")
+      ? await tx
+          .select({
+            participantId: discipleshipParticipants.id,
+            pathwayId: discipleshipPathways.id,
+            name: discipleshipPathways.name,
+            status: discipleshipParticipants.status,
+            completed: sql<number>`(select count(*)::int from ${discipleshipProgress} where ${q(discipleshipProgress.participantId)} = ${q(discipleshipParticipants.id)})`,
+            total: sql<number>`(select count(*)::int from ${discipleshipSteps} where ${q(discipleshipSteps.pathwayId)} = ${q(discipleshipPathways.id)})`,
+          })
+          .from(discipleshipParticipants)
+          .innerJoin(discipleshipPathways, eq(discipleshipPathways.id, discipleshipParticipants.pathwayId))
+          .where(and(eq(discipleshipParticipants.personId, id), eq(discipleshipParticipants.organizationId, ctx.orgId)))
+      : [];
+    const [lastSeen] = await tx
+      .select({ date: sql<string | null>`max(${attendance.date})` })
+      .from(attendance)
+      .where(and(eq(attendance.personId, id), eq(attendance.organizationId, ctx.orgId)));
+    return { person, leader: leader ?? null, groups: personGroups, pathways, lastSeen: lastSeen?.date ?? null };
+  });
+}
+
+/* ─────────────────────────── Mutations ─────────────────────────── */
+
+export async function createPerson(ctx: Ctx, raw: PersonInput, tx?: Tx) {
+  ctx.require("people.create");
+  const input = personInput.parse(raw);
+  const exec = async (t: Tx) => {
+    await assertWithinLimit(t, ctx.orgId, "people");
+    await assertTeamMember(t, ctx.orgId, input.assignedLeaderId);
+    const [p] = await t
+      .insert(people)
+      .values({ ...input, organizationId: ctx.orgId, createdById: ctx.userId })
+      .returning();
+    await recordActivity(t, ctx, {
+      personId: p!.id,
+      type: "person.created",
+      summary: `Added to KOIN`,
+      permission: "people.view",
+      resourceType: "person",
+      resourceId: p!.id,
+    });
+    return p!;
+  };
+  return tx ? exec(tx) : ctx.run(exec);
+}
+
+export async function updatePerson(ctx: Ctx, id: string, raw: Partial<PersonInput>) {
+  ctx.require("people.edit");
+  const input = personInput.partial().parse(raw);
+  return ctx.run(async (tx) => {
+    const before = await findPersonOrThrow(tx, ctx.orgId, id);
+    await assertTeamMember(tx, ctx.orgId, input.assignedLeaderId);
+    const [p] = await tx
+      .update(people)
+      .set(input)
+      .where(and(eq(people.id, id), eq(people.organizationId, ctx.orgId)))
+      .returning();
+    if (input.status && input.status !== before.status) {
+      await recordActivity(tx, ctx, {
+        personId: id,
+        type: "person.status",
+        summary: `Status changed to ${input.status}`,
+        permission: "people.view",
+        resourceType: "person",
+        resourceId: id,
+      });
+    }
+    return p!;
+  });
+}
+
+export async function archivePerson(ctx: Ctx, id: string) {
+  ctx.require("people.delete");
+  await ctx.run(async (tx) => {
+    const p = await findPersonOrThrow(tx, ctx.orgId, id);
+    await tx.update(people).set({ deletedAt: new Date() }).where(and(eq(people.id, id), eq(people.organizationId, ctx.orgId)));
+    await audit(tx, ctx, {
+      action: "person.deleted",
+      summary: `Archived ${displayName(p)}`,
+      resourceType: "person",
+      resourceId: id,
+    });
+  });
+}
+
+export async function recordAttendance(
+  ctx: Ctx,
+  input: { personIds: string[]; date: string; kind: "service" | "group" | "class" | "event"; groupId?: string },
+  tx?: Tx,
+) {
+  const ids = [...new Set(input.personIds)].filter((v) => z.uuid().safeParse(v).success);
+  if (ids.length === 0) return 0;
+  const exec = async (t: Tx) => {
+    const valid = await t
+      .select({ id: people.id })
+      .from(people)
+      .where(and(eq(people.organizationId, ctx.orgId), inArray(people.id, ids), isNull(people.deletedAt)));
+    if (valid.length === 0) return 0;
+    await t.insert(attendance).values(
+      valid.map((v) => ({
+        organizationId: ctx.orgId,
+        personId: v.id,
+        kind: input.kind,
+        groupId: input.groupId ?? null,
+        date: input.date,
+        recordedById: ctx.userId,
+      })),
+    );
+    return valid.length;
+  };
+  return tx ? exec(tx) : ctx.run(exec);
+}
+
+/* ─────────────────────────── Import / export ─────────────────────────── */
+
+export const IMPORT_COLUMNS = ["first_name", "last_name", "email", "phone", "status", "date_of_birth", "city", "tags"] as const;
+
+/** Minimal RFC 4180 CSV parser (quoted fields, escaped quotes, CRLF). */
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (quoted) {
+      if (c === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else quoted = false;
+      } else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") {
+      row.push(field);
+      field = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(field);
+      if (row.some((v) => v.trim() !== "")) rows.push(row);
+      row = [];
+      field = "";
+    } else field += c;
+  }
+  row.push(field);
+  if (row.some((v) => v.trim() !== "")) rows.push(row);
+  return rows;
+}
+
+export type ImportPreviewRow = {
+  line: number;
+  data: PersonInput;
+  errors: string[];
+  duplicateOf?: string;
+};
+
+export async function previewImport(ctx: Ctx, csv: string) {
+  ctx.require("people.create");
+  if (csv.length > 2_000_000) throw new ValidationError("That file is too large. Import up to 5,000 people at a time.");
+  const rows = parseCsv(csv.replace(/^﻿/, ""));
+  if (rows.length < 2) throw new ValidationError("The file needs a header row and at least one person.");
+  const header = rows[0]!.map((h) => h.trim().toLowerCase().replace(/\s+/g, "_"));
+  if (!header.includes("first_name")) throw new ValidationError("The header row must include a first_name column.");
+  const body = rows.slice(1, 5001);
+  const col = (r: string[], name: string) => {
+    const i = header.indexOf(name);
+    return i >= 0 ? (r[i] ?? "").trim() : "";
+  };
+
+  const parsed: ImportPreviewRow[] = body.map((r, idx) => {
+    const data: PersonInput = {
+      firstName: col(r, "first_name"),
+      lastName: col(r, "last_name"),
+      email: col(r, "email"),
+      phone: col(r, "phone"),
+      status: (col(r, "status").toLowerCase() || "regular") as PersonInput["status"],
+      dateOfBirth: col(r, "date_of_birth"),
+      city: col(r, "city"),
+      tags: col(r, "tags")
+        .split(/[;|]/)
+        .map((t) => t.trim())
+        .filter(Boolean),
+    };
+    const res = personInput.safeParse(data);
+    return {
+      line: idx + 2,
+      data,
+      errors: res.success ? [] : res.error.issues.map((i) => `${i.path.join(".") || "row"}: ${i.message}`),
+    };
+  });
+
+  // Duplicate detection: within the file and against existing people (email or phone).
+  const emails = parsed.map((p) => (p.data.email || "").toLowerCase()).filter(Boolean);
+  const phones = parsed.map((p) => (p.data.phone || "").replace(/[\s().-]/g, "")).filter(Boolean);
+  const existing = await ctx.run((tx) =>
+    tx
+      .select({ id: people.id, email: people.email, phone: people.phone, firstName: people.firstName, lastName: people.lastName })
+      .from(people)
+      .where(
+        and(
+          eq(people.organizationId, ctx.orgId),
+          isNull(people.deletedAt),
+          or(
+            emails.length ? inArray(people.email, emails) : sql`false`,
+            phones.length ? inArray(people.phone, phones) : sql`false`,
+          ),
+        ),
+      ),
+  );
+  const seen = new Map<string, number>();
+  for (const row of parsed) {
+    const email = (row.data.email || "").toLowerCase();
+    const phone = (row.data.phone || "").replace(/[\s().-]/g, "");
+    const match = existing.find((e) => (email && e.email === email) || (phone && e.phone === phone));
+    if (match) row.duplicateOf = `${match.firstName} ${match.lastName}`.trim();
+    for (const k of [email && `e:${email}`, phone && `p:${phone}`].filter(Boolean) as string[]) {
+      if (seen.has(k)) row.errors.push(`Duplicate of line ${seen.get(k)} in this file`);
+      else seen.set(k, row.line);
+    }
+  }
+  return {
+    rows: parsed,
+    valid: parsed.filter((r) => r.errors.length === 0 && !r.duplicateOf).length,
+    invalid: parsed.filter((r) => r.errors.length > 0).length,
+    duplicates: parsed.filter((r) => r.duplicateOf).length,
+  };
+}
+
+export async function commitImport(ctx: Ctx, csv: string) {
+  const preview = await previewImport(ctx, csv);
+  const valid = preview.rows.filter((r) => r.errors.length === 0 && !r.duplicateOf);
+  if (valid.length === 0) throw new ValidationError("There are no new, valid people to import.");
+  await ctx.run(async (tx) => {
+    await assertWithinLimit(tx, ctx.orgId, "people", valid.length);
+    const values = valid.map((r) => ({ ...personInput.parse(r.data), organizationId: ctx.orgId, createdById: ctx.userId }));
+    for (let i = 0; i < values.length; i += 500) await tx.insert(people).values(values.slice(i, i + 500));
+    await audit(tx, ctx, {
+      action: "people.imported",
+      summary: `Imported ${valid.length} people from CSV (${preview.duplicates} duplicates and ${preview.invalid} invalid rows skipped)`,
+      resourceType: "person",
+      metadata: { imported: valid.length, duplicates: preview.duplicates, invalid: preview.invalid },
+    });
+  });
+  return { imported: valid.length, skipped: preview.rows.length - valid.length };
+}
+
+const csvCell = (v: unknown) => {
+  let s = v === null || v === undefined ? "" : String(v);
+  // Neutralise spreadsheet formula injection.
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+/**
+ * Exports the directory. Contains only directory fields — never pastoral
+ * notes, care, or prayer content. Every export is written to the audit log.
+ */
+export async function exportPeopleCsv(ctx: Ctx, ip?: string): Promise<string> {
+  ctx.require("people.export");
+  return ctx.run(async (tx) => {
+    const rows = await tx
+      .select({
+        firstName: people.firstName,
+        lastName: people.lastName,
+        email: people.email,
+        phone: people.phone,
+        status: people.status,
+        dateOfBirth: people.dateOfBirth,
+        city: people.city,
+        firstVisitAt: people.firstVisitAt,
+        joinedAt: people.joinedAt,
+        tags: people.tags,
+      })
+      .from(people)
+      .where(and(eq(people.organizationId, ctx.orgId), isNull(people.deletedAt)))
+      .orderBy(asc(people.lastName), asc(people.firstName));
+    await audit(
+      tx,
+      ctx,
+      { action: "people.exported", summary: `Exported ${rows.length} people to CSV`, resourceType: "person", metadata: { count: rows.length } },
+      ip,
+    );
+    const header = ["first_name", "last_name", "email", "phone", "status", "date_of_birth", "city", "first_visit", "joined", "tags"];
+    const lines = rows.map((r) =>
+      [r.firstName, r.lastName, r.email, r.phone, r.status, r.dateOfBirth, r.city, r.firstVisitAt, r.joinedAt, r.tags.join(";")]
+        .map(csvCell)
+        .join(","),
+    );
+    return [header.join(","), ...lines].join("\n");
+  });
+}
+
+export async function allTags(ctx: Ctx) {
+  ctx.require("people.view");
+  const rows = await ctx.run((tx) =>
+    tx
+      .select({ tag: sql<string>`unnest(${people.tags})`.as("tag"), n: count() })
+      .from(people)
+      .where(and(eq(people.organizationId, ctx.orgId), isNull(people.deletedAt)))
+      .groupBy(sql`1`)
+      .orderBy(desc(count()))
+      .limit(30),
+  );
+  return rows.map((r) => r.tag);
+}
