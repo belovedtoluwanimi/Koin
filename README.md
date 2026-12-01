@@ -212,7 +212,9 @@ Integrations sit behind a provider interface (`src/server/integrations`). KOIN n
 Jobs run:
 
 - immediately after user actions, via Next's `after()`
-- every 15 minutes via **Vercel Cron** → `GET /api/cron`, authenticated with `CRON_SECRET`. This run also sends overdue follow-up notifications, once per task.
+- once a day (06:00 UTC) via **Vercel Cron** → `GET /api/cron`, authenticated with `CRON_SECRET`. This run also sends overdue follow-up notifications, once per task.
+
+Vercel's Hobby plan only allows daily cron jobs. On Pro, change the schedule in `vercel.json` to `*/15 * * * *`. Alternatively, keep Hobby and have any external scheduler (for example cron-job.org or a scheduled GitHub Action) call `GET /api/cron` with the header `Authorization: Bearer <CRON_SECRET>`. With a daily cron, scheduled messages and delayed automation steps still go out as soon as anyone uses the app, but otherwise wait for the next daily run.
 
 ---
 
@@ -244,7 +246,7 @@ npm run build && npm run test:e2e         # 18 Playwright tests (desktop + Pixel
 1. Create a Neon project. Use the **pooled** connection string for `DATABASE_URL`, and the direct (unpooled) string when running migrations.
 2. Run migrations from your machine or CI: `DATABASE_URL=<direct url> npm run db:migrate`. The script enables `pg_trgm` and `citext`, applies the schema and RLS, and syncs the permission catalog and plans.
 3. Import the repo into Vercel and set `DATABASE_URL`, `NEXT_PUBLIC_APP_URL`, `ENCRYPTION_KEY`, `CRON_SECRET` (and optionally `RESEND_API_KEY`, `EMAIL_FROM`, `WHATSAPP_WEBHOOK_VERIFY_TOKEN`). Set `DATABASE_POOL_MAX=3`.
-4. Deploy. `vercel.json` registers the cron job.
+4. Deploy. `vercel.json` registers a daily cron job (Hobby-compatible; see [Background jobs](#background-jobs) for more frequent options).
 5. Optional: `npm run db:seed` against a staging database for demos. Don't seed production.
 
 Production hardening already in place:
