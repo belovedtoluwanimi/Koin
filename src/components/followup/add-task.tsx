@@ -2,6 +2,7 @@
 import { Plus } from "lucide-react";
 import { useActionState, useState } from "react";
 import { localInputValue } from "@/lib/utils";
+import { useWorkspace } from "@/components/shell/workspace-context";
 import { createTaskAction } from "@/app/w/[org]/(shell)/follow-up/actions";
 import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input, Select, SubmitButton } from "@/components/ui/form";
@@ -10,7 +11,8 @@ import { CONTACT_METHODS, label } from "@/lib/constants";
 
 function Form({ slug, personId, team, canAssign, me }: { slug: string; personId: string; team: { id: string; name: string }[]; canAssign: boolean; me: string }) {
   const [state, action] = useActionState(createTaskAction.bind(null, slug, personId), undefined);
-  const [due] = useState(() => localInputValue(48));
+  const { timezone } = useWorkspace();
+  const [due] = useState(() => localInputValue(48, timezone));
   if (state?.ok) return <FormMessage state={state} />;
   return (
     <form action={action} className="flex flex-col gap-4">

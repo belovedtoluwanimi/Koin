@@ -3,6 +3,7 @@ import { withToast } from "@/components/ui/toast";
 import { CalendarClock, Check, UserRoundPen } from "lucide-react";
 import { useActionState, useState } from "react";
 import { localInputValue } from "@/lib/utils";
+import { useWorkspace } from "@/components/shell/workspace-context";
 import { completeTaskAction, reassignTaskAction, rescheduleTaskAction } from "@/app/w/[org]/(shell)/follow-up/actions";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, FormMessage, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
@@ -38,7 +39,8 @@ function CompleteForm({ slug, taskId, personName }: { slug: string; taskId: stri
 
 function RescheduleForm({ slug, taskId }: { slug: string; taskId: string }) {
   const [state, action] = useActionState(withToast(rescheduleTaskAction.bind(null, slug, taskId)), undefined);
-  const [tomorrow] = useState(() => localInputValue(24));
+  const { timezone } = useWorkspace();
+  const [tomorrow] = useState(() => localInputValue(24, timezone));
   return (
     <form action={action} className="flex flex-col gap-4">
       <FormMessage state={state} />

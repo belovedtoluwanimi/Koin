@@ -4,6 +4,7 @@ import { after } from "next/server";
 import type { ActionState } from "@/components/ui/form";
 import { act, bool, str } from "@/server/action";
 import { requireOrg } from "@/server/authz/context";
+import { zonedInputToDate } from "@/lib/utils";
 import * as fu from "@/server/services/followup";
 import { processDueJobs } from "@/server/services/worker";
 
@@ -70,7 +71,7 @@ export async function completeTaskAction(slug: string, taskId: string, _: Action
 export async function rescheduleTaskAction(slug: string, taskId: string, _: ActionState, fd: FormData): Promise<ActionState> {
   const res = await act(async () => {
     const ctx = await requireOrg(slug, "followup.edit");
-    await fu.rescheduleTask(ctx, taskId, new Date(str(fd, "dueAt")));
+    await fu.rescheduleTask(ctx, taskId, zonedInputToDate(str(fd, "dueAt"), ctx.org.timezone) ?? new Date(Number.NaN));
     return "Rescheduled.";
   });
   refresh(slug);
@@ -94,7 +95,7 @@ export async function createTaskAction(slug: string, personId: string, _: Action
       personId,
       title: str(fd, "title"),
       method: (str(fd, "method") || "whatsapp") as "whatsapp",
-      dueAt: str(fd, "dueAt"),
+      dueAt: zonedInputToDate(str(fd, "dueAt"), ctx.org.timezone) ?? str(fd, "dueAt"),
       assignedToId: str(fd, "assignedToId") || null,
     });
     return "Task created.";

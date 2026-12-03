@@ -94,7 +94,7 @@ export default async function PathwayPage({ params }: { params: Promise<{ org: s
                     <div>
                       <p className="font-medium">{s.title}</p>
                       <p className="text-xs text-sand-500">
-                        {formatDateTime(s.startsAt)}
+                        {formatDateTime(s.startsAt, ctx.org.timezone)}
                         {s.location && ` · ${s.location}`}
                         {s.leaderName && ` · ${s.leaderName}`}
                       </p>

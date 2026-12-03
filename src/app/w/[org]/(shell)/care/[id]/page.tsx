@@ -88,7 +88,7 @@ export default async function CasePage({ params }: { params: Promise<{ org: stri
                   <li key={n.id} className={cn("rounded-lg border p-4", n.isPrivate ? "border-ink/10 bg-ivory" : "border-sand-200")}>
                     <div className="mb-1.5 flex items-center justify-between gap-3 text-xs text-sand-500">
                       <span>
-                        {n.authorName ?? "Team member"} · <time title={formatDateTime(n.createdAt)}>{relative(n.createdAt)}</time>
+                        {n.authorName ?? "Team member"} · <time title={formatDateTime(n.createdAt, ctx.org.timezone)}>{relative(n.createdAt)}</time>
                       </span>
                       {n.isPrivate && (
                         <span className="flex items-center gap-1 font-medium text-ink">
@@ -116,7 +116,7 @@ export default async function CasePage({ params }: { params: Promise<{ org: stri
                 <dt className="text-xs text-sand-500">Next action</dt>
                 <dd className="mt-0.5">
                   {c.nextAction ?? "—"}
-                  {c.nextActionAt && <span className="text-sand-500"> · {formatDateTime(c.nextActionAt)}</span>}
+                  {c.nextActionAt && <span className="text-sand-500"> · {formatDateTime(c.nextActionAt, ctx.org.timezone)}</span>}
                 </dd>
               </div>
               <div>
