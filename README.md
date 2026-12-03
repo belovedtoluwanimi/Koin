@@ -116,7 +116,8 @@ Sign in as different roles to see the same church through different permissions.
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | – | Send email from a Gmail address via SMTP. Needs 2-Step Verification and an [App Password](https://myaccount.google.com/apppasswords). About 500 emails/day. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | – | Any other SMTP server. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | – | Transactional email through Resend (needs a verified domain you own). `EMAIL_FROM` overrides the sender for any provider. |
-| `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | – | Enables the WhatsApp delivery-status webhook. |
+| `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | – | Enables the WhatsApp webhook (replies and delivery ticks). Callback URL: `/api/webhooks/whatsapp`. |
+| `WHATSAPP_APP_SECRET` | – | Meta app secret; when set, webhook signatures (`X-Hub-Signature-256`) are required. |
 
 Each church enters its own WhatsApp credentials in **Administration → Integrations**. They are stored encrypted in the database, never in environment variables.
 
