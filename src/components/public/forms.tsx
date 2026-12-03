@@ -7,7 +7,7 @@ import { Checkbox, Field, FormMessage, Input, Select, SubmitButton, Textarea } f
 
 const HOW_HEARD = ["A friend or family member", "Social media", "Walked past", "Google search", "Online service", "An event", "Other"];
 
-function Hidden({ slug, src }: { slug: string; src?: string }) {
+export function Hidden({ slug, src }: { slug: string; src?: string }) {
   // Timestamp when the form was shown; used to filter out instant bot submissions.
   const [t] = useState(() => String(Date.now()));
   return (
@@ -25,7 +25,7 @@ function Hidden({ slug, src }: { slug: string; src?: string }) {
   );
 }
 
-function ThankYou({ title, body, slug, other }: { title: string; body: string; slug: string; other: { href: string; label: string } }) {
+export function ThankYou({ title, body, slug, other }: { title: string; body: string; slug: string; other: { href: string; label: string } }) {
   return (
     <div className="animate-rise py-6 text-center" role="status">
       <span className="mx-auto grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-600">

@@ -8,6 +8,7 @@ import { systemCtx } from "@/server/authz/context";
 import { runInTenant } from "@/server/db";
 import { NotFoundError, ValidationError } from "@/server/errors";
 import { rateLimit } from "@/server/rate-limit";
+import { publicRegistrationInput, registerPublic } from "@/server/services/events";
 import { createVisitor } from "@/server/services/followup";
 import { findPublicOrganization } from "@/server/services/organizations";
 import { phoneSchema } from "@/server/services/people";
@@ -101,6 +102,26 @@ export async function submitConnectCard(_: ActionState, fd: FormData): Promise<A
       }
     });
     return { message: "Thank you", data };
+  });
+}
+
+/** Public event registration: finds or creates the person (new people start follow-up), respecting capacity. */
+export async function submitEventRegistration(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const { org, bot } = await guard(fd);
+    const raw = {
+      firstName: str(fd, "firstName"),
+      lastName: str(fd, "lastName"),
+      phone: str(fd, "phone"),
+      email: str(fd, "email"),
+      guests: str(fd, "guests") || "0",
+      whatsappOptIn: bool(fd, "whatsappOptIn"),
+    };
+    const input = publicRegistrationInput.parse(raw);
+    const eventId = str(fd, "eventId");
+    if (bot) return { message: "Thank you", data: { name: input.firstName, already: false } };
+    const r = await runInTenant(org.id, null, (tx) => registerPublic(systemCtx(org.id), eventId, raw, tx));
+    return { message: "Thank you", data: { name: input.firstName, already: r.already } };
   });
 }
 
