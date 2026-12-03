@@ -10,7 +10,7 @@ import { processDueJobs } from "@/server/services/worker";
 
 const refresh = (slug: string, personId?: string) => {
   revalidatePath(`/w/${slug}/follow-up`);
-  revalidatePath(`/w/${slug}`);
+  revalidatePath(`/w/${slug}`, "layout");
   if (personId) revalidatePath(`/w/${slug}/people/${personId}`);
 };
 

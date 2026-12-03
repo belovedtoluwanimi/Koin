@@ -8,6 +8,7 @@ import * as ev from "@/server/services/events";
 
 const refresh = (slug: string, id?: string) => {
   revalidatePath(`/w/${slug}/events`);
+  revalidatePath(`/w/${slug}`, "layout");
   if (id) revalidatePath(`/w/${slug}/events/${id}`);
 };
 

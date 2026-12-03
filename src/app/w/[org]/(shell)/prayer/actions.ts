@@ -7,7 +7,7 @@ import * as prayer from "@/server/services/prayer";
 
 const refresh = (slug: string) => {
   revalidatePath(`/w/${slug}/prayer`);
-  revalidatePath(`/w/${slug}`);
+  revalidatePath(`/w/${slug}`, "layout");
 };
 
 export async function createPrayerAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {

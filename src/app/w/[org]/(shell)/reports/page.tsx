@@ -62,7 +62,7 @@ type FU = { visitors: number; visitorsChange: number | null; completed: number; 
 type DI = { active: number; completedInPeriod: number; startedInPeriod: number };
 type CA = { openedInPeriod: number; resolvedInPeriod: number };
 type PR = { newInPeriod: number; change: number | null; answeredInPeriod: number; active: number };
-type PE = { newMembers: number; groupParticipation: number | null; engaged: Trend; engagementChange: number | null };
+type PE = { total: number; added: number; addedChange: number | null; newMembers: number; groupParticipation: number | null; engaged: Trend; engagementChange: number | null };
 
 export default async function ReportsPage({ params, searchParams }: { params: Promise<{ org: string }>; searchParams: Promise<{ days?: string }> }) {
   const { org } = await params;
@@ -126,8 +126,10 @@ export default async function ReportsPage({ params, searchParams }: { params: Pr
         )}
         {pe && (
           <Card>
-            <CardHeader title="People" />
+            <CardHeader title="People" action={<Link href={`/w/${org}/people`} className="text-[13px] text-emerald-700 hover:underline">Open</Link>} />
             <div className="grid grid-cols-2 gap-6 px-5 pb-5 sm:grid-cols-3">
+              <Metric label="In the directory" value={pe.total} />
+              <Metric label={`People added (${days}d)`} value={pe.added} change={pe.addedChange} />
               <Metric label={`New members (${days}d)`} value={pe.newMembers} />
               <Metric label="In a group" value={pe.groupParticipation} suffix="%" />
               <Metric label="Engagement this week" value={pe.engaged.at(-1)?.value ?? 0} change={pe.engagementChange} />

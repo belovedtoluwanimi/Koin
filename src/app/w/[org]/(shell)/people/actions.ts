@@ -5,7 +5,11 @@ import type { ActionState } from "@/components/ui/form";
 import { act, bool, list, str } from "@/server/action";
 import { requireOrg } from "@/server/authz/context";
 import { recordActivity } from "@/server/services/activity";
+import { addPerson } from "@/server/services/followup";
 import * as people from "@/server/services/people";
+
+/** People feed the overview, reports and follow-up, so refresh the whole workspace. */
+const refreshWorkspace = (slug: string) => revalidatePath(`/w/${slug}`, "layout");
 
 function personFromForm(fd: FormData) {
   return {
@@ -39,10 +43,10 @@ export async function createPersonAction(slug: string, _: ActionState, fd: FormD
   let id = "";
   const res = await act(async () => {
     const ctx = await requireOrg(slug, "people.create");
-    id = (await people.createPerson(ctx, personFromForm(fd))).id;
+    id = (await addPerson(ctx, personFromForm(fd))).id;
   });
   if (res?.error) return res;
-  revalidatePath(`/w/${slug}/people`);
+  refreshWorkspace(slug);
   redirect(`/w/${slug}/people/${id}`);
 }
 
@@ -52,7 +56,7 @@ export async function updatePersonAction(slug: string, id: string, _: ActionStat
     await people.updatePerson(ctx, id, personFromForm(fd));
     return "Saved.";
   });
-  revalidatePath(`/w/${slug}/people/${id}`);
+  refreshWorkspace(slug);
   return res;
 }
 
@@ -62,7 +66,7 @@ export async function archivePersonAction(slug: string, id: string): Promise<Act
     await people.archivePerson(ctx, id);
   });
   if (res?.error) return res;
-  revalidatePath(`/w/${slug}/people`);
+  refreshWorkspace(slug);
   redirect(`/w/${slug}/people`);
 }
 
@@ -77,7 +81,7 @@ export async function recordServiceAttendanceAction(slug: string, id: string, _:
     });
     return added ? "Attendance recorded." : "Already recorded for that day.";
   });
-  revalidatePath(`/w/${slug}/people/${id}`);
+  refreshWorkspace(slug);
   return res;
 }
 
@@ -112,6 +116,6 @@ export async function commitImportAction(slug: string, _: ActionState, fd: FormD
     const r = await people.commitImport(ctx, str(fd, "csv"));
     return `Imported ${r.imported} ${r.imported === 1 ? "person" : "people"}. ${r.skipped ? `${r.skipped} rows were skipped.` : ""}`;
   });
-  revalidatePath(`/w/${slug}/people`);
+  refreshWorkspace(slug);
   return res;
 }

@@ -115,6 +115,9 @@ export async function reportsOverview(ctx: Ctx, days = 30) {
     if (ctx.can("people.view")) {
       const base = and(eq(people.organizationId, ctx.orgId), isNull(people.deletedAt));
       const [members] = await tx.select({ n: count() }).from(people).where(and(base, gte(people.joinedAt, sql`${start.toISOString().slice(0, 10)}::date`)));
+      const [added] = await tx.select({ n: count() }).from(people).where(and(base, gte(people.createdAt, start)));
+      const [addedPrev] = await tx.select({ n: count() }).from(people).where(and(base, gte(people.createdAt, prevStart), lt(people.createdAt, start)));
+      const [everyone] = await tx.select({ n: count() }).from(people).where(base);
       const [total] = await tx.select({ n: count() }).from(people).where(and(base, sql`${people.status} in ('member','regular')`));
       const [inGroups] = await tx
         .select({ n: countDistinct(groupMembers.personId) })
@@ -131,6 +134,9 @@ export async function reportsOverview(ctx: Ctx, days = 30) {
       const last = series.at(-1)?.value ?? 0;
       const prior = series.length > 1 ? series.slice(0, -1).reduce((a, s) => a + s.value, 0) / (series.length - 1) : 0;
       out.people = {
+        total: everyone?.n ?? 0,
+        added: added?.n ?? 0,
+        addedChange: change(added?.n ?? 0, addedPrev?.n ?? 0),
         newMembers: members?.n ?? 0,
         groupParticipation: total?.n ? Math.round(((inGroups?.n ?? 0) / total.n) * 100) : null,
         engaged: series,

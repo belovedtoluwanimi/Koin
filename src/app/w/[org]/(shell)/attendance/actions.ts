@@ -9,7 +9,7 @@ import * as att from "@/server/services/attendance";
 const refresh = (slug: string, id?: string) => {
   revalidatePath(`/w/${slug}/attendance`);
   if (id) revalidatePath(`/w/${slug}/attendance/${id}`);
-  revalidatePath(`/w/${slug}`);
+  revalidatePath(`/w/${slug}`, "layout");
 };
 
 export async function saveServiceAction(slug: string, id: string | null, _: ActionState, fd: FormData): Promise<ActionState> {

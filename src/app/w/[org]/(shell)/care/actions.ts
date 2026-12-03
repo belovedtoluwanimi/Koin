@@ -10,7 +10,7 @@ import * as care from "@/server/services/care";
 const refresh = (slug: string, id?: string) => {
   revalidatePath(`/w/${slug}/care`);
   if (id) revalidatePath(`/w/${slug}/care/${id}`);
-  revalidatePath(`/w/${slug}`);
+  revalidatePath(`/w/${slug}`, "layout");
 };
 
 /** A `datetime-local` value, read in the church's time zone (kept as text if invalid, so validation reports it). */

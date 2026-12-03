@@ -8,6 +8,7 @@ import * as groups from "@/server/services/groups";
 
 const refresh = (slug: string, id?: string) => {
   revalidatePath(`/w/${slug}/groups`);
+  revalidatePath(`/w/${slug}`, "layout");
   if (id) revalidatePath(`/w/${slug}/groups/${id}`);
 };
 

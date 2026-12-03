@@ -9,6 +9,7 @@ import * as disc from "@/server/services/discipleship";
 
 const refresh = (slug: string, id?: string) => {
   revalidatePath(`/w/${slug}/discipleship`);
+  revalidatePath(`/w/${slug}`, "layout");
   if (id) revalidatePath(`/w/${slug}/discipleship/${id}`);
 };
 

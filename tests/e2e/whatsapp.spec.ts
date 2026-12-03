@@ -103,15 +103,18 @@ test("WhatsApp Business: connect, test, send automatically with template fallbac
   const personUrl = page.url();
   await page.getByLabel("Message").fill("Hello {{first_name}}, see you on Sunday!");
   await page.getByRole("button", { name: "Send automatically" }).click();
-  await expect.poll(() => sent.find((s) => s.type === "text" && s.to === "2348032223333")?.text?.body, { timeout: 15_000 }).toBe("Hello Chidi, see you on Sunday!");
+  // (Adding a visitor also sends the church's automatic welcome, so look for this message among those sent.)
+  await expect
+    .poll(() => sent.some((s) => s.type === "text" && s.to === "2348032223333" && s.text?.body === "Hello Chidi, see you on Sunday!"), { timeout: 15_000 })
+    .toBe(true);
 
   // Outside the 24h window → re-sent inside the approved template automatically.
   await addPerson(page, "grace-city", "Ngozi", "0803 444 9999");
   await page.getByLabel("Message").fill("We miss you, {{first_name}}!");
   await page.getByRole("button", { name: "Send automatically" }).click();
   await expect
-    .poll(() => sent.find((s) => s.type === "template" && s.to === "2348034449999")?.template?.components?.[0]?.parameters[0]?.text, { timeout: 15_000 })
-    .toBe("We miss you, Ngozi!");
+    .poll(() => sent.some((s) => s.type === "template" && s.to === "2348034449999" && s.template?.components?.[0]?.parameters[0]?.text === "We miss you, Ngozi!"), { timeout: 15_000 })
+    .toBe(true);
 
   // A reply arrives through the (signed) webhook and lands on Chidi's profile.
   const replyText = `Amen, I'll be there! (${Date.now()})`;

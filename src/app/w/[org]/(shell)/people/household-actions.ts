@@ -11,6 +11,7 @@ const role = (v: string): Role => (["head", "spouse", "child", "other"].includes
 const refresh = (slug: string, personId: string) => {
   revalidatePath(`/w/${slug}/people/${personId}`);
   revalidatePath(`/w/${slug}/people`);
+  revalidatePath(`/w/${slug}`, "layout");
 };
 
 export async function createHouseholdAction(slug: string, personId: string, _: ActionState, fd: FormData): Promise<ActionState> {

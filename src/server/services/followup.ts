@@ -21,7 +21,8 @@ import { recordActivity } from "./activity";
 import { enqueueJob } from "./jobs";
 import { sendTemplateByKey } from "./messaging";
 import { notify } from "./notifications";
-import { assertTeamMember, createPerson, displayName, findPersonOrThrow, personInput, phoneSchema } from "./people";
+import { churchCalendar } from "./calendar";
+import { assertTeamMember, createPerson, displayName, findPersonOrThrow, personInput, phoneSchema, type PersonInput } from "./people";
 
 const uuid = z.uuid();
 const ensureId = (id: string, what = "that") => {
@@ -93,7 +94,7 @@ export async function createVisitor(ctx: Ctx, raw: VisitorInput, existingTx?: Tx
   ctx.require("followup.create");
   const input = visitorInput.parse(raw);
   const exec = async (tx: Tx) => {
-    const visitDate = input.visitDate ?? new Date().toISOString().slice(0, 10);
+    const visitDate = input.visitDate ?? (await churchCalendar(tx, ctx.orgId)).today;
     await assertTeamMember(tx, ctx.orgId, input.assignedToId);
 
     // Reuse an existing person with the same email/phone instead of creating a duplicate.
@@ -132,61 +133,106 @@ export async function createVisitor(ctx: Ctx, raw: VisitorInput, existingTx?: Tx
         tx,
       ));
 
-    const [active] = await tx
-      .select({ id: followUps.id })
-      .from(followUps)
-      .where(and(eq(followUps.personId, person.id), eq(followUps.organizationId, ctx.orgId), eq(followUps.status, "active")))
-      .limit(1);
-    if (active) {
-      await recordActivity(tx, ctx, {
-        personId: person.id,
-        type: "visit",
-        summary: "Visited again",
-        permission: "followup.view",
-        resourceType: "follow_up",
-        resourceId: active.id,
-      });
-      return { personId: person.id, followUpId: active.id, existing: true };
-    }
+    const r = await startFollowUp(ctx, tx, person, { ...input, visitDate, returning: !!match });
+    return { personId: person.id, ...r };
+  };
+  return existingTx ? exec(existingTx) : ctx.run(exec);
+}
 
-    const [first] = await listStages(ctx, tx);
-    if (!first) throw new ValidationError("Set up your follow-up journey stages first.");
-    const [fu] = await tx
-      .insert(followUps)
-      .values({
-        organizationId: ctx.orgId,
-        personId: person.id,
-        stageId: first.id,
-        assignedToId: input.assignedToId ?? null,
-        source: input.source,
-        howHeard: input.howHeard,
-        wantsContact: input.wantsContact,
-        wantsGroup: input.wantsGroup,
-        visitDate,
-        createdById: ctx.userId,
-      })
-      .returning();
+/**
+ * Starts a follow-up journey for someone who visited (or notes a repeat
+ * visit when one is already active), then runs the "visitor created"
+ * automations. Call inside the caller's transaction.
+ */
+export async function startFollowUp(
+  ctx: Ctx,
+  tx: Tx,
+  person: { id: string; firstName: string; lastName: string; preferredName?: string | null },
+  opts: {
+    visitDate: string;
+    source?: VisitorInput["source"];
+    howHeard?: string | null;
+    wantsContact?: boolean;
+    wantsGroup?: boolean;
+    assignedToId?: string | null;
+    returning?: boolean;
+  },
+) {
+  const visitDate = opts.visitDate;
+  const [active] = await tx
+    .select({ id: followUps.id })
+    .from(followUps)
+    .where(and(eq(followUps.personId, person.id), eq(followUps.organizationId, ctx.orgId), eq(followUps.status, "active")))
+    .limit(1);
+  if (active) {
     await recordActivity(tx, ctx, {
       personId: person.id,
       type: "visit",
-      summary: match ? "Visited again — follow-up started" : "First visit",
+      summary: "Visited again",
       permission: "followup.view",
       resourceType: "follow_up",
-      resourceId: fu!.id,
-      occurredAt: new Date(`${visitDate}T12:00:00Z`),
+      resourceId: active.id,
     });
-    if (input.assignedToId) {
-      await notify(tx, ctx.orgId, {
-        userId: input.assignedToId,
-        type: "followup.assigned",
-        title: `${displayName(person)} is yours to follow up`,
-        href: `/people/${person.id}`,
-      });
+    return { followUpId: active.id, existing: true };
+  }
+
+  const [first] = await listStages(ctx, tx);
+  if (!first) throw new ValidationError("Set up your follow-up journey stages first.");
+  const [fu] = await tx
+    .insert(followUps)
+    .values({
+      organizationId: ctx.orgId,
+      personId: person.id,
+      stageId: first.id,
+      assignedToId: opts.assignedToId ?? null,
+      source: opts.source ?? "manual",
+      howHeard: opts.howHeard ?? null,
+      wantsContact: opts.wantsContact ?? true,
+      wantsGroup: opts.wantsGroup ?? false,
+      visitDate,
+      createdById: ctx.userId,
+    })
+    .returning();
+  await recordActivity(tx, ctx, {
+    personId: person.id,
+    type: "visit",
+    summary: opts.returning ? "Visited again — follow-up started" : "First visit",
+    permission: "followup.view",
+    resourceType: "follow_up",
+    resourceId: fu!.id,
+    occurredAt: new Date(`${visitDate}T12:00:00Z`),
+  });
+  if (opts.assignedToId) {
+    await notify(tx, ctx.orgId, {
+      userId: opts.assignedToId,
+      type: "followup.assigned",
+      title: `${displayName(person)} is yours to follow up`,
+      href: `/people/${person.id}`,
+    });
+  }
+  await runAutomations(ctx, tx, "visitor_created", { personId: person.id, followUpId: fu!.id, wantsContact: opts.wantsContact ?? true });
+  return { followUpId: fu!.id, existing: false };
+}
+
+/**
+ * Adds someone from the People tab. A visitor with no first-visit date is
+ * taken to have visited today, and a visitor whose first visit was in the
+ * last 30 days starts the follow-up journey, exactly as if they had been
+ * added as a visitor, so they count on the overview and in reports.
+ */
+export async function addPerson(ctx: Ctx, raw: PersonInput) {
+  ctx.require("people.create");
+  return ctx.run(async (tx) => {
+    const { today } = await churchCalendar(tx, ctx.orgId);
+    const isVisitor = (raw.status ?? "visitor") === "visitor";
+    const person = await createPerson(ctx, isVisitor && !raw.firstVisitAt ? { ...raw, firstVisitAt: today } : raw, tx);
+    const recentFrom = new Date(Date.parse(today) - 30 * 86400_000).toISOString().slice(0, 10);
+    const visit = person.firstVisitAt;
+    if (isVisitor && visit && visit >= recentFrom && visit <= today && ctx.can("followup.create") && (await listStages(ctx, tx)).length > 0) {
+      await startFollowUp(ctx, tx, person, { visitDate: visit, assignedToId: person.assignedLeaderId });
     }
-    await runAutomations(ctx, tx, "visitor_created", { personId: person.id, followUpId: fu!.id, wantsContact: input.wantsContact });
-    return { personId: person.id, followUpId: fu!.id, existing: false };
-  };
-  return existingTx ? exec(existingTx) : ctx.run(exec);
+    return person;
+  });
 }
 
 /* ─────────────────────────── Automations ─────────────────────────── */

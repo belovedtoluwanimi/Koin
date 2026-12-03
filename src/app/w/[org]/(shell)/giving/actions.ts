@@ -7,7 +7,7 @@ import * as giving from "@/server/services/giving";
 
 const refresh = (slug: string, personId?: string | null) => {
   revalidatePath(`/w/${slug}/giving`);
-  revalidatePath(`/w/${slug}`);
+  revalidatePath(`/w/${slug}`, "layout");
   if (personId) revalidatePath(`/w/${slug}/people/${personId}`);
 };
 
