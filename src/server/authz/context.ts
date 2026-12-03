@@ -21,7 +21,7 @@ export type Ctx = {
 export type OrgContext = Ctx & {
   userId: string;
   user: SessionUser;
-  org: { id: string; slug: string; name: string; timezone: string; logoFileId: string | null; onboarded: boolean };
+  org: { id: string; slug: string; name: string; timezone: string; country: string | null; logoFileId: string | null; onboarded: boolean };
   membership: { id: string; roleId: string; roleName: string; isOwner: boolean; title: string | null };
   permissions: ReadonlySet<PermissionKey>;
   can: (permission: PermissionKey) => boolean;
@@ -78,6 +78,7 @@ export async function loadOrgContext(user: SessionUser, slug: string): Promise<O
       slug: organizations.slug,
       name: organizations.name,
       timezone: organizations.timezone,
+      country: organizations.country,
       logoFileId: organizations.logoFileId,
       onboardingCompletedAt: organizations.onboardingCompletedAt,
     })
@@ -135,6 +136,7 @@ export async function loadOrgContext(user: SessionUser, slug: string): Promise<O
         slug: org.slug,
         name: org.name,
         timezone: org.timezone,
+        country: org.country,
         logoFileId: org.logoFileId,
         onboarded: !!org.onboardingCompletedAt,
       },
