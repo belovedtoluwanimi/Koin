@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import type { ActionState } from "@/components/ui/form";
+import { zonedInputToDate } from "@/lib/utils";
 import { act, str } from "@/server/action";
 import { requireOrg } from "@/server/authz/context";
 import * as bc from "@/server/services/broadcasts";
@@ -19,7 +20,7 @@ export async function sendMessageAction(slug: string, personId: string, _: Actio
       body: str(fd, "body"),
       subject: str(fd, "subject") || null,
       templateId: str(fd, "templateId") || null,
-      scheduledFor: scheduled ? new Date(scheduled) : null,
+      scheduledFor: scheduled ? zonedInputToDate(scheduled, ctx.org.timezone) : null,
     });
     after(() => processDueJobs());
     if (m.status === "not_sent") return { message: `Saved to their history, but not sent: ${m.statusReason}` };

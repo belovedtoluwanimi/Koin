@@ -84,7 +84,7 @@ export default async function MessagesPage({ params, searchParams }: { params: P
                         )}
                         <Badge>{label(m.channel)}</Badge>
                         {inbound ? <Badge tone="emerald">Reply</Badge> : <StatusBadge value={m.status} />}
-                        <span className="ml-auto text-xs text-sand-500">{formatDateTime(m.scheduledFor ?? m.createdAt)}</span>
+                        <span className="ml-auto text-xs text-sand-500">{formatDateTime(m.scheduledFor ?? m.createdAt, ctx.org.timezone)}</span>
                       </div>
                       <p className="mt-1.5 line-clamp-3 text-[13px] text-sand-700">{m.body}</p>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-sand-500">

@@ -32,7 +32,7 @@ export default async function BroadcastPage({ params }: { params: Promise<{ org:
       <Link href={`/w/${org}/messages/broadcasts`} className="mb-3 inline-flex items-center gap-1 text-[13px] text-sand-500 hover:text-ink">
         <ChevronLeft className="size-4" /> Broadcasts
       </Link>
-      <PageHeader title={b.name} description={`${b.channel === "email" ? "Email" : "WhatsApp"} · ${audience} · ${formatDateTime(b.createdAt)}`} />
+      <PageHeader title={b.name} description={`${b.channel === "email" ? "Email" : "WhatsApp"} · ${audience} · ${formatDateTime(b.createdAt, ctx.org.timezone)}`} />
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <Card>
           <CardHeader title={manual ? "Send from your WhatsApp" : "Recipients"} description={manual ? "Tap each person: WhatsApp opens with their message ready. Send it, come back, tap the next." : undefined} />

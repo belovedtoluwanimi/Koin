@@ -54,7 +54,7 @@ export default async function BroadcastsPage({ params }: { params: Promise<{ org
                         {b.sent + b.pending} of {b.totalCount} sent{b.failed ? ` · ${b.failed} failed` : ""}
                       </Badge>
                     )}
-                    <span>{formatDateTime(b.createdAt)}</span>
+                    <span>{formatDateTime(b.createdAt, ctx.org.timezone)}</span>
                   </div>
                 </Link>
               </li>
