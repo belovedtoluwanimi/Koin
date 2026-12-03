@@ -41,7 +41,7 @@ test("mobile: bottom navigation, drawer and no horizontal scroll", async ({ page
 });
 
 test("mobile: marketing and public forms fit the screen", async ({ page }) => {
-  for (const p of ["/", "/pricing", "/security", "/c/grace-city/connect", "/c/grace-city/prayer", "/login", "/signup"]) {
+  for (const p of ["/", "/features", "/pricing", "/security", "/c/grace-city/connect", "/c/grace-city/prayer", "/login", "/signup"]) {
     await page.goto(p);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, `horizontal overflow on ${p}`).toBeLessThanOrEqual(1);

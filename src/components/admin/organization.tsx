@@ -141,6 +141,8 @@ export function OrgProfileForm({ slug, org }: { slug: string; org: OrgProfile })
 export function LogoForm({ slug, logoUrl, action = logoAction, compact }: { slug: string; logoUrl: string | null; action?: Action; compact?: boolean }) {
   const [state, formAction] = useActionState(action, undefined);
   const [preview, setPreview] = useState<string | null>(null);
+  const [prepError, setPrepError] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
   const shown = preview ?? logoUrl;
   return (
     <form action={formAction} className="flex flex-col gap-4">
@@ -163,17 +165,35 @@ export function LogoForm({ slug, logoUrl, action = logoAction, compact }: { slug
               name="logo"
               accept="image/png,image/jpeg,image/webp"
               className="sr-only"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                setPreview(f ? URL.createObjectURL(f) : null);
+              onChange={async (e) => {
+                const input = e.currentTarget;
+                const f = input.files?.[0];
+                setPrepError(null);
+                if (!f) return setPreview(null);
+                setPreparing(true);
+                try {
+                  // Phone photos are often several MB; shrink in the browser so the upload is small and fast.
+                  const small = await compressImage(f);
+                  const dt = new DataTransfer();
+                  dt.items.add(small);
+                  input.files = dt.files;
+                  setPreview(URL.createObjectURL(small));
+                } catch {
+                  input.value = "";
+                  setPreview(null);
+                  setPrepError("We couldn't read that image. Try a PNG or JPEG photo.");
+                } finally {
+                  setPreparing(false);
+                }
               }}
             />
           </label>
-          <p className="text-[12px] text-sand-500">PNG, JPEG or WebP, up to 512 KB. Square works best.</p>
+          <p className="text-[12px] text-sand-500">PNG, JPEG or WebP. Large photos are resized for you. Square works best.</p>
+          {prepError && <p className="text-[12px] text-danger">{prepError}</p>}
         </div>
       </div>
       <div className="flex gap-2">
-        <SubmitButton disabled={!preview} pendingLabel="Uploading…">
+        <SubmitButton disabled={!preview || preparing} pendingLabel="Uploading…">
           Upload logo
         </SubmitButton>
         {logoUrl && !compact && (
@@ -396,4 +416,23 @@ export function AutomationForm({
       )}
     </ActionForm>
   );
+}
+
+/** Resizes an image to fit 512×512 and re-encodes it (WebP, falling back to JPEG) under ~450 KB. */
+async function compressImage(file: File): Promise<File> {
+  if (!file.type.startsWith("image/")) throw new Error("not an image");
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  for (const [type, ext] of [["image/webp", "webp"], ["image/jpeg", "jpg"]] as const) {
+    for (const quality of [0.9, 0.8, 0.65, 0.5]) {
+      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, type, quality));
+      if (blob && blob.type === type && blob.size <= 450 * 1024) return new File([blob], `logo.${ext}`, { type });
+    }
+  }
+  throw new Error("could not compress");
 }

@@ -74,7 +74,7 @@ export default async function IntegrationsPage({ params }: { params: Promise<{ o
           <Head icon={<Mail />} title="Email" status={emailOn ? <Badge tone="emerald" dot>Active</Badge> : <Badge tone="warning">Not configured</Badge>}>
             {emailOn
               ? "Transactional email (invitations, password resets and notification emails) is delivered through KOIN's email provider."
-              : "KOIN's email provider hasn't been configured on this server (RESEND_API_KEY). Invitations show a link you can share yourself, and email notifications are not sent."}
+              : "Email isn't set up on this server yet. Add GMAIL_USER and GMAIL_APP_PASSWORD (or SMTP_* or RESEND_API_KEY) in your hosting settings. Until then, invitations show a link you can share yourself and email notifications are not sent."}
           </Head>
         </Card>
 

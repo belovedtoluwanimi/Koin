@@ -25,7 +25,7 @@ const email = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email 
 
 async function sendVerification(userId: string, to: string, name: string) {
   const token = await issueToken(userId, "email_verification");
-  await sendEmail({
+  return sendEmail({
     to,
     subject: "Confirm your email for KOIN",
     text: `Hi ${name},\n\nConfirm your email address to finish setting up KOIN:\n${appUrl(`/verify-email?token=${token}`)}\n\nThis link expires in 48 hours.`,
@@ -142,9 +142,11 @@ export async function resendVerificationAction(): Promise<ActionState> {
     const user = await getSessionUser();
     if (!user) throw new UnauthorizedError();
     if (user.emailVerified) return "Your email is already confirmed.";
-    await rateLimit(`verify-resend:${user.id}`, 3, 3600);
-    await sendVerification(user.id, user.email, user.name);
-    return `We sent a new link to ${user.email}.`;
+    await rateLimit(`verify-resend-cooldown:${user.id}`, 1, 60);
+    await rateLimit(`verify-resend:${user.id}`, 5, 3600);
+    const sent = await sendVerification(user.id, user.email, user.name);
+    if (!sent.delivered) throw new ValidationError("We couldn't send the email just now. Please try again in a few minutes.");
+    return `We sent a new link to ${user.email}. Check your inbox and spam folder.`;
   });
 }
 

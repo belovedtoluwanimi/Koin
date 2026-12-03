@@ -1,23 +1,10 @@
-import { ArrowRight, Database, EyeOff, FileClock, KeyRound, Lock, ServerCog } from "lucide-react";
+import { ArrowRight, Database, EyeOff, FileClock, Flame, HeartHandshake, Lock, MessagesSquare, Route, ShieldCheck, Sprout } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { KoinMark } from "@/components/brand/logo";
-import { Constellation, Gathering, LightField } from "@/components/marketing/art";
-import {
-  AttentionFragment,
-  JourneyFragment,
-  PathwayFragment,
-  PrayerCardFragment,
-  PrayerFlowFragment,
-  RolesFragment,
-  TaskFragment,
-  TemplateList,
-  TenantsFragment,
-  WhatsAppFragment,
-} from "@/components/marketing/fragments";
-import { Marquee } from "@/components/marketing/marquee";
-import { CountUp, Parallax, Reveal } from "@/components/marketing/motion";
+import { Gathering, LightField } from "@/components/marketing/art";
+import { Parallax, Reveal } from "@/components/marketing/motion";
 import m from "@/components/marketing/motion.module.css";
 import { Photo } from "@/components/marketing/photo";
 import { PhoneShot, Screenshot, ShotCrop } from "@/components/marketing/screenshot";
@@ -31,29 +18,14 @@ export const metadata: Metadata = {
     "KOIN brings follow-up, discipleship, pastoral care, prayer and church communication into one intentional connection platform. Built by Grove Connect.",
 };
 
-const SCATTERED = [
-  ["Attendance", "in a spreadsheet"],
-  ["Visitor cards", "in a drawer"],
-  ["Prayer requests", "in a WhatsApp group"],
-  ["Follow-up", "in someone's memory"],
-  ["Pastoral notes", "in a notebook"],
-  ["Discipleship", "on a class register"],
+const FEATURES = [
+  { icon: Route, title: "Follow every connection", body: "Visitors get a journey, an assigned follow-up officer, a welcome message and a first task — automatically.", href: "/features#follow-up" },
+  { icon: HeartHandshake, title: "Never lose track of care", body: "Gently surfaces who may need a human touch, with private pastoral notes kept truly private.", href: "/features#care" },
+  { icon: Sprout, title: "Intentional discipleship", body: "Pathways, classes and mentors, with a quiet nudge when someone hasn't moved in a while.", href: "/features#discipleship" },
+  { icon: Flame, title: "A home for your prayer team", body: "Requests arrive, get assigned and prayed for — and answered prayers become testimonies.", href: "/features#prayer" },
+  { icon: MessagesSquare, title: "WhatsApp-first communication", body: "Welcomes, check-ins and reminders from templates, kept on each person's history.", href: "/features#whatsapp" },
+  { icon: ShieldCheck, title: "The right access for every role", body: "Pastors, follow-up teams, care and prayer teams each see exactly what their ministry needs.", href: "/features#permissions" },
 ];
-
-const JOURNEY = ["Visitor", "Follow-up", "Connection", "Discipleship", "Care", "Community", "Service", "Growth"];
-
-const MARQUEE_A = ["Follow-up journeys", "Who needs attention?", "Private pastoral notes", "Prayer team inbox", "Answered prayers", "Discipleship pathways", "Mentors", "Group attendance", "WhatsApp templates", "QR connect cards"];
-const MARQUEE_B = ["Pastor", "Follow-Up Leader", "Care Team", "Prayer Team", "Discipleship Leader", "Group Leader", "Custom roles", "Audit log", "Every church isolated", "Built for phones"];
-
-/** Real numbers from the Grace City Church demo workspace (fictional people, real product). */
-const DEMO = [
-  [1842, "people known by name"],
-  [73, "visitors on a journey"],
-  [34, "prayer requests carried"],
-  [12, "care cases, none forgotten"],
-  [8, "discipleship pathways"],
-  [42, "small groups"],
-] as const;
 
 function Words({ text, start = 0, className }: { text: string; start?: number; className?: string }) {
   return (
@@ -66,20 +38,6 @@ function Words({ text, start = 0, className }: { text: string; start?: number; c
         </span>
       ))}
     </>
-  );
-}
-
-function Chip({ children, dark }: { children: string; dark?: boolean }) {
-  return (
-    <span
-      className={cn(
-        "flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-[14px] whitespace-nowrap",
-        dark ? "border-ivory/15 bg-ivory/[0.04] text-ivory/85" : "border-sand-200 bg-surface text-sand-700 shadow-card",
-      )}
-    >
-      <KoinMark className={cn("size-3.5", dark ? "text-emerald-300" : "text-emerald-600")} />
-      {children}
-    </span>
   );
 }
 
@@ -145,20 +103,6 @@ export default function HomePage() {
         </Container>
       </section>
 
-      {/* ── Marquee ────────────────────────────────────── */}
-      <section aria-label="What KOIN includes" className="flex flex-col gap-3 border-y border-sand-200 bg-ivory-deep/50 py-6">
-        <Marquee duration={60}>
-          {MARQUEE_A.map((t) => (
-            <Chip key={t}>{t}</Chip>
-          ))}
-        </Marquee>
-        <Marquee duration={70} reverse>
-          {MARQUEE_B.map((t) => (
-            <Chip key={t}>{t}</Chip>
-          ))}
-        </Marquee>
-      </section>
-
       {/* ── Philosophy + people ───────────────────────── */}
       <section>
         <Container className="py-20 sm:py-28">
@@ -203,401 +147,66 @@ export default function HomePage() {
         </Container>
       </section>
 
-      {/* ── Problem ────────────────────────────────────── */}
+      {/* ── What KOIN does ─────────────────────────────── */}
       <section className="border-t border-sand-200">
-        <Container className="grid gap-12 py-24 sm:py-32 lg:grid-cols-[1fr_1.1fr] lg:gap-20">
-          <Reveal>
-            <Eyebrow>The problem</Eyebrow>
-            <Display className="mt-6">
-              Churches have people. <em className="text-sand-500">But their care systems are scattered.</em>
-            </Display>
-            <Lede className="mt-6">
-              A visitor fills in a card on Sunday. By Thursday, nobody is sure who was meant to call. Somewhere, a prayer request scrolls out of sight. No one
-              means for it to happen — the tools just don&apos;t talk to each other.
-            </Lede>
-          </Reveal>
-          <Reveal as="ul" variant="scale" className="grid content-center gap-px overflow-hidden rounded-xl border border-sand-200 bg-sand-200 sm:grid-cols-2">
-            {SCATTERED.map(([what, where], i) => (
-              <li
-                key={what}
-                className={cn("bg-ivory p-6 transition-transform", i % 2 ? "sm:translate-y-0" : "")}
-                style={{ transitionDelay: `${i * 60}ms` }}
-              >
-                <p className="text-[15px] font-semibold">{what}</p>
-                <p className="mt-1 font-serif text-xl italic text-sand-500">{where}</p>
-              </li>
-            ))}
-          </Reveal>
-        </Container>
-        <Reveal variant="fade" className="pb-10">
-          <Constellation className="h-28 opacity-80 sm:h-40" />
-          <p className="mt-2 text-center text-[13px] text-sand-500">KOIN connects the pieces — and the people behind them.</p>
-        </Reveal>
-      </section>
-
-      {/* ── Product / journey ──────────────────────────── */}
-      <section id="product" className="theme-light relative scroll-mt-16 overflow-hidden bg-ink text-ivory">
-        <LightField strength="strong" className="-right-40 -bottom-60 size-[640px]" />
-        <Container className="relative py-24 sm:py-32" id="how">
-          <Reveal>
-            <Eyebrow tone="light">One connected platform</Eyebrow>
-            <Display className="mt-6 max-w-4xl">
-              Every person, every step — <em className="text-emerald-200">held in one place.</em>
-            </Display>
-            <p className="mt-6 max-w-2xl text-[18px] leading-relaxed text-ivory/65">
-              KOIN unifies the Church Follow-Up Engine, Discipleship OS, Church Care, WhatsApp communication and a Prayer Request Network — so the journey from
-              first visit to faithful service is something your team can actually see.
-            </p>
-          </Reveal>
-          <Reveal as="ol" className="mt-14 flex flex-wrap items-center gap-x-3 gap-y-4">
-            {JOURNEY.map((j, i) => (
-              <li key={j} className="flex items-center gap-3">
-                <span
-                  className={cn("rounded-full border border-ivory/15 bg-ivory/[0.04] px-4 py-2 text-[14px] text-ivory/70", m.stageDark)}
-                  style={{ "--i": i } as CSSProperties}
-                >
-                  {j}
-                </span>
-                {i < JOURNEY.length - 1 && <ArrowRight className="size-4 text-emerald-300/60" aria-hidden />}
-              </li>
-            ))}
-          </Reveal>
-          <div className="mt-16 grid gap-6 md:grid-cols-3">
-            {[
-              ["Who is new?", "Who needs follow-up?", "Who should I contact?"],
-              ["Who needs care?", "Who needs prayer?", "What requires my attention?"],
-              ["Who is growing?", "Who is serving?", "Who is becoming disconnected?"],
-            ].map((qs, i) => (
-              <Reveal as="ul" key={i} delay={i * 120} className="flex flex-col gap-3 border-t border-ivory/10 pt-6">
-                {qs.map((q) => (
-                  <li key={q} className="font-serif text-[26px] leading-tight text-ivory/90">
-                    {q}
-                  </li>
-                ))}
-              </Reveal>
-            ))}
-          </div>
-          <Reveal variant="scale" className="mt-20">
-            <Screenshot name="people" alt="The KOIN people directory" label="People · 1,842 people" />
-          </Reveal>
-        </Container>
-      </section>
-
-      {/* ── Demo numbers ───────────────────────────────── */}
-      <section aria-labelledby="demo-numbers">
-        <Container className="py-20 sm:py-24">
-          <Reveal className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
-            <div>
-              <Eyebrow>One church, fully known</Eyebrow>
-              <h2 id="demo-numbers" className="mt-5 max-w-2xl font-serif text-[36px] leading-[1.05] sm:text-[48px]">
-                What a single KOIN workspace <em className="text-emerald-700">holds together.</em>
-              </h2>
-            </div>
-            <p className="max-w-xs text-[13px] text-sand-500">From our Grace City Church demo — fictional people, real product.</p>
-          </Reveal>
-          <Reveal as="ul" className="mt-12 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-sand-200 bg-sand-200 sm:grid-cols-3 lg:grid-cols-6">
-            {DEMO.map(([n, l]) => (
-              <li key={l} className="bg-ivory p-6">
-                <CountUp value={n} className="font-serif text-[44px] leading-none text-ink" />
-                <p className="mt-3 text-[13px] text-sand-600">{l}</p>
-              </li>
-            ))}
-          </Reveal>
-        </Container>
-      </section>
-
-      {/* ── Follow-up ──────────────────────────────────── */}
-      <section id="follow-up" className="scroll-mt-16 border-t border-sand-200">
-        <Container className="grid items-center gap-14 py-24 sm:py-32 lg:grid-cols-2 lg:gap-20">
-          <Reveal>
-            <Eyebrow>Follow-Up Engine</Eyebrow>
-            <Display className="mt-6">
-              Follow every <em className="text-emerald-700">connection.</em>
-            </Display>
-            <Lede className="mt-6">
-              Visitors arrive by connect card, QR code, events or your website. KOIN assigns a follow-up officer, sends a welcome, creates the first task and
-              tells a leader if anything goes overdue — automatically.
-            </Lede>
-            <ul className="mt-8 flex flex-col gap-3 text-[15px] text-sand-700">
-              {[
-                "A journey your church can rename and reorder",
-                "Round-robin assignment so nobody carries it alone",
-                "Overdue alerts to the officer and their leader",
-                "Every touchpoint recorded on the person's timeline",
-              ].map((t) => (
-                <li key={t} className="flex gap-3">
-                  <KoinMark className="mt-1 size-3.5 text-emerald-600" />
-                  {t}
-                </li>
-              ))}
-            </ul>
-            <Photo
-              name="welcome"
-              alt="Two friends smiling and greeting each other outdoors"
-              className="mt-10 h-56 sm:h-64"
-              position="center 30%"
-              caption={<>Every first visit is the beginning of someone&apos;s story.</>}
-            />
-          </Reveal>
-          <Reveal className="flex flex-col gap-4">
-            <JourneyFragment />
-            <div className={cn("sm:ml-12", m.lift)}>
-              <TaskFragment />
-            </div>
-          </Reveal>
-        </Container>
-        <Container className="pb-24 sm:pb-32">
-          <Reveal variant="scale">
-            <ShotCrop name="follow-up" alt="The real follow-up journey board in KOIN" x={276} y={84} w={1164} h={620} frame="browser" />
-          </Reveal>
-        </Container>
-      </section>
-
-      {/* ── Care ───────────────────────────────────────── */}
-      <section id="care" className="scroll-mt-16 border-y border-sand-200 bg-sand-100/60">
-        <Container className="grid items-center gap-14 py-24 sm:py-32 lg:grid-cols-[1.05fr_1fr] lg:gap-20">
-          <Reveal className="relative order-2 lg:order-1">
-            <div className="sm:pb-40">
-              <Photo name="family-breakfast" alt="A young family sharing breakfast at home" className="h-80 sm:h-[460px] sm:w-[82%]" position="center 40%" />
-            </div>
-            <div className={cn("relative -mt-16 px-4 sm:absolute sm:right-0 sm:bottom-0 sm:mt-0 sm:w-[68%] sm:px-0", m.float)}>
-              <AttentionFragment />
-            </div>
-          </Reveal>
-          <Reveal className="order-1 lg:order-2">
-            <Eyebrow>Care · Who needs attention?</Eyebrow>
-            <Display className="mt-6">
-              Never lose track of someone who <em className="text-emerald-700">needs care.</em>
-            </Display>
-            <Lede className="mt-6">
-              KOIN gently surfaces the people who may need a human touch — an uncontacted visitor, a member whose recent engagement has changed, a care case
-              past its next step.
-            </Lede>
-            <p className="mt-6 border-l-2 border-emerald-600 pl-4 font-serif text-xl italic text-sand-700">
-              It assists pastoral judgment. It never replaces it — and it never scores anyone&apos;s spiritual life.
-            </p>
-          </Reveal>
-        </Container>
-      </section>
-
-      {/* ── Pull quote ─────────────────────────────────── */}
-      <section className="relative overflow-hidden bg-[#0b2a21] text-white">
-        <Photo name="family-dinner" alt="" className="!absolute inset-0 !rounded-none !shadow-none" sizes="100vw" rounded="" />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#082019]/95 via-[#0b2a21]/85 to-[#0b2a21]/70" aria-hidden />
-        <Container className="relative py-24 sm:py-28">
-          <Reveal className="mx-auto max-w-4xl text-center">
-            <p className="font-serif text-[32px] leading-[1.15] sm:text-[48px]">
-              &ldquo;Simple enough for a volunteer. Powerful enough for a pastor. Structured enough for an administrator.
-              <em className="text-[#a9cdb9]"> Secure enough for what people share in confidence.</em>&rdquo;
-            </p>
-            <p className="mt-8 text-[13px] tracking-[0.16em] text-white/60 uppercase">The KOIN design principle</p>
-          </Reveal>
-        </Container>
-      </section>
-
-      {/* ── Discipleship ───────────────────────────────── */}
-      <section id="discipleship" className="scroll-mt-16">
-        <Container className="grid items-center gap-14 py-24 sm:py-32 lg:grid-cols-2 lg:gap-20">
-          <Reveal>
-            <Eyebrow>Discipleship OS</Eyebrow>
-            <Display className="mt-6">
-              Turn new believers into <em className="text-emerald-700">intentional journeys.</em>
-            </Display>
-            <Lede className="mt-6">
-              Build pathways with weekly steps, resources and classes. Pair participants with mentors, record progress, and notice who hasn&apos;t moved in a
-              while so someone can check in.
-            </Lede>
-            <p className="mt-6 text-[14px] text-sand-500">
-              Progress is an organisational tool for walking alongside people — not a measure of anyone&apos;s relationship with God.
-            </p>
-          </Reveal>
-          <Reveal className="relative">
-            <Photo name="bible-study" alt="A small group reading the Bible together in a living room" className="h-72 sm:h-[420px]" />
-            <div className={cn("relative -mt-24 px-4 sm:absolute sm:-bottom-16 sm:-left-10 sm:mt-0 sm:w-[78%] sm:px-0", m.lift)}>
-              <PathwayFragment />
-            </div>
-          </Reveal>
-        </Container>
-        <Container className="pb-24 sm:pb-32">
-          <Reveal variant="scale">
-            <ShotCrop name="discipleship" alt="Discipleship overview with pathways and people who may need encouragement" x={276} y={60} w={1164} h={620} frame="browser" />
-          </Reveal>
-        </Container>
-      </section>
-
-      {/* ── Prayer ─────────────────────────────────────── */}
-      <section id="prayer" className="relative scroll-mt-16 overflow-hidden bg-ivory-deep/60">
-        <LightField className="-top-40 -right-40 size-[520px]" />
-        <Container className="relative py-24 sm:py-32">
-          <div className="grid items-center gap-12 lg:grid-cols-[1.1fr_1fr] lg:gap-20">
-            <Reveal>
-              <Eyebrow>Prayer Request Network</Eyebrow>
-              <Display className="mt-6">
-                Give your prayer team a place to serve <em className="text-emerald-700">with clarity.</em>
-              </Display>
-              <Lede className="mt-6">
-                Requests arrive from your prayer form, QR code or team. Assign them to the prayer team, a pastor or a specific leader. Mark &ldquo;Prayed&rdquo;.
-                Celebrate answered prayer with a testimony history.
-              </Lede>
-              <ul className="mt-8 grid grid-cols-2 gap-3 text-[14px]">
-                {[
-                  ["Private", "Only authorised leaders"],
-                  ["Team", "The prayer team"],
-                  ["Community", "The wider church team"],
-                  ["Anonymous", "Shared without identity"],
-                ].map(([k, v]) => (
-                  <li key={k} className={cn("rounded-lg border border-sand-200 bg-ivory p-4", m.lift)}>
-                    <p className="font-semibold">{k}</p>
-                    <p className="mt-0.5 text-sand-500">{v}</p>
-                  </li>
-                ))}
-              </ul>
-            </Reveal>
-            <Reveal className="relative flex items-center justify-center gap-6">
-              <Photo name="prayer" alt="A woman praying quietly with her eyes closed" className="h-[420px] w-full sm:h-[520px] sm:w-[70%]" position="center 30%" />
-              <div className={cn("absolute right-0 -bottom-10 w-[78%] sm:w-[52%]", m.floatSlow)}>
-                <PrayerCardFragment />
-              </div>
-            </Reveal>
-          </div>
-          <Reveal className="mt-16">
-            <PrayerFlowFragment />
-          </Reveal>
-        </Container>
-      </section>
-
-      {/* ── WhatsApp ───────────────────────────────────── */}
-      <section id="whatsapp" className="theme-light relative scroll-mt-16 overflow-hidden bg-ink text-ivory">
-        <LightField strength="strong" className="-top-60 -left-40 size-[560px]" />
-        <Container className="relative grid items-center gap-14 py-24 sm:py-32 lg:grid-cols-2 lg:gap-20">
-          <Reveal>
-            <Eyebrow tone="light">WhatsApp OS</Eyebrow>
-            <Display className="mt-6">
-              Bring church communication closer to <em className="text-emerald-200">the people who need it.</em>
-            </Display>
-            <p className="mt-6 max-w-xl text-[18px] leading-relaxed text-ivory/65">
-              Your church already lives on WhatsApp. Connect your WhatsApp Business account and KOIN sends welcomes, check-ins, prayer confirmations and
-              reminders from templates — with every message kept on the person&apos;s history.
-            </p>
-            <div className="mt-8">
-              <TemplateList />
-            </div>
-            <p className="mt-6 text-[13px] text-ivory/45">
-              Uses the official WhatsApp Cloud API with your own Business account. Credentials are encrypted and never leave the server. Until you connect,
-              KOIN clearly marks messages as not sent — it never pretends.
-            </p>
-          </Reveal>
-          <Reveal variant="scale" className={cn("mx-auto w-full max-w-md", m.float)}>
-            <WhatsAppFragment />
-          </Reveal>
-        </Container>
-      </section>
-
-      {/* ── Permissions ────────────────────────────────── */}
-      <section id="permissions" className="scroll-mt-16">
-        <Container className="grid items-center gap-14 py-24 sm:py-32 lg:grid-cols-2 lg:gap-20">
-          <Reveal className="order-2 lg:order-1">
-            <RolesFragment />
-          </Reveal>
-          <Reveal className="order-1 lg:order-2">
-            <Eyebrow>Controlled team access</Eyebrow>
-            <Display className="mt-6">
-              The right people see <em className="text-emerald-700">the right things.</em>
-            </Display>
-            <Lede className="mt-6">
-              Start from built-in roles — Pastor, Follow-Up Leader, Care Team, Prayer Team, Discipleship Leader, Group Leader — then grant or revoke individual
-              permissions, or create roles of your own.
-            </Lede>
-            <p className="mt-6 text-[15px] text-sand-600">
-              A follow-up volunteer can welcome visitors without ever seeing a pastoral note. A group leader sees their group — not the whole church.
-            </p>
-          </Reveal>
-        </Container>
-      </section>
-
-      {/* ── Multi-church ───────────────────────────────── */}
-      <section id="multi-church" className="theme-light relative scroll-mt-16 overflow-hidden bg-ink-soft text-ivory">
-        <Container className="relative py-24 sm:py-32">
-          <Reveal className="max-w-3xl">
-            <Eyebrow tone="light">Built for many churches</Eyebrow>
-            <Display className="mt-6">
-              Every church, its own <em className="text-emerald-200">private workspace.</em>
-            </Display>
-            <p className="mt-6 text-[18px] leading-relaxed text-ivory/65">
-              From a church plant to a network of campuses, each church operates independently on KOIN — its own people, team, roles and settings. One person can
-              serve in more than one church and switch between them.
-            </p>
-          </Reveal>
-          <Reveal className="mt-14">
-            <TenantsFragment />
-          </Reveal>
-        </Container>
-      </section>
-
-      {/* ── Security ───────────────────────────────────── */}
-      <section id="security" className="scroll-mt-16">
-        <Container className="py-24 sm:py-32">
-          <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:gap-20">
-            <Reveal>
-              <Eyebrow>Privacy & security</Eyebrow>
-              <Display className="mt-6">
-                Pastoral information is <em className="text-emerald-700">sacred.</em> We treat it that way.
-              </Display>
-              <Link href="/security" className="mt-8 inline-flex items-center gap-2 text-[15px] font-medium text-emerald-700 hover:underline">
-                How KOIN protects your church <ArrowRight className="size-4" />
-              </Link>
-            </Reveal>
-            <Reveal as="ul" className="grid gap-px overflow-hidden rounded-xl border border-sand-200 bg-sand-200 sm:grid-cols-2">
-              {[
-                [Database, "Isolated at the database", "Row-Level Security in Postgres means one church's records can't be read from another church's session — even by a buggy query."],
-                [ServerCog, "Checked on the server", "Every page, action and API call verifies membership and permission on the server. Hiding a button is never the security."],
-                [EyeOff, "Private pastoral notes", "Without the right permission, private notes are excluded from responses, search, exports and reports — not just hidden."],
-                [FileClock, "A complete audit log", "Sign-ins, role and permission changes, exports and access to sensitive notes are recorded."],
-                [KeyRound, "Encrypted credentials", "Integration tokens are encrypted at rest with AES-256-GCM and never sent to the browser."],
-                [Lock, "Careful by default", "Hashed passwords and sessions, rate-limited sign-in and public forms, strict security headers."],
-              ].map(([Icon, title, body]) => {
-                const I = Icon as typeof Lock;
-                return (
-                  <li key={title as string} className="group bg-ivory p-6 transition-colors hover:bg-surface">
-                    <I className="size-5 text-emerald-600 transition-transform group-hover:scale-110" strokeWidth={1.8} />
-                    <p className="mt-4 text-[15px] font-semibold">{title as string}</p>
-                    <p className="mt-1.5 text-[14px] leading-relaxed text-sand-600">{body as string}</p>
-                  </li>
-                );
-              })}
-            </Reveal>
-          </div>
-        </Container>
-      </section>
-
-      {/* ── Product preview ────────────────────────────── */}
-      <section className="border-t border-sand-200 bg-sand-100/60">
-        <Container className="py-24 sm:py-32">
+        <Container className="py-20 sm:py-28">
           <Reveal className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-end">
             <div>
-              <Eyebrow>The real product</Eyebrow>
+              <Eyebrow>One connected platform</Eyebrow>
               <Display className="mt-6 max-w-3xl">
-                Calm on a laptop. <em className="text-emerald-700">Comfortable on a phone.</em>
+                Every person, every step — <em className="text-emerald-700">held in one place.</em>
               </Display>
             </div>
-            <p className="max-w-sm text-[15px] text-sand-600">These are screens from KOIN itself, with fictional demo data — not mockups.</p>
+            <Link href="/features" className="inline-flex shrink-0 items-center gap-2 text-[15px] font-medium text-emerald-700 hover:underline">
+              See all features <ArrowRight className="size-4" />
+            </Link>
           </Reveal>
-          <div className="mt-14 grid gap-6 lg:grid-cols-2">
-            {[
-              ["profile", "A person's profile in KOIN with overview and activity timeline", "People · Sarah Johnson"],
-              ["follow-up", "The follow-up journey board", "Follow-Up"],
-              ["prayer", "The prayer inbox", "Prayer"],
-              ["care", "Care cases ordered by priority", "Care"],
-            ].map(([name, alt, label], i) => (
-              <Reveal key={name} delay={(i % 2) * 120} className={m.lift}>
-                <Screenshot name={name!} alt={alt!} label={label} />
-              </Reveal>
+          <Reveal as="ul" className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map(({ icon: Icon, title, body, href }) => (
+              <li key={title}>
+                <Link href={href} className={cn("group flex h-full flex-col rounded-xl border border-sand-200 bg-surface p-6 shadow-card", m.lift)}>
+                  <span className="grid size-10 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
+                    <Icon className="size-5" strokeWidth={1.8} />
+                  </span>
+                  <h3 className="mt-5 text-[17px] font-semibold">{title}</h3>
+                  <p className="mt-2 text-[14px] leading-relaxed text-sand-600">{body}</p>
+                  <span className="mt-auto inline-flex items-center gap-1.5 pt-5 text-[13px] font-medium text-emerald-700">
+                    Learn more <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </span>
+                </Link>
+              </li>
             ))}
-          </div>
-          <Reveal className="mt-14 flex justify-center gap-4 sm:gap-8">
-            <PhoneShot name="mobile-dashboard" alt="KOIN overview on a phone" className={cn("w-[31%] max-w-[240px]", m.float)} />
-            <PhoneShot name="mobile-follow-up" alt="Follow-up on a phone" className={cn("mt-14 w-[31%] max-w-[240px]", m.floatSlow)} />
-            <PhoneShot name="mobile-prayer" alt="Prayer on a phone" className={cn("w-[31%] max-w-[240px]", m.float)} />
+          </Reveal>
+        </Container>
+      </section>
+
+      {/* ── Security (short) ───────────────────────────── */}
+      <section id="security" className="scroll-mt-16 border-t border-sand-200 bg-sand-100/60">
+        <Container className="grid items-center gap-10 py-20 sm:py-24 lg:grid-cols-[1fr_1.3fr] lg:gap-16">
+          <Reveal>
+            <Eyebrow>Privacy & security</Eyebrow>
+            <Display className="mt-6">
+              Pastoral information is <em className="text-emerald-700">sacred.</em>
+            </Display>
+            <Link href="/security" className="mt-8 inline-flex items-center gap-2 text-[15px] font-medium text-emerald-700 hover:underline">
+              How KOIN protects your church <ArrowRight className="size-4" />
+            </Link>
+          </Reveal>
+          <Reveal as="ul" className="grid gap-px overflow-hidden rounded-xl border border-sand-200 bg-sand-200 sm:grid-cols-3">
+            {[
+              [Database, "Every church isolated", "One church's records can never be read from another church's workspace."],
+              [EyeOff, "Private notes stay private", "Pastoral notes are excluded from search, exports and reports for anyone without access."],
+              [FileClock, "Everything audited", "Sign-ins, permission changes, exports and access to sensitive notes are recorded."],
+            ].map(([Icon, title, body]) => {
+              const I = Icon as typeof Lock;
+              return (
+                <li key={title as string} className="bg-ivory p-6">
+                  <I className="size-5 text-emerald-600" strokeWidth={1.8} />
+                  <p className="mt-4 text-[15px] font-semibold">{title as string}</p>
+                  <p className="mt-1.5 text-[14px] leading-relaxed text-sand-600">{body as string}</p>
+                </li>
+              );
+            })}
           </Reveal>
         </Container>
       </section>

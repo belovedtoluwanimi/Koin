@@ -15,7 +15,16 @@ const schema = z.object({
   /** Shared secret for the scheduled job endpoint (/api/cron). */
   CRON_SECRET: z.string().min(16).optional(),
   RESEND_API_KEY: z.string().optional(),
-  EMAIL_FROM: z.string().default("KOIN <no-reply@koin.app>"),
+  /** Sender shown on emails. Defaults to the SMTP account (e.g. "KOIN <you@gmail.com>"). */
+  EMAIL_FROM: z.string().optional(),
+  /** Any SMTP server. For Gmail: smtp.gmail.com, port 465, your address and a Google App Password. */
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().optional(),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  /** Shortcut for Gmail: set these two instead of the SMTP_* variables. */
+  GMAIL_USER: z.string().optional(),
+  GMAIL_APP_PASSWORD: z.string().optional(),
   WHATSAPP_WEBHOOK_VERIFY_TOKEN: z.string().optional(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });

@@ -113,7 +113,9 @@ Sign in as different roles to see the same church through different permissions.
 | `ENCRYPTION_KEY` | ✅ for integrations | 32 random bytes, base64. Encrypts WhatsApp credentials (AES-256-GCM). |
 | `CRON_SECRET` | ✅ in production | Bearer secret for `/api/cron` (Vercel Cron sends it automatically). |
 | `DATABASE_POOL_MAX` | – | Connections per instance (default 10; use 1–5 on serverless). |
-| `RESEND_API_KEY`, `EMAIL_FROM` | – | Transactional email through Resend. |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | – | Send email from a Gmail address via SMTP. Needs 2-Step Verification and an [App Password](https://myaccount.google.com/apppasswords). About 500 emails/day. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | – | Any other SMTP server. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | – | Transactional email through Resend (needs a verified domain you own). `EMAIL_FROM` overrides the sender for any provider. |
 | `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | – | Enables the WhatsApp delivery-status webhook. |
 
 Each church enters its own WhatsApp credentials in **Administration → Integrations**. They are stored encrypted in the database, never in environment variables.
@@ -194,7 +196,7 @@ Integrations sit behind a provider interface (`src/server/integrations`). KOIN n
 | Channel | Status |
 | --- | --- |
 | **WhatsApp** (Meta Cloud API) | Implemented. Credentials are verified against Meta when connecting, encrypted at rest and decrypted only server-side. Delivery-status webhook at `/api/webhooks/whatsapp`. Meta only allows free-form text inside the 24-hour customer-service window; outside it Meta rejects the message and KOIN records it as `failed`. |
-| **Email** (Resend) | Implemented. Active when `RESEND_API_KEY` is set. |
+| **Email** (Gmail/SMTP or Resend) | Implemented. Gmail via `GMAIL_USER` + `GMAIL_APP_PASSWORD`, any SMTP server via `SMTP_*`, or Resend via `RESEND_API_KEY`. `/api/health` shows which one is active. |
 | **SMS** | Interface only; messages are recorded as Not sent. |
 | **Payments** | Not implemented. Plans and limits are enforced; paid upgrades are arranged with Grove Connect. |
 
