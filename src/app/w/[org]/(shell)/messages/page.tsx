@@ -53,6 +53,7 @@ export default async function MessagesPage({ params, searchParams }: { params: P
           items={[
             ...(ctx.can("messages.view") ? [{ key: "history", label: "History", href: base }] : []),
             { key: "templates", label: "Templates", href: `${base}?tab=templates` },
+            ...(ctx.can("messages.manage") ? [{ key: "broadcasts", label: "Broadcasts", href: `${base}/broadcasts` }] : []),
           ]}
         />
         {tab === "history" && <SearchForm defaultValue={sp.q} placeholder="Search messages or names" />}

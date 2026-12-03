@@ -133,7 +133,40 @@ test("WhatsApp Business: connect, test, send automatically with template fallbac
   await page.reload();
   await expect(page.getByText(/may not be on WhatsApp/).first()).toBeVisible();
 
+  // A broadcast to a group goes out automatically through the Cloud API.
+  const before = sent.length;
+  await page.goto("/w/grace-city/messages/broadcasts/new");
+  await page.getByLabel("Broadcast name").fill("Home group reminder");
+  await page.getByLabel("Group").selectOption({ index: 1 });
+  await page.getByLabel("Message").fill("Hi {{first_name}}, home group is on tonight!");
+  await expect(page.getByTestId("recipient-count")).not.toHaveText("0");
+  await page.getByRole("button", { name: /^Send to/ }).click();
+  await page.waitForURL(/\/messages\/broadcasts\/[0-9a-f-]{36}$/);
+  await expect.poll(() => sent.length - before, { timeout: 20_000 }).toBeGreaterThan(0);
+  expect(sent.at(-1)?.text?.body).toMatch(/^Hi \S+, home group is on tonight!$/);
+
   // Webhook verification handshake.
   const hs = await request.get("/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=e2e-verify-token&hub.challenge=42");
   expect(await hs.text()).toBe("42");
+});
+
+test("broadcast without WhatsApp Business: a tap-through list that opens each person's message and ticks them off", async ({ page }) => {
+  await signIn(page, "admin@hopechapel.demo");
+  const slug = page.url().match(/\/w\/([^/?]+)/)![1]!;
+  await page.goto(`/w/${slug}/messages/broadcasts/new`);
+  await page.getByLabel("Broadcast name").fill("Sunday reminder");
+  await page.getByLabel("Message").fill("Hi {{first_name}}, see you this Sunday at {{church_name}}!");
+  await expect(page.getByTestId("recipient-count")).not.toHaveText("0");
+  const total = Number(await page.getByTestId("recipient-count").textContent());
+  await page.getByRole("button", { name: /Prepare list for/ }).click();
+  await page.waitForURL(/\/messages\/broadcasts\/[0-9a-f-]{36}$/);
+  await expect(page.getByText(`0 of ${total} sent`)).toBeVisible();
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("button", { name: /^Open WhatsApp for/ }).click();
+  const wa = await popup;
+  expect(decodeURIComponent(wa.url().replace(/\+/g, " "))).toMatch(/see you this Sunday at Hope Chapel!/);
+  await wa.close();
+  await expect(page.getByText(`1 of ${total} sent`)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(`1 of ${total} sent`)).toBeVisible();
 });

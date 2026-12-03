@@ -1,9 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { after } from "next/server";
 import type { ActionState } from "@/components/ui/form";
 import { act, str } from "@/server/action";
 import { requireOrg } from "@/server/authz/context";
+import * as bc from "@/server/services/broadcasts";
 import * as msg from "@/server/services/messaging";
 import { processDueJobs } from "@/server/services/worker";
 
@@ -74,5 +76,55 @@ export async function logWhatsAppAction(slug: string, personId: string, body: st
   });
   revalidatePath(`/w/${slug}/people/${personId}`);
   revalidatePath(`/w/${slug}/messages`);
+  return res;
+}
+
+/* ─────────────────────────── Broadcasts ─────────────────────────── */
+
+function audienceFrom(fd: FormData) {
+  return {
+    statuses: fd.getAll("status").map(String).filter(Boolean) as ("visitor" | "regular" | "member" | "inactive")[],
+    groupId: str(fd, "groupId") || null,
+    tag: str(fd, "tag") || null,
+    ministry: str(fd, "ministry") || null,
+  };
+}
+
+/** Live recipient count for the broadcast composer. */
+export async function previewBroadcastAction(slug: string, fd: FormData) {
+  try {
+    const ctx = await requireOrg(slug, "messages.manage");
+    return { ok: true as const, ...(await bc.previewBroadcast(ctx, { channel: (str(fd, "channel") || "whatsapp") as "whatsapp", audience: audienceFrom(fd) })) };
+  } catch {
+    return { ok: false as const };
+  }
+}
+
+export async function createBroadcastAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  let id: string | null = null;
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "messages.manage");
+    const b = await bc.createBroadcast(ctx, {
+      name: str(fd, "name"),
+      channel: (str(fd, "channel") || "whatsapp") as "whatsapp",
+      body: str(fd, "body"),
+      subject: str(fd, "subject") || null,
+      templateId: str(fd, "templateId") || null,
+      audience: audienceFrom(fd),
+    });
+    id = b.id;
+    if (b.automatic) after(() => processDueJobs());
+  });
+  if (res?.error || !id) return res;
+  revalidatePath(`/w/${slug}/messages`);
+  redirect(`/w/${slug}/messages/broadcasts/${id}`);
+}
+
+export async function markBroadcastSentAction(slug: string, broadcastId: string, personId: string): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "messages.send");
+    await bc.markBroadcastSent(ctx, broadcastId, personId);
+  });
+  revalidatePath(`/w/${slug}/messages/broadcasts/${broadcastId}`);
   return res;
 }

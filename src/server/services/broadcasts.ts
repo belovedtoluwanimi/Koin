@@ -1,0 +1,231 @@
+import "server-only";
+import { and, arrayContains, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import { renderTemplate, toWhatsAppNumber, whatsAppLink } from "@/lib/phone";
+import type { Ctx } from "@/server/authz/context";
+import type { Tx } from "@/server/db";
+import { broadcasts, groupMembers, groups, messages, organizations, people } from "@/server/db/schema";
+import { NotFoundError, ValidationError } from "@/server/errors";
+import { resolveProvider } from "@/server/integrations";
+import { audit } from "./audit";
+import { MANUAL_PROVIDER_ID, sendMessage } from "./messaging";
+
+/** The most people one broadcast can reach (keeps a send inside one request). */
+export const MAX_RECIPIENTS = 2000;
+
+export const audienceSchema = z.object({
+  statuses: z.array(z.enum(["visitor", "regular", "member", "inactive"])).max(4).default([]),
+  groupId: z.uuid().nullish(),
+  tag: z.string().trim().max(60).nullish(),
+  ministry: z.string().trim().max(80).nullish(),
+});
+export type Audience = z.infer<typeof audienceSchema>;
+
+export const broadcastInput = z.object({
+  name: z.string().trim().min(2, "Give the broadcast a name").max(120),
+  channel: z.enum(["whatsapp", "email"]),
+  body: z.string().trim().min(2, "Write the message").max(2000),
+  subject: z.string().trim().max(200).nullish(),
+  templateId: z.uuid().nullish(),
+  audience: audienceSchema,
+});
+
+type Org = { name: string; country: string | null; timezone: string };
+export type Recipient = { id: string; firstName: string; lastName: string; preferredName: string | null; address: string };
+
+async function orgOf(tx: Tx, orgId: string): Promise<Org> {
+  const [o] = await tx.select({ name: organizations.name, country: organizations.country, timezone: organizations.timezone }).from(organizations).where(eq(organizations.id, orgId));
+  if (!o) throw new NotFoundError("Church not found.");
+  return o;
+}
+
+/** Everyone the audience matches, and who of them this channel can reach. */
+async function resolveAudience(tx: Tx, orgId: string, audience: Audience, channel: "whatsapp" | "email", org: Org) {
+  const rows = await tx
+    .select({ id: people.id, firstName: people.firstName, lastName: people.lastName, preferredName: people.preferredName, phone: people.phone, email: people.email })
+    .from(people)
+    .where(
+      and(
+        eq(people.organizationId, orgId),
+        isNull(people.deletedAt),
+        audience.statuses.length ? inArray(people.status, audience.statuses) : undefined,
+        audience.tag ? arrayContains(people.tags, [audience.tag]) : undefined,
+        audience.ministry ? arrayContains(people.ministries, [audience.ministry]) : undefined,
+        audience.groupId
+          ? inArray(
+              people.id,
+              tx.select({ id: groupMembers.personId }).from(groupMembers).where(and(eq(groupMembers.organizationId, orgId), eq(groupMembers.groupId, audience.groupId))),
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(people.firstName, people.lastName)
+    .limit(MAX_RECIPIENTS + 1);
+  const reachable: Recipient[] = [];
+  for (const r of rows.slice(0, MAX_RECIPIENTS)) {
+    const address = channel === "email" ? r.email : toWhatsAppNumber(r.phone, org.country, org.timezone);
+    if (address) reachable.push({ id: r.id, firstName: r.firstName, lastName: r.lastName, preferredName: r.preferredName, address });
+  }
+  return { matched: Math.min(rows.length, MAX_RECIPIENTS), tooMany: rows.length > MAX_RECIPIENTS, reachable };
+}
+
+/** Recipient count for the composer, before anything is sent. */
+export async function previewBroadcast(ctx: Ctx, raw: { channel: "whatsapp" | "email"; audience: z.input<typeof audienceSchema> }) {
+  ctx.require("messages.manage");
+  const audience = audienceSchema.parse(raw.audience);
+  return ctx.run(async (tx) => {
+    const org = await orgOf(tx, ctx.orgId);
+    const r = await resolveAudience(tx, ctx.orgId, audience, raw.channel, org);
+    const automatic = !!(await resolveProvider(tx, ctx.orgId, raw.channel)).provider;
+    return { matched: r.matched, reachable: r.reachable.length, tooMany: r.tooMany, automatic, sample: r.reachable.slice(0, 5).map((p) => p.preferredName || p.firstName) };
+  });
+}
+
+/**
+ * Creates a broadcast. With a connected provider (WhatsApp Business or email)
+ * every message is queued for automatic delivery. Without WhatsApp Business,
+ * the broadcast becomes a tap-through list: each tap opens WhatsApp on the
+ * user's phone with that person's message ready, and records it.
+ */
+export async function createBroadcast(ctx: Ctx, raw: z.input<typeof broadcastInput>) {
+  ctx.require("messages.manage");
+  ctx.require("messages.send");
+  const input = broadcastInput.parse(raw);
+  return ctx.run(async (tx) => {
+    const org = await orgOf(tx, ctx.orgId);
+    const { reachable, tooMany } = await resolveAudience(tx, ctx.orgId, input.audience, input.channel, org);
+    if (tooMany) throw new ValidationError(`That audience is larger than ${MAX_RECIPIENTS} people. Narrow it with a status, group or tag.`);
+    if (!reachable.length) throw new ValidationError(input.channel === "email" ? "Nobody in that audience has an email address." : "Nobody in that audience has a usable phone number.");
+    const automatic = !!(await resolveProvider(tx, ctx.orgId, input.channel)).provider;
+    if (input.channel === "email" && !automatic) throw new ValidationError("Email isn't configured for KOIN yet, so an email broadcast can't be sent.");
+    const [b] = await tx
+      .insert(broadcasts)
+      .values({
+        organizationId: ctx.orgId,
+        channel: input.channel,
+        name: input.name,
+        body: input.body,
+        subject: input.subject,
+        templateId: input.templateId,
+        audience: input.audience,
+        status: automatic ? "sent" : "sending",
+        totalCount: reachable.length,
+        createdById: ctx.userId,
+        sentAt: automatic ? new Date() : null,
+      })
+      .returning({ id: broadcasts.id });
+    if (automatic) {
+      for (const p of reachable) {
+        await sendMessage(ctx, { personId: p.id, channel: input.channel, body: input.body, subject: input.subject ?? (input.channel === "email" ? input.name : null), templateId: input.templateId }, tx, { broadcastId: b!.id });
+      }
+    }
+    await audit(tx, ctx, {
+      action: "broadcast.created",
+      summary: `${automatic ? "Sent" : "Prepared"} broadcast “${input.name}” to ${reachable.length} ${reachable.length === 1 ? "person" : "people"}`,
+      resourceType: "broadcast",
+      resourceId: b!.id,
+    });
+    return { id: b!.id, automatic, count: reachable.length };
+  });
+}
+
+export async function listBroadcasts(ctx: Ctx) {
+  ctx.require("messages.manage");
+  return ctx.run(async (tx) => {
+    const rows = await tx.select().from(broadcasts).where(eq(broadcasts.organizationId, ctx.orgId)).orderBy(desc(broadcasts.createdAt)).limit(50);
+    if (!rows.length) return [];
+    const stats = await tx
+      .select({ id: messages.broadcastId, status: messages.status, n: count() })
+      .from(messages)
+      .where(and(eq(messages.organizationId, ctx.orgId), inArray(messages.broadcastId, rows.map((r) => r.id))))
+      .groupBy(messages.broadcastId, messages.status);
+    return rows.map((r) => {
+      const s = stats.filter((x) => x.id === r.id);
+      const n = (k: string[]) => s.filter((x) => k.includes(x.status)).reduce((a, x) => a + Number(x.n), 0);
+      return { ...r, sent: n(["sent", "delivered", "read"]), read: n(["read"]), failed: n(["failed", "not_sent"]), pending: n(["queued", "scheduled"]) };
+    });
+  });
+}
+
+/** One broadcast with each recipient's message status (and, for tap-through broadcasts, their ready-made WhatsApp link). */
+export async function getBroadcast(ctx: Ctx, id: string) {
+  ctx.require("messages.manage");
+  return ctx.run(async (tx) => {
+    const [b] = await tx.select().from(broadcasts).where(and(eq(broadcasts.id, id), eq(broadcasts.organizationId, ctx.orgId)));
+    if (!b) throw new NotFoundError("We couldn't find that broadcast.");
+    const org = await orgOf(tx, ctx.orgId);
+    const sent = await tx
+      .select({ personId: messages.personId, status: messages.status, statusReason: messages.statusReason })
+      .from(messages)
+      .where(and(eq(messages.organizationId, ctx.orgId), eq(messages.broadcastId, id), isNotNull(messages.personId)));
+    const byPerson = new Map(sent.map((m) => [m.personId!, m]));
+    const manual = b.status === "sending";
+    let recipients: (Recipient & { status: string | null; statusReason: string | null; link: string | null })[];
+    if (manual) {
+      const { reachable } = await resolveAudience(tx, ctx.orgId, audienceSchema.parse(b.audience), "whatsapp", org);
+      recipients = reachable.map((p) => {
+        const text = renderTemplate(b.body, { first_name: p.preferredName || p.firstName, last_name: p.lastName, church_name: org.name });
+        const m = byPerson.get(p.id);
+        return { ...p, status: m?.status ?? null, statusReason: m?.statusReason ?? null, link: whatsAppLink(p.address, text) };
+      });
+    } else {
+      const ids = [...byPerson.keys()];
+      const ps = ids.length
+        ? await tx.select({ id: people.id, firstName: people.firstName, lastName: people.lastName, preferredName: people.preferredName }).from(people).where(and(eq(people.organizationId, ctx.orgId), inArray(people.id, ids)))
+        : [];
+      recipients = ps
+        .map((p) => ({ ...p, address: "", status: byPerson.get(p.id)?.status ?? null, statusReason: byPerson.get(p.id)?.statusReason ?? null, link: null }))
+        .sort((a, b2) => a.firstName.localeCompare(b2.firstName));
+    }
+    const groupName = b.audience && typeof b.audience === "object" && "groupId" in b.audience && b.audience.groupId
+      ? ((await tx.select({ name: groups.name }).from(groups).where(and(eq(groups.organizationId, ctx.orgId), eq(groups.id, String(b.audience.groupId)))))[0]?.name ?? null)
+      : null;
+    return { broadcast: b, recipients, manual, groupName };
+  });
+}
+
+/** Records one tap-through WhatsApp send; completes the broadcast when everyone is done. */
+export async function markBroadcastSent(ctx: Ctx, broadcastId: string, personId: string) {
+  ctx.require("messages.send");
+  return ctx.run(async (tx) => {
+    const [b] = await tx.select().from(broadcasts).where(and(eq(broadcasts.id, broadcastId), eq(broadcasts.organizationId, ctx.orgId)));
+    if (!b) throw new NotFoundError("We couldn't find that broadcast.");
+    const [already] = await tx.select({ id: messages.id }).from(messages).where(and(eq(messages.broadcastId, broadcastId), eq(messages.personId, personId))).limit(1);
+    if (!already) {
+      const org = await orgOf(tx, ctx.orgId);
+      const [p] = await tx.select().from(people).where(and(eq(people.id, personId), eq(people.organizationId, ctx.orgId), isNull(people.deletedAt)));
+      if (!p) throw new NotFoundError("That person is no longer in your directory.");
+      const to = toWhatsAppNumber(p.phone, org.country, org.timezone);
+      if (!to) throw new ValidationError(`${p.firstName}'s phone number needs a country code.`);
+      await tx.insert(messages).values({
+        organizationId: ctx.orgId,
+        personId,
+        channel: "whatsapp",
+        toAddress: to,
+        body: renderTemplate(b.body, { first_name: p.preferredName || p.firstName, last_name: p.lastName, church_name: org.name }),
+        templateId: b.templateId,
+        status: "sent",
+        providerMessageId: MANUAL_PROVIDER_ID,
+        sentAt: new Date(),
+        sentById: ctx.userId,
+        broadcastId,
+      });
+    }
+    const [{ n }] = (await tx.select({ n: count() }).from(messages).where(eq(messages.broadcastId, broadcastId))) as [{ n: number }];
+    if (Number(n) >= b.totalCount && b.status !== "sent") {
+      await tx.update(broadcasts).set({ status: "sent", sentAt: new Date() }).where(eq(broadcasts.id, broadcastId));
+    }
+    return Number(n);
+  });
+}
+
+/** Tags and ministries in use, for the audience picker. */
+export async function audienceOptions(ctx: Ctx) {
+  ctx.require("messages.manage");
+  return ctx.run(async (tx) => {
+    const gs = await tx.select({ id: groups.id, name: groups.name }).from(groups).where(and(eq(groups.organizationId, ctx.orgId), isNull(groups.deletedAt))).orderBy(groups.name);
+    const tags = await tx.execute<{ v: string }>(sql`select distinct unnest(tags) as v from people where organization_id = ${ctx.orgId} and deleted_at is null order by 1 limit 100`);
+    const mins = await tx.execute<{ v: string }>(sql`select distinct unnest(ministries) as v from people where organization_id = ${ctx.orgId} and deleted_at is null order by 1 limit 100`);
+    return { groups: gs, tags: [...tags].map((r) => r.v), ministries: [...mins].map((r) => r.v) };
+  });
+}
