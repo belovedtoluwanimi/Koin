@@ -1,8 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const PORT = Number(process.env.E2E_PORT ?? 3100);
+
 /**
  * End-to-end tests run against a PRODUCTION build (`next build && next start`)
- * on port 3100, using the seeded demo database (npm run db:seed -- --reset).
+ * on port 3100 (override with E2E_PORT), using the seeded demo database (npm run db:seed -- --reset).
  */
 export default defineConfig({
   testDir: "tests/e2e",
@@ -11,16 +13,16 @@ export default defineConfig({
   retries: 0,
   timeout: 60_000,
   globalSetup: "./tests/e2e/global-setup.ts",
-  use: { baseURL: "http://localhost:3100", trace: "retain-on-failure" },
+  use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /mobile\.spec/ },
     { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /mobile\.spec/ },
   ],
   webServer: {
-    command: "npx next start -p 3100",
-    url: "http://localhost:3100/login",
+    command: `npx next start -p ${PORT}`,
+    url: `http://localhost:${PORT}/login`,
     reuseExistingServer: false,
     timeout: 120_000,
-    env: { NEXT_PUBLIC_APP_URL: "http://localhost:3100" },
+    env: { NEXT_PUBLIC_APP_URL: `http://localhost:${PORT}` },
   },
 });
