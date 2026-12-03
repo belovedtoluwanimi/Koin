@@ -62,7 +62,7 @@ test.describe("permissions are enforced server-side", () => {
     expect(cross.status()).toBe(403);
     const same = await api.post("/api/v1/orgs/grace-city/people", {
       data: { firstName: "Api", lastName: "Created", organizationId: "00000000-0000-0000-0000-000000000000" },
-      headers: { Origin: "http://localhost:3100" },
+      headers: { Origin: new URL(page.url()).origin },
     });
     expect(same.status()).toBe(201);
   });

@@ -1,17 +1,23 @@
 import "server-only";
-import { and, count, countDistinct, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { and, count, countDistinct, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { monthStart } from "@/lib/dates";
 import type { Ctx } from "@/server/authz/context";
+import { q } from "@/server/db/sql";
 import {
   attendance,
   careCases,
   discipleshipParticipants,
+  donations,
   followUpStages,
   followUpTasks,
   followUps,
   groupMembers,
+  groups,
   people,
   prayerRequests,
 } from "@/server/db/schema";
+import { attendanceTrend, type WeekPoint } from "./attendance";
+import { churchCalendar } from "./calendar";
 import { careStats, careVisibility } from "./care";
 import { prayerVisibility } from "./prayer";
 
@@ -134,4 +140,117 @@ export async function reportsOverview(ctx: Ctx, days = 30) {
     return out;
   });
   return { days, sections, care: await careStats(ctx) };
+}
+
+/* ─────────────────────────── Workspace home KPIs ─────────────────────────── */
+
+export type DashboardKpis = {
+  today: string;
+  monthStart: string;
+  attendance?: { weeks: WeekPoint[]; lastWeek: number; average: number };
+  firstTimers?: { thisMonth: number; returnRate: number | null; cohort: number };
+  newPeople?: number;
+  groupConnection?: { connected: number; active: number; percent: number | null };
+  funnel?: { name: string; position: number; reached: number }[];
+  care?: { open: number; urgent: number };
+  prayer?: { newThisMonth: number; answeredThisMonth: number };
+  giving?: { currency: string; total: number }[];
+};
+
+/**
+ * Numbers for the workspace home. Every section is computed only when the
+ * viewer can open that module, using the module's own visibility rules.
+ */
+export async function dashboardKpis(ctx: Ctx): Promise<DashboardKpis> {
+  return ctx.run(async (tx) => {
+    const cal = await churchCalendar(tx, ctx.orgId);
+    const month = monthStart(cal.today);
+    const out: DashboardKpis = { today: cal.today, monthStart: month };
+
+    if (ctx.can("attendance.view") || ctx.can("attendance.record")) {
+      const { weeks } = await attendanceTrend(ctx, 13, tx);
+      const held = weeks.filter((w) => w.total > 0);
+      out.attendance = {
+        weeks,
+        lastWeek: held.at(-1)?.total ?? 0,
+        average: held.length ? Math.round(held.reduce((s, w) => s + w.total, 0) / held.length) : 0,
+      };
+    }
+
+    if (ctx.can("people.view")) {
+      const base = and(eq(people.organizationId, ctx.orgId), isNull(people.deletedAt));
+      const [ft] = await tx
+        .select({ n: count() })
+        .from(people)
+        .where(and(base, gte(people.firstVisitAt, month), sql`${people.firstVisitAt} <= ${cal.today}::date`));
+      // Return rate: first-timers from 4–13 weeks ago who were back within four weeks of their first visit.
+      const [ret] = await tx
+        .select({
+          cohort: count(),
+          returned: sql<number>`count(*) filter (where exists (select 1 from ${attendance} a where a.person_id = ${q(people.id)} and a.date > ${q(people.firstVisitAt)} and a.date <= ${q(people.firstVisitAt)} + 28))::int`,
+        })
+        .from(people)
+        .where(and(base, sql`${people.firstVisitAt} > ${cal.today}::date - 91`, sql`${people.firstVisitAt} <= ${cal.today}::date - 28`));
+      out.firstTimers = {
+        thisMonth: ft?.n ?? 0,
+        cohort: ret?.cohort ?? 0,
+        returnRate: ret?.cohort ? Math.round(((ret.returned ?? 0) / ret.cohort) * 100) : null,
+      };
+      const [np] = await tx
+        .select({ n: count() })
+        .from(people)
+        .where(and(base, sql`(${people.createdAt} at time zone ${cal.timezone})::date >= ${month}::date`));
+      out.newPeople = np?.n ?? 0;
+      const activeWhere = and(base, sql`${people.status} in ('member','regular')`);
+      const [active] = await tx.select({ n: count() }).from(people).where(activeWhere);
+      const [connected] = await tx
+        .select({ n: countDistinct(groupMembers.personId) })
+        .from(groupMembers)
+        .innerJoin(people, eq(people.id, groupMembers.personId))
+        .innerJoin(groups, and(eq(groups.id, groupMembers.groupId), isNull(groups.deletedAt)))
+        .where(activeWhere);
+      out.groupConnection = {
+        active: active?.n ?? 0,
+        connected: connected?.n ?? 0,
+        percent: active?.n ? Math.round(((connected?.n ?? 0) / active.n) * 100) : null,
+      };
+    }
+
+    if (ctx.can("followup.view")) {
+      // Everyone whose journey started in the last year, by the furthest stage reached.
+      const rows = await tx.execute<{ name: string; position: number; reached: number }>(sql`
+        select s.name, s.position,
+          (select count(*)::int from follow_ups f join follow_up_stages s2 on s2.id = f.stage_id
+           where f.organization_id = ${ctx.orgId} and f.created_at > now() - interval '365 days' and s2.position >= s.position) as reached
+        from follow_up_stages s where s.organization_id = ${ctx.orgId} order by s.position`);
+      out.funnel = rows.map((r) => ({ name: r.name, position: Number(r.position), reached: Number(r.reached) }));
+    }
+
+    const careV = careVisibility(ctx);
+    if (careV) {
+      const [c] = await tx
+        .select({ open: count(), urgent: sql<number>`count(*) filter (where ${careCases.priority} = 'urgent')::int` })
+        .from(careCases)
+        .where(and(careV, isNull(careCases.deletedAt), sql`${careCases.status} <> 'resolved'`));
+      out.care = { open: c?.open ?? 0, urgent: c?.urgent ?? 0 };
+    }
+
+    {
+      const v = prayerVisibility(ctx);
+      const since = sql`(${month}::date)::timestamp at time zone ${cal.timezone}`;
+      const [n] = await tx.select({ n: count() }).from(prayerRequests).where(and(v, gte(prayerRequests.createdAt, since)));
+      const [a] = await tx.select({ n: count() }).from(prayerRequests).where(and(v, gte(prayerRequests.answeredAt, since)));
+      out.prayer = { newThisMonth: n?.n ?? 0, answeredThisMonth: a?.n ?? 0 };
+    }
+
+    if (ctx.can("giving.view")) {
+      out.giving = await tx
+        .select({ currency: donations.currency, total: sql<number>`sum(${donations.amountMinor})::bigint`.mapWith(Number) })
+        .from(donations)
+        .where(and(eq(donations.organizationId, ctx.orgId), gte(donations.receivedAt, month), sql`${donations.receivedAt} <= ${cal.today}::date`))
+        .groupBy(donations.currency)
+        .orderBy(desc(sql`sum(${donations.amountMinor})`));
+    }
+    return out;
+  });
 }

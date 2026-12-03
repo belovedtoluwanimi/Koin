@@ -8,6 +8,7 @@ export const NOTIFICATION_TYPES = [
   { key: "care.escalated", label: "Care case escalated" },
   { key: "group.update", label: "Group updates" },
   { key: "discipleship.reminder", label: "Discipleship reminders" },
+  { key: "celebrations.today", label: "Birthdays & anniversaries today" },
   { key: "system", label: "System updates" },
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number]["key"];
@@ -67,6 +68,13 @@ export const DEFAULT_TEMPLATES = [
     body: "Hi {{first_name}}, you are scheduled to serve this Sunday. Thank you for serving!",
   },
 ] as const;
+
+export const DEFAULT_FUNDS = ["Tithe", "Offering", "Building", "Welfare", "Missions"];
+export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+export const MARITAL_STATUSES = ["single", "married", "engaged", "widowed", "divorced", "separated"] as const;
+export const HOUSEHOLD_ROLES = ["head", "spouse", "child", "other"] as const;
+export const DONATION_METHODS = ["cash", "transfer", "card", "other"] as const;
+export const REGISTRATION_STATUSES = ["registered", "attended", "cancelled"] as const;
 
 export const DEFAULT_MINISTRIES = [
   "Worship",
@@ -166,5 +174,22 @@ export const LABELS: Record<string, string> = {
   read: "Read",
   failed: "Failed",
   not_sent: "Not sent",
+  // people & households
+  single: "Single",
+  married: "Married",
+  engaged: "Engaged",
+  widowed: "Widowed",
+  divorced: "Divorced",
+  separated: "Separated",
+  head: "Head of household",
+  spouse: "Spouse",
+  child: "Child",
+  // events
+  registered: "Registered",
+  attended: "Attended",
+  // giving
+  cash: "Cash",
+  transfer: "Bank transfer",
+  card: "Card / POS",
 };
 export const label = (key: string | null | undefined) => (key ? (LABELS[key] ?? key) : "");

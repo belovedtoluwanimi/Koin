@@ -4,6 +4,7 @@ import { systemCtx } from "@/server/authz/context";
 import { runAsSystem, runInTenant } from "@/server/db";
 import { automations, organizations, users, type AutomationStep } from "@/server/db/schema";
 import { appUrl, sendEmail } from "@/server/email";
+import { notifyTodaysCelebrations } from "./celebrations";
 import { runStep, processOverdueTasks } from "./followup";
 import { claimDueJobs, finishJob } from "./jobs";
 import { deliverMessage } from "./messaging";
@@ -53,6 +54,10 @@ export async function processDueJobs(limit = 25) {
 export async function runPeriodicChecks() {
   const orgs = await runAsSystem((tx) => tx.select({ id: organizations.id }).from(organizations).where(isNull(organizations.deletedAt)));
   let overdue = 0;
-  for (const o of orgs) overdue += await processOverdueTasks(systemCtx(o.id));
-  return { organizations: orgs.length, overdueNotified: overdue };
+  let celebrations = 0;
+  for (const o of orgs) {
+    overdue += await processOverdueTasks(systemCtx(o.id));
+    celebrations += await notifyTodaysCelebrations(systemCtx(o.id));
+  }
+  return { organizations: orgs.length, overdueNotified: overdue, celebrationsNotified: celebrations };
 }

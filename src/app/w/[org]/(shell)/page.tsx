@@ -1,18 +1,22 @@
-import { ArrowRight, CalendarClock, CheckCircle2 } from "lucide-react";
+import { ArrowRight, Cake, CalendarClock, CheckCircle2, Heart, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { Timeline } from "@/components/app/timeline";
+import { TrendBars } from "@/components/app/trend-bars";
 import { Avatar, Card, CardHeader, EmptyState } from "@/components/ui/primitives";
 import { label } from "@/lib/constants";
-import { cn, daysFromNow, greeting, plural, relative } from "@/lib/utils";
+import { formatMoney } from "@/lib/money";
+import { cn, daysFromNow, formatDate, greeting, plural, relative } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
 import { runInTenant } from "@/server/db";
 import { people } from "@/server/db/schema";
 import { listActivities } from "@/server/services/activity";
 import { getAttention, type AttentionItem } from "@/server/services/attention";
 import { careStats } from "@/server/services/care";
+import { celebrationsThisWeek } from "@/server/services/celebrations";
 import { discipleshipOverview } from "@/server/services/discipleship";
 import { followUpStats, listTasks } from "@/server/services/followup";
 import { prayerStats } from "@/server/services/prayer";
+import { dashboardKpis, type DashboardKpis } from "@/server/services/reports";
 import { inArray } from "drizzle-orm";
 
 export const metadata = { title: "Overview" };
@@ -29,6 +33,7 @@ export default async function OverviewPage({ params }: { params: Promise<{ org: 
   const base = `/w/${org}`;
   const weekAgo = daysFromNow(-7);
 
+  const [kpis, celebrations] = await Promise.all([dashboardKpis(ctx), ctx.can("people.view") ? celebrationsThisWeek(ctx) : null]);
   const [attention, fu, prayer, care, disc, tasks, recent] = await Promise.all([
     getAttention(ctx),
     ctx.can("followup.view") ? followUpStats(ctx, weekAgo) : null,
@@ -52,7 +57,7 @@ export default async function OverviewPage({ params }: { params: Promise<{ org: 
   };
 
   const peopleAttention = attention
-    .filter((a) => ["people.absent", "groups.drifting", "followup.uncontacted"].includes(a.key))
+    .filter((a) => ["people.absent", "attendance.absent", "groups.drifting", "followup.uncontacted"].includes(a.key))
     .reduce((s, a) => s + a.count, 0);
   const firstName = ctx.user.name.split(" ").filter((w) => !/^(pastor|rev\.?|dr\.?|pst\.?)$/i.test(w))[0] ?? ctx.user.name;
   const title = /^pastor\b/i.test(ctx.user.name) ? `Pastor ${firstName}` : firstName;
@@ -95,6 +100,8 @@ export default async function OverviewPage({ params }: { params: Promise<{ org: 
           ))}
         </div>
       </section>
+
+      <ChurchGlance base={base} kpis={kpis} celebrations={celebrations?.length ?? null} />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section aria-labelledby="attention">
@@ -140,6 +147,51 @@ export default async function OverviewPage({ params }: { params: Promise<{ org: 
         </section>
 
         <div className="flex flex-col gap-6">
+          {celebrations && (
+            <Card id="celebrations" className="scroll-mt-20">
+              <CardHeader title="Celebrations this week" description={celebrations.length ? "Send a one-tap WhatsApp greeting." : undefined} />
+              {celebrations.length === 0 ? (
+                <p className="px-5 pb-5 text-sm text-sand-500">No birthdays or anniversaries in the next seven days.</p>
+              ) : (
+                <ul className="divide-y divide-sand-100 pb-2">
+                  {celebrations.slice(0, 8).map((c) => (
+                    <li key={`${c.personId}-${c.kind}`} className="flex items-center gap-3 px-5 py-2.5">
+                      <span className={cn("grid size-8 shrink-0 place-items-center rounded-full", c.kind === "birthday" ? "bg-emerald-50 text-emerald-700" : "bg-danger-soft text-danger")}>
+                        {c.kind === "birthday" ? <Cake className="size-4" /> : <Heart className="size-4" />}
+                      </span>
+                      <Link href={`${base}/people/${c.personId}`} className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium hover:underline">{c.name}</span>
+                        <span className={cn("block truncate text-xs", c.isToday ? "font-medium text-emerald-700" : "text-sand-500")}>
+                          {c.isToday ? "Today" : formatDate(c.date, { short: true })} ·{" "}
+                          {c.kind === "birthday" ? (c.years ? `turns ${c.years}` : "birthday") : c.years ? `${c.years} years married` : "wedding anniversary"}
+                        </span>
+                      </Link>
+                      {c.whatsapp && (
+                        <a
+                          href={c.whatsapp}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Send ${c.name} a WhatsApp greeting`}
+                          className="grid size-10 shrink-0 place-items-center rounded-md text-emerald-700 hover:bg-emerald-50"
+                        >
+                          <MessageCircle className="size-[18px]" />
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                  {celebrations.length > 8 && (
+                    <li className="px-5 py-2.5 text-xs text-sand-500">
+                      And {celebrations.length - 8} more this week — see{" "}
+                      <Link href={`${base}/people`} className="font-medium text-emerald-700 hover:underline">
+                        People
+                      </Link>
+                      .
+                    </li>
+                  )}
+                </ul>
+              )}
+            </Card>
+          )}
           {ctx.can("followup.view") && (
             <Card>
               <CardHeader
@@ -196,5 +248,116 @@ export default async function OverviewPage({ params }: { params: Promise<{ org: 
         </div>
       </div>
     </div>
+  );
+}
+
+function Kpi({
+  href,
+  label,
+  value,
+  hint,
+  className,
+  children,
+}: {
+  href: string;
+  label: string;
+  value: React.ReactNode;
+  hint?: React.ReactNode;
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <Link href={href} className={cn("group flex flex-col rounded-lg border border-sand-200 bg-surface p-4 shadow-card transition-shadow hover:shadow-pop sm:p-5", className)}>
+      <span className="text-[13px] text-sand-600 group-hover:text-ink">{label}</span>
+      <span className="mt-1.5 text-[26px] font-semibold leading-none tracking-tight tabular">{value}</span>
+      {hint && <span className="mt-1.5 text-xs text-sand-500">{hint}</span>}
+      {children}
+    </Link>
+  );
+}
+
+/** KPI cards for the workspace home. Each card only appears when the viewer can open that module. */
+function ChurchGlance({ base, kpis, celebrations }: { base: string; kpis: DashboardKpis; celebrations: number | null }) {
+  const a = kpis.attendance;
+  const funnelTop = kpis.funnel?.[0]?.reached ?? 0;
+  const cards = [
+    kpis.firstTimers && (
+      <Kpi
+        key="ft"
+        href={`${base}/follow-up`}
+        label="First-timers this month"
+        value={kpis.firstTimers.thisMonth.toLocaleString()}
+        hint={kpis.firstTimers.returnRate === null ? "Return rate shows after 4 weeks" : `${kpis.firstTimers.returnRate}% came back within 4 weeks`}
+      />
+    ),
+    kpis.newPeople !== undefined && <Kpi key="np" href={`${base}/people`} label="New people this month" value={kpis.newPeople.toLocaleString()} hint="Added to the directory" />,
+    kpis.groupConnection && (
+      <Kpi
+        key="gc"
+        href={`${base}/groups`}
+        label="Connected in a group"
+        value={kpis.groupConnection.percent === null ? "—" : `${kpis.groupConnection.percent}%`}
+        hint={`${kpis.groupConnection.connected.toLocaleString()} of ${kpis.groupConnection.active.toLocaleString()} members & regulars`}
+      />
+    ),
+    kpis.care && <Kpi key="care" href={`${base}/care`} label="Open care cases" value={kpis.care.open.toLocaleString()} hint={kpis.care.urgent ? `${kpis.care.urgent} urgent` : "None urgent"} />,
+    kpis.prayer && (
+      <Kpi key="prayer" href={`${base}/prayer`} label="Prayer requests this month" value={kpis.prayer.newThisMonth.toLocaleString()} hint={`${kpis.prayer.answeredThisMonth} answered`} />
+    ),
+    celebrations !== null && <Kpi key="cel" href="#celebrations" label="Celebrations this week" value={celebrations.toLocaleString()} hint="Birthdays & anniversaries" />,
+    kpis.giving && (
+      <Kpi
+        key="giving"
+        href={`${base}/giving`}
+        label="Giving this month"
+        value={kpis.giving[0] ? formatMoney(kpis.giving[0].total, kpis.giving[0].currency, { compact: true }) : formatMoney(0)}
+        hint={
+          kpis.giving.length > 1
+            ? `+ ${kpis.giving
+                .slice(1)
+                .map((g) => formatMoney(g.total, g.currency, { compact: true }))
+                .join(", ")}`
+            : `Since ${formatDate(kpis.monthStart, { short: true })}`
+        }
+      />
+    ),
+  ].filter(Boolean);
+  if (!a && !kpis.funnel && cards.length === 0) return null;
+  return (
+    <section aria-labelledby="glance" className="mb-8">
+      <h2 id="glance" className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-sand-500">
+        Church at a glance
+      </h2>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {a && (
+          <Kpi href={`${base}/attendance`} label="Sunday attendance" value={a.lastWeek.toLocaleString()} hint={`Last Sunday · 13-week average ${a.average.toLocaleString()}`} className="col-span-2">
+            <TrendBars
+              className="mt-3"
+              height={64}
+              showValues={false}
+              label="Sunday attendance, last 13 weeks"
+              data={a.weeks.map((w) => ({ key: w.date, label: formatDate(w.date, { short: true }).replace(/ \d{4}$/, ""), value: w.total }))}
+            />
+          </Kpi>
+        )}
+        {kpis.funnel && kpis.funnel.length > 0 && (
+          <Link href={`${base}/follow-up`} className="group col-span-2 rounded-lg border border-sand-200 bg-surface p-4 shadow-card transition-shadow hover:shadow-pop sm:p-5">
+            <span className="text-[13px] text-sand-600 group-hover:text-ink">Visitor → member journey (last 12 months)</span>
+            <ol className="mt-3 flex flex-col gap-1.5">
+              {kpis.funnel.map((s) => (
+                <li key={s.position} className="flex items-center gap-2 text-xs">
+                  <span className="w-28 shrink-0 truncate text-sand-600">{s.name}</span>
+                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-sand-100">
+                    <span className="block h-full rounded-full bg-emerald-500/75" style={{ width: `${funnelTop ? Math.max((s.reached / funnelTop) * 100, s.reached ? 2 : 0) : 0}%` }} />
+                  </span>
+                  <span className="w-8 shrink-0 text-right tabular text-sand-700">{s.reached}</span>
+                </li>
+              ))}
+            </ol>
+          </Link>
+        )}
+        {cards}
+      </div>
+    </section>
   );
 }

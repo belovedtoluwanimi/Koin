@@ -17,6 +17,9 @@ export const MAIN_NAV: NavItem[] = [
   { href: "/discipleship", label: "Discipleship", icon: "sprout", any: ["discipleship.view"] },
   { href: "/prayer", label: "Prayer", icon: "flame", mobile: true },
   { href: "/groups", label: "Groups", icon: "circles", any: ["groups.view", "groups.manage"] },
+  { href: "/attendance", label: "Attendance", icon: "attendance", any: ["attendance.view", "attendance.record"] },
+  { href: "/events", label: "Events", icon: "calendar", any: ["events.view", "events.manage"] },
+  { href: "/giving", label: "Giving", icon: "wallet", any: ["giving.view"] },
   { href: "/messages", label: "Messages", icon: "message", any: ["messages.view", "messages.send"] },
   { href: "/reports", label: "Reports", icon: "chart", any: ["reports.view"] },
 ];

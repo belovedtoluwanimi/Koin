@@ -1,8 +1,10 @@
-import { ArrowRight, Flame, HandHeart } from "lucide-react";
+import { ArrowRight, CalendarDays, Flame, HandHeart } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPublicChurch as findPublicOrganization } from "@/app/c/[slug]/org";
+import { systemCtx } from "@/server/authz/context";
+import { listPublicEvents } from "@/server/services/events";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const org = await findPublicOrganization((await params).slug);
@@ -13,9 +15,13 @@ export default async function ChurchLanding({ params }: { params: Promise<{ slug
   const { slug } = await params;
   const org = await findPublicOrganization(slug);
   if (!org) notFound();
+  const upcoming = await listPublicEvents(systemCtx(org.id));
   const links = [
     { href: `/c/${slug}/connect`, icon: HandHeart, title: "I'm new here", body: "Fill in a connect card so we can welcome you properly." },
     { href: `/c/${slug}/prayer`, icon: Flame, title: "Share a prayer request", body: "Our prayer team would be honoured to pray with you." },
+    ...(upcoming.length
+      ? [{ href: `/c/${slug}/events`, icon: CalendarDays, title: "Upcoming events", body: `${upcoming.length} coming up — register in under a minute.` }]
+      : []),
   ];
   return (
     <div className="animate-rise">

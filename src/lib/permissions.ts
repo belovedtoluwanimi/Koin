@@ -88,6 +88,30 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    module: "attendance",
+    label: "Attendance",
+    permissions: [
+      { key: "attendance.view", label: "View attendance", description: "See Sunday services, headcounts and attendance trends." },
+      { key: "attendance.record", label: "Take attendance", description: "Run roll-call, record headcounts and set up services." },
+    ],
+  },
+  {
+    module: "events",
+    label: "Events",
+    permissions: [
+      { key: "events.view", label: "View events", description: "See events and who has registered." },
+      { key: "events.manage", label: "Manage events", description: "Create and edit events, manage registrations and check-in." },
+    ],
+  },
+  {
+    module: "giving",
+    label: "Giving",
+    permissions: [
+      { key: "giving.view", label: "View giving", description: "See donations, fund totals and personal giving history.", sensitive: true },
+      { key: "giving.manage", label: "Record giving", description: "Record gifts and offerings, manage funds and export giving.", sensitive: true },
+    ],
+  },
+  {
     module: "reports",
     label: "Reports",
     permissions: [{ key: "reports.view", label: "View reports", description: "See church-wide reports for modules they can access." }],
@@ -127,7 +151,8 @@ export type SystemRoleKey =
   | "care_team"
   | "prayer_team"
   | "discipleship_leader"
-  | "group_leader";
+  | "group_leader"
+  | "finance";
 
 /** Built-in roles created for every new church. Owners always hold every permission. */
 export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; description: string; permissions: PermissionKey[] }> = {
@@ -148,6 +173,8 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; description: st
       "groups.view", "groups.create", "groups.manage",
       "messages.view", "messages.send",
       "reports.view",
+      "attendance.view", "attendance.record",
+      "events.view", "events.manage",
     ],
   },
   followup_leader: {
@@ -157,6 +184,8 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; description: st
       "people.view", "people.create", "people.edit",
       "followup.view", "followup.create", "followup.assign", "followup.edit", "followup.complete",
       "messages.view", "messages.send",
+      "attendance.view", "attendance.record",
+      "events.view",
     ],
   },
   care_team: {
@@ -178,6 +207,11 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; description: st
     name: "Group Leader",
     description: "Leads a small group: members, attendance and communication.",
     permissions: ["groups.view", "messages.send"],
+  },
+  finance: {
+    name: "Finance",
+    description: "Records tithes, offerings and gifts and keeps giving records accurate.",
+    permissions: ["people.view", "giving.view", "giving.manage"],
   },
 };
 

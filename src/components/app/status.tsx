@@ -36,6 +36,9 @@ const TONES: Record<string, Tone> = {
   team: "neutral",
   community: "sage",
   anonymous: "neutral",
+  registered: "info",
+  attended: "emerald",
+  cancelled: "neutral",
 };
 
 export function StatusBadge({ value, className }: { value: string; className?: string }) {

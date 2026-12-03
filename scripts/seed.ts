@@ -12,6 +12,7 @@ import { config } from "dotenv";
 config({ path: process.env.DOTENV_CONFIG_PATH ?? ".env" });
 
 import { eq, sql } from "drizzle-orm";
+import { addDays, lastWeekday, todayIn, zonedToUtc } from "../src/lib/dates";
 import { hashPassword } from "../src/server/auth/crypto";
 import { db, runAsSystem, type Tx } from "../src/server/db";
 import * as s from "../src/server/db/schema";
@@ -99,6 +100,250 @@ async function addMember(tx: Tx, orgId: string, userId: string, roleId: string, 
   await tx.insert(s.organizationMemberships).values({ organizationId: orgId, userId, roleId, title, lastActiveAt: daysAgo(int(0, 3)) }).onConflictDoNothing();
 }
 
+type SeedPerson = { id: string; status: string; firstName: string; lastName: string };
+const TZ = "Africa/Lagos";
+const today = () => todayIn(TZ);
+
+async function seedSundays(
+  tx: Tx,
+  orgId: string,
+  usherId: string,
+  regulars: SeedPerson[],
+  inserted: SeedPerson[],
+  rows: (typeof s.people.$inferInsert)[],
+) {
+  await tx.update(s.services).set({ name: "First Service", weekday: 0, time: "08:00" }).where(eq(s.services.organizationId, orgId));
+  const [first] = await tx.select({ id: s.services.id }).from(s.services).where(eq(s.services.organizationId, orgId));
+  const [second] = await tx.insert(s.services).values({ organizationId: orgId, name: "Second Service", weekday: 0, time: "10:30" }).returning({ id: s.services.id });
+  await tx.insert(s.services).values({ organizationId: orgId, name: "Midweek Communion", weekday: 3, time: "18:00", isActive: false });
+
+  const lastSunday = lastWeekday(today());
+  const sundays = Array.from({ length: 13 }, (_, w) => addDays(lastSunday, -7 * w)); // newest first
+  const occ = new Map<string, string>(); // `${service}:${date}` → occurrence id
+  for (const day of sundays) {
+    for (const svc of [first!.id, second!.id]) {
+      const [o] = await tx
+        .insert(s.serviceOccurrences)
+        .values({ organizationId: orgId, serviceId: svc, date: day, recordedById: usherId, createdAt: new Date(`${day}T12:00:00Z`) })
+        .returning({ id: s.serviceOccurrences.id });
+      occ.set(`${svc}:${day}`, o!.id);
+    }
+  }
+
+  const att: (typeof s.attendance.$inferInsert)[] = [];
+  const firstTimers = new Map<string, number>();
+  const mark = (personId: string, svc: string, day: string) =>
+    att.push({ organizationId: orgId, personId, kind: "service", date: day, occurrenceId: occ.get(`${svc}:${day}`)!, recordedById: usherId, createdAt: new Date(`${day}T09:00:00Z`) });
+
+  regulars.forEach((p, idx) => {
+    const faithful = rand();
+    const svc = chance(0.55) ? first!.id : second!.id;
+    const drifted = idx % 40 === 7; // a few people whose engagement has changed
+    sundays.forEach((day, w) => {
+      if (drifted && w < 5) return;
+      if (rand() < 0.35 + faithful * 0.55) mark(p.id, svc, day);
+    });
+  });
+  // Visitors: present on their first Sunday; many come back within a few weeks.
+  inserted.forEach((p, i) => {
+    if (p.status !== "visitor") return;
+    const firstSunday = rows[i]!.firstVisitAt as string;
+    if (!sundays.includes(firstSunday)) return;
+    const svc = chance(0.5) ? first!.id : second!.id;
+    mark(p.id, svc, firstSunday);
+    firstTimers.set(`${svc}:${firstSunday}`, (firstTimers.get(`${svc}:${firstSunday}`) ?? 0) + 1);
+    for (const later of [7, 14, 21]) {
+      const day = addDays(firstSunday, later);
+      if (sundays.includes(day) && chance(later === 7 ? 0.5 : 0.35)) mark(p.id, svc, day);
+    }
+  });
+  for (let i = 0; i < att.length; i += 2000) await tx.insert(s.attendance).values(att.slice(i, i + 2000)).onConflictDoNothing();
+
+  // Ushers' headcount: roll-call misses people, and children are counted separately.
+  const counts = new Map<string, number>();
+  for (const a of att) counts.set(a.occurrenceId!, (counts.get(a.occurrenceId!) ?? 0) + 1);
+  for (const [key, id] of occ) {
+    const marked = counts.get(id) ?? 0;
+    const adults = Math.round(marked * (1.15 + rand() * 0.2));
+    const men = Math.round(adults * (0.4 + rand() * 0.06));
+    await tx
+      .update(s.serviceOccurrences)
+      .set({ men, women: adults - men, children: int(70, 150), firstTimers: (firstTimers.get(key) ?? 0) + int(2, 9) })
+      .where(eq(s.serviceOccurrences.id, id));
+  }
+}
+
+async function seedFamilies(tx: Tx, orgId: string, regulars: SeedPerson[], sarahId: string) {
+  const t = today();
+  const STREETS = ["Admiralty Way", "Ajose Adeogun St", "Bode Thomas St", "Allen Avenue", "Adeola Odeku St", "Herbert Macaulay Way", "Ogunlana Drive"];
+  const pool = regulars.filter((p) => p.id !== sarahId);
+  for (let h = 0; h < 24; h++) {
+    const head = pool[20 + h * 5]!;
+    const spouse = pool[21 + h * 5]!;
+    const kids = Array.from({ length: int(0, 3) }, (_, k) => pool[900 + h * 3 + k]!);
+    const surname = head.lastName;
+    // Two couples celebrate their wedding anniversary this week.
+    const anniversary = h < 2 ? `${int(1998, 2018)}-${addDays(t, h === 0 ? 2 : 5).slice(5)}` : dateStr(new Date(Date.UTC(int(1990, 2021), int(0, 11), int(1, 28))));
+    await tx.update(s.people).set({ maritalStatus: "married", weddingAnniversary: anniversary, gender: "male" }).where(eq(s.people.id, head.id));
+    await tx.update(s.people).set({ lastName: surname, maritalStatus: "married", weddingAnniversary: anniversary, gender: "female" }).where(eq(s.people.id, spouse.id));
+    for (const k of kids) {
+      await tx
+        .update(s.people)
+        .set({ lastName: surname, maritalStatus: "single", dateOfBirth: dateStr(new Date(Date.UTC(int(2008, 2020), int(0, 11), int(1, 28)))) })
+        .where(eq(s.people.id, k.id));
+    }
+    const [row] = await tx
+      .insert(s.households)
+      .values({ organizationId: orgId, name: `The ${surname} Family`, address: `${int(2, 48)} ${pick(STREETS)}, ${pick(CITIES)}`, primaryContactId: head.id })
+      .returning({ id: s.households.id });
+    await tx
+      .insert(s.householdMembers)
+      .values([
+        { organizationId: orgId, householdId: row!.id, personId: head.id, role: "head" as const },
+        { organizationId: orgId, householdId: row!.id, personId: spouse.id, role: "spouse" as const },
+        ...kids.map((k) => ({ organizationId: orgId, householdId: row!.id, personId: k.id, role: "child" as const })),
+      ])
+      .onConflictDoNothing();
+  }
+  // Birthdays this week (one today), for the "Celebrations" widget.
+  for (let i = 0; i < 7; i++) {
+    const p = pool[400 + i]!;
+    await tx
+      .update(s.people)
+      .set({ dateOfBirth: `${int(1968, 2004)}-${addDays(t, i === 0 ? 0 : int(1, 6)).slice(5)}`, phone: `+23480${int(10000000, 99999999)}` })
+      .where(eq(s.people.id, p.id));
+  }
+}
+
+async function seedEvents(tx: Tx, orgId: string, creatorId: string, regulars: SeedPerson[], visitors: SeedPerson[]) {
+  const t = today();
+  const at = (days: number, time: string) => zonedToUtc(`${addDays(t, days)}T${time}`, TZ)!;
+  const defs = [
+    {
+      title: "Couples' Dinner Night",
+      description: "An evening of great food, good music and honest conversation for married and engaged couples. Dress: smart casual.",
+      startsAt: at(9, "18:00"),
+      endsAt: at(9, "21:30"),
+      location: "Grace City Fellowship Hall, Lekki",
+      capacity: 60,
+      isPublic: true,
+      registrations: 22,
+      guests: 1,
+    },
+    {
+      title: "Youth Game Night",
+      description: "Board games, FIFA tournament, suya and new friends. Ages 13–19 — bring a friend!",
+      startsAt: at(15, "17:00"),
+      endsAt: at(15, "20:00"),
+      location: "Youth Centre, 12 Admiralty Way",
+      capacity: 80,
+      isPublic: true,
+      registrations: 31,
+      guests: 0,
+    },
+    {
+      title: "Leadership Retreat",
+      description: "A day of vision, prayer and planning for group leaders and ministry heads.",
+      startsAt: at(24, "09:00"),
+      endsAt: at(24, "16:00"),
+      location: "Epe Resort, Lagos",
+      capacity: 40,
+      isPublic: false,
+      registrations: 18,
+      guests: 0,
+    },
+    {
+      title: "Thanksgiving Picnic",
+      description: "Church family picnic after the thanksgiving service.",
+      startsAt: at(-20, "13:00"),
+      endsAt: at(-20, "17:00"),
+      location: "Muri Okunola Park, Victoria Island",
+      capacity: 150,
+      isPublic: true,
+      registrations: 46,
+      guests: 1,
+    },
+  ];
+  for (const [i, e] of defs.entries()) {
+    const [row] = await tx
+      .insert(s.events)
+      .values({
+        organizationId: orgId,
+        title: e.title,
+        description: e.description,
+        startsAt: e.startsAt,
+        endsAt: e.endsAt,
+        location: e.location,
+        capacity: e.capacity,
+        isPublic: e.isPublic,
+        registrationOpen: true,
+        createdById: creatorId,
+        createdAt: daysAgo(30),
+      })
+      .returning({ id: s.events.id });
+    const past = e.startsAt < new Date();
+    const chosen = new Map<string, SeedPerson>();
+    while (chosen.size < e.registrations) {
+      const p = i === 1 && chance(0.3) ? pick(visitors) : pick(regulars);
+      chosen.set(p.id, p);
+    }
+    for (const p of chosen.values()) {
+      const status = past ? (chance(0.8) ? "attended" : "registered") : chance(0.06) ? "cancelled" : "registered";
+      await tx.insert(s.eventRegistrations).values({
+        organizationId: orgId,
+        eventId: row!.id,
+        personId: p.id,
+        status,
+        guests: e.guests && chance(0.7) ? e.guests : 0,
+        source: chance(0.6) ? "public_form" : "manual",
+        createdAt: daysAgo(int(1, 20)),
+      });
+      if (status === "attended") {
+        await tx.insert(s.attendance).values({ organizationId: orgId, personId: p.id, kind: "event", eventId: row!.id, date: todayIn(TZ, e.startsAt) });
+      }
+    }
+  }
+}
+
+async function seedGiving(tx: Tx, orgId: string, recorderId: string, regulars: SeedPerson[], sarahId: string) {
+  const fundRows = await tx.select().from(s.funds).where(eq(s.funds.organizationId, orgId));
+  const fund = (name: string) => fundRows.find((f) => f.name === name)!.id;
+  const lastSunday = lastWeekday(today());
+  const rows: (typeof s.donations.$inferInsert)[] = [];
+  const naira = (min: number, max: number, step = 500) => Math.round(int(min, max) / step) * step * 100;
+  // Sunday offering batches (anonymous totals per fund) for 13 weeks.
+  for (let w = 0; w < 13; w++) {
+    const day = addDays(lastSunday, -7 * w);
+    rows.push({ organizationId: orgId, fundId: fund("Offering"), amountMinor: naira(380_000, 920_000, 50), method: "cash", receivedAt: day, note: "Sunday offering (both services)", recordedById: recorderId });
+    if (chance(0.5)) rows.push({ organizationId: orgId, fundId: fund("Building"), amountMinor: naira(80_000, 400_000), method: "cash", receivedAt: day, note: "Building fund basket", recordedById: recorderId });
+    if (w % 4 === 1) rows.push({ organizationId: orgId, fundId: fund("Welfare"), amountMinor: naira(40_000, 150_000), method: "cash", receivedAt: day, note: "Welfare collection", recordedById: recorderId });
+  }
+  // Tithes and personal gifts from ~180 givers over the last three months.
+  const givers = [sarahId, ...regulars.slice(30, 210).map((p) => p.id)];
+  for (const personId of givers) {
+    const base = personId === sarahId ? 45_000 : int(5, 250) * 1000;
+    const method = pick(["transfer", "transfer", "transfer", "cash", "card"] as const);
+    for (let m = 0; m < 3; m++) {
+      if (personId !== sarahId && chance(0.18)) continue;
+      const received = addDays(lastSunday, -28 * m - int(0, 20));
+      rows.push({
+        organizationId: orgId,
+        personId,
+        fundId: fund("Tithe"),
+        amountMinor: base * 100,
+        method,
+        reference: method === "transfer" ? `TRF/${int(100000, 999999)}` : null,
+        receivedAt: received > today() ? today() : received,
+        recordedById: recorderId,
+      });
+      if (chance(0.12)) {
+        rows.push({ organizationId: orgId, personId, fundId: fund(pick(["Building", "Missions", "Welfare"])), amountMinor: naira(5_000, 100_000), method, receivedAt: addDays(received, -int(0, 6)), recordedById: recorderId });
+      }
+    }
+  }
+  for (let i = 0; i < rows.length; i += 500) await tx.insert(s.donations).values(rows.slice(i, i + 500));
+}
+
 async function seedGrace(hash: string) {
   const ownerId = await makeUser("Funmi Adebayo", "admin@gracecity.demo", hash);
   const org = await createOrganization(ownerId, { name: "Grace City Church", withPathway: true });
@@ -114,6 +359,7 @@ async function seedGrace(hash: string) {
     samuel: await makeUser("Samuel Eze", "samuel@gracecity.demo", hash),
     grace: await makeUser("Grace Owusu", "grace@gracecity.demo", hash),
     kunle: await makeUser("Kunle Coker", "kunle@gracecity.demo", hash),
+    bisi: await makeUser("Bisi Lawal", "bisi@gracecity.demo", hash),
   };
 
   await runAsSystem(async (tx) => {
@@ -149,6 +395,7 @@ async function seedGrace(hash: string) {
     await addMember(tx, orgId, team.samuel, R.discipleship_leader, "Discipleship Pastor");
     await addMember(tx, orgId, team.grace, R.group_leader, "Young Adults Leader");
     await addMember(tx, orgId, team.kunle, R.group_leader, "Home Cell Leader");
+    await addMember(tx, orgId, team.bisi, R.finance, "Finance Officer");
   });
 
   const staff = Object.values(team);
@@ -181,7 +428,7 @@ async function seedGrace(hash: string) {
         dateOfBirth: chance(0.7) ? dateStr(new Date(Date.UTC(int(1955, 2008), int(0, 11), int(1, 28)))) : null,
         city: pick(CITIES),
         status,
-        firstVisitAt: dateStr(firstVisit),
+        firstVisitAt: isVisitor ? lastWeekday(dateStr(firstVisit)) : dateStr(firstVisit),
         joinedAt: joined && joined > firstVisit ? dateStr(joined) : null,
         faithDecisionAt: (isVisitor && chance(0.18)) || (!isVisitor && i < 300 && chance(0.05)) ? dateStr(daysAgo(int(3, 60))) : null,
         assignedLeaderId: chance(0.15) ? pick(staff) : null,
@@ -212,21 +459,8 @@ async function seedGrace(hash: string) {
     sarah.firstName = "Sarah";
     sarah.lastName = "Johnson";
 
-    // ── Attendance (Sunday services, last 12 weeks) ─────────
-    const sundays: string[] = [];
-    const d = new Date();
-    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 7) % 7));
-    for (let w = 0; w < 12; w++) sundays.push(dateStr(new Date(d.getTime() - w * 7 * 86400_000)));
-    const att: (typeof s.attendance.$inferInsert)[] = [];
-    regulars.forEach((p, idx) => {
-      const faithful = rand();
-      const drifted = idx % 40 === 7; // a few people whose engagement has changed
-      sundays.forEach((day, w) => {
-        if (drifted && w < 5) return;
-        if (rand() < 0.35 + faithful * 0.55) att.push({ organizationId: orgId, personId: p.id, kind: "service", date: day });
-      });
-    });
-    for (let i = 0; i < att.length; i += 2000) await tx.insert(s.attendance).values(att.slice(i, i + 2000));
+    // ── Sunday services: First & Second Service, 13 weeks of roll-call + headcounts ──
+    await seedSundays(tx, orgId, team.tolu, regulars, inserted, peopleRows);
 
     // ── Follow-up journeys for visitors ─────────────────────
     const stages = await tx.select().from(s.followUpStages).where(eq(s.followUpStages.organizationId, orgId)).orderBy(s.followUpStages.position);
@@ -472,6 +706,11 @@ async function seedGrace(hash: string) {
       { organizationId: orgId, actorId: ownerId, action: "user.role_changed", summary: "Changed Kunle Coker's role from Follow-Up Leader to Group Leader", createdAt: daysAgo(14) },
       { organizationId: orgId, actorId: ownerId, action: "integration.disconnected", summary: "Reviewed integrations (WhatsApp not yet connected)", createdAt: daysAgo(9) },
     ]);
+
+    // ── Households, celebrations, events and giving ───────────
+    await seedFamilies(tx, orgId, regulars, sarah.id);
+    await seedEvents(tx, orgId, team.david, regulars, visitors);
+    await seedGiving(tx, orgId, team.bisi, regulars, sarah.id);
     return { orgId, slug: "grace-city", people: inserted.length };
   });
 }
@@ -520,6 +759,7 @@ async function main() {
     ["ruth@gracecity.demo", "Prayer Team"],
     ["samuel@gracecity.demo", "Discipleship Leader"],
     ["grace@gracecity.demo", "Group Leader"],
+    ["bisi@gracecity.demo", "Finance"],
     ["admin@hopechapel.demo", "Owner (second church)"],
   ])
     console.log(`  ${email.padEnd(26)} ${role}`);

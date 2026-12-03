@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, like } from "drizzle-orm";
-import { DEFAULT_FOLLOW_UP_STAGES, DEFAULT_MINISTRIES, DEFAULT_PATHWAY, DEFAULT_TEMPLATES } from "@/lib/constants";
+import { DEFAULT_FOLLOW_UP_STAGES, DEFAULT_FUNDS, DEFAULT_MINISTRIES, DEFAULT_PATHWAY, DEFAULT_TEMPLATES } from "@/lib/constants";
 import { SYSTEM_ROLES, type SystemRoleKey } from "@/lib/permissions";
 import type { Ctx } from "@/server/authz/context";
 import { runAsSystem, type Tx } from "@/server/db";
@@ -9,12 +9,14 @@ import {
   discipleshipPathways,
   discipleshipSteps,
   followUpStages,
+  funds,
   messageTemplates,
   organizationMemberships,
   organizationSettings,
   organizations,
   rolePermissions,
   roles,
+  services,
   subscriptions,
 } from "@/server/db/schema";
 import { ValidationError } from "@/server/errors";
@@ -120,6 +122,8 @@ export async function createOrganization(
       ],
     });
     if (input.withPathway) await createDefaultPathway(tx, orgId);
+    await tx.insert(services).values({ organizationId: orgId, name: "Sunday Service", weekday: 0, time: "09:00" });
+    await tx.insert(funds).values(DEFAULT_FUNDS.map((f, i) => ({ organizationId: orgId, name: f, position: i })));
     await audit(tx, { orgId, userId }, { action: "organization.created", summary: `Created ${name}`, resourceType: "organization", resourceId: orgId });
     return { id: orgId, slug: org!.slug, roleIds };
   });
@@ -223,6 +227,7 @@ export async function findPublicOrganization(slug: string) {
         logoFileId: organizations.logoFileId,
         description: organizations.description,
         city: organizations.city,
+        timezone: organizations.timezone,
         deletedAt: organizations.deletedAt,
         formsEnabled: organizationSettings.publicFormsEnabled,
       })

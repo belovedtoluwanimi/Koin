@@ -23,7 +23,7 @@ async function offscreen(page: Page) {
   });
 }
 
-const PAGES = ["", "/people", "/follow-up", "/prayer", "/care", "/discipleship", "/groups", "/messages", "/reports", "/admin/team", "/admin/roles", "/admin/organization"];
+const PAGES = ["", "/people", "/follow-up", "/prayer", "/care", "/discipleship", "/groups", "/messages", "/reports", "/admin/team", "/admin/roles", "/admin/organization", "/attendance", "/attendance?view=absent", "/events", "/giving"];
 
 test("mobile: bottom navigation, drawer and no horizontal scroll", async ({ page }) => {
   await login(page, "admin@gracecity.demo");
