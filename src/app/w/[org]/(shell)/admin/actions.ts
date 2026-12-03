@@ -211,9 +211,31 @@ export async function automationAction(_: ActionState, fd: FormData): Promise<Ac
 export async function connectWhatsAppAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return act(async () => {
     const ctx = await requireOrg(slugOf(fd), "integrations.manage");
-    await admin.connectWhatsApp(ctx, { accessToken: str(fd, "accessToken"), phoneNumberId: str(fd, "phoneNumberId") });
+    await admin.connectWhatsApp(ctx, {
+      accessToken: str(fd, "accessToken"),
+      phoneNumberId: str(fd, "phoneNumberId"),
+      templateName: str(fd, "templateName"),
+      templateLanguage: str(fd, "templateLanguage"),
+    });
     refresh(ctx.org.slug, "/admin/integrations");
-    return "WhatsApp is connected. New messages will be delivered through your WhatsApp Business number.";
+    return "WhatsApp is connected. Send yourself a test message to check everything works.";
+  });
+}
+
+export async function saveWhatsAppTemplateAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const ctx = await requireOrg(slugOf(fd), "integrations.manage");
+    await admin.saveWhatsAppTemplate(ctx, { templateName: str(fd, "templateName"), templateLanguage: str(fd, "templateLanguage") });
+    refresh(ctx.org.slug, "/admin/integrations");
+    return str(fd, "templateName") ? "Template saved. Messages outside the 24-hour window will use it." : "Template removed.";
+  });
+}
+
+export async function testWhatsAppAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const ctx = await requireOrg(slugOf(fd), "integrations.manage");
+    const to = await admin.sendWhatsAppTest(ctx, str(fd, "phone"));
+    return `Test message sent to ${to}. It should arrive on WhatsApp within a few seconds.`;
   });
 }
 

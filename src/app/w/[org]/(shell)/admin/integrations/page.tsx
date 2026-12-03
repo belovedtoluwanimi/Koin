@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { Mail, MessageCircle, Smartphone } from "lucide-react";
 import { AccessDenied } from "@/components/app/access-denied";
-import { DisconnectWhatsApp, WhatsAppConnectForm } from "@/components/admin/integrations";
+import { CopyValue, DisconnectWhatsApp, WhatsAppConnectForm, WhatsAppTemplateForm, WhatsAppTestForm } from "@/components/admin/integrations";
 import { Badge, Card, PageHeader } from "@/components/ui/primitives";
 import { formatDate } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
-import { emailConfigured } from "@/server/email";
+import { appUrl, emailConfigured } from "@/server/email";
+import { env } from "@/server/env";
 import { listIntegrations } from "@/server/services/admin";
 
 export const metadata: Metadata = { title: "Integrations" };
@@ -33,41 +34,103 @@ export default async function IntegrationsPage({ params }: { params: Promise<{ o
   const wa = rows.find((r) => r.provider === "whatsapp");
   const waOn = wa?.status === "connected";
   const emailOn = emailConfigured();
+  const webhookUrl = appUrl("/api/webhooks/whatsapp");
+  const webhookReady = !!env().WHATSAPP_WEBHOOK_VERIFY_TOKEN;
 
   return (
     <>
       <PageHeader
         eyebrow="Administration"
         title="Integrations"
-        description="Connect the channels your church already uses. KOIN never pretends a message was delivered: until a channel is connected, messages are saved with the status “Not sent”."
+        description="Connect the channels your church already uses. KOIN never pretends a message was delivered."
       />
       <div className="flex flex-col gap-4">
         <Card className="p-5 sm:p-6">
           <Head
             icon={<MessageCircle />}
-            title="WhatsApp Business"
-            status={waOn ? <Badge tone="emerald" dot>Connected</Badge> : <Badge>Not connected</Badge>}
+            title="WhatsApp"
+            status={waOn ? <Badge tone="emerald" dot>Automatic sending on</Badge> : <Badge tone="emerald">Works from your phone</Badge>}
           >
             {waOn ? (
               <>
-                Sending from <strong className="text-ink">{wa?.displayInfo.phone ?? "your WhatsApp number"}</strong>
-                {wa?.updatedAt && <> · connected {formatDate(wa.updatedAt)}</>}. Welcome, follow-up and prayer messages are delivered through the WhatsApp Cloud API.
+                KOIN sends from <strong className="text-ink">{wa?.displayInfo.phone ?? "your WhatsApp number"}</strong>
+                {wa?.displayInfo.name && <> ({wa.displayInfo.name})</>}
+                {wa?.updatedAt && <> · connected {formatDate(wa.updatedAt)}</>}. Welcome, follow-up and broadcast messages go out automatically, and replies show up on
+                each person&apos;s profile.
               </>
             ) : (
               <>
-                Uses the official WhatsApp Cloud API from Meta. You&apos;ll need a WhatsApp Business account, a phone number ID and a permanent access token. Note: Meta only
-                allows free-form messages within 24 hours of a person&apos;s last message; outside that window Meta may reject the send and KOIN will show it as failed.
+                Your team can already message anyone with <strong className="text-ink">Open in WhatsApp</strong> on their profile: it opens WhatsApp on your phone or computer
+                with the message typed in, and KOIN keeps a record. Connect the WhatsApp Business Platform below to send automatically (welcome messages, broadcasts) and
+                receive replies inside KOIN.
               </>
             )}
           </Head>
-          <div className="mt-5 border-t border-sand-100 pt-5">
-            <WhatsAppConnectForm slug={org} connected={waOn} />
-            {waOn && (
-              <div className="mt-4">
+
+          {waOn ? (
+            <div className="mt-5 grid gap-6 border-t border-sand-100 pt-5 lg:grid-cols-2">
+              <section>
+                <h3 className="mb-3 text-sm font-semibold">Test the connection</h3>
+                <WhatsAppTestForm slug={org} />
+              </section>
+              <section>
+                <h3 className="mb-1 text-sm font-semibold">Template for messages after 24 hours</h3>
+                <p className="mb-3 text-[13px] text-sand-600">
+                  WhatsApp only allows free-form messages within 24 hours of a person&apos;s last message. After that, KOIN re-sends your message inside this approved
+                  template{wa?.displayInfo.template ? <> (now: <strong className="text-ink">{wa.displayInfo.template}</strong>)</> : null}.
+                </p>
+                <WhatsAppTemplateForm slug={org} current={wa?.displayInfo.template} />
+              </section>
+              <section className="lg:col-span-2">
+                <h3 className="mb-1 text-sm font-semibold">Receive replies and delivery ticks</h3>
+                {webhookReady ? (
+                  <>
+                    <p className="mb-3 text-[13px] text-sand-600">
+                      In your Meta app → WhatsApp → Configuration, set this callback URL with your verify token, then subscribe to the <code>messages</code> field.
+                    </p>
+                    <CopyValue label="Callback URL" value={webhookUrl} />
+                  </>
+                ) : (
+                  <p className="text-[13px] text-sand-600">
+                    Your KOIN host needs a <code>WHATSAPP_WEBHOOK_VERIFY_TOKEN</code> (any long random text) and, recommended, <code>WHATSAPP_APP_SECRET</code> from your Meta app.
+                    Then point the Meta webhook at <code>{webhookUrl}</code>.
+                  </p>
+                )}
+              </section>
+              <div className="flex flex-wrap items-center gap-3 border-t border-sand-100 pt-5 lg:col-span-2">
+                <details className="flex-1">
+                  <summary className="cursor-pointer text-[13px] font-medium text-emerald-700">Replace credentials</summary>
+                  <div className="mt-4">
+                    <WhatsAppConnectForm slug={org} connected />
+                  </div>
+                </details>
                 <DisconnectWhatsApp slug={org} />
               </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div className="mt-5 grid gap-6 border-t border-sand-100 pt-5 lg:grid-cols-[1fr_1.2fr]">
+              <ol className="flex list-decimal flex-col gap-2 pl-5 text-[13px] leading-relaxed text-sand-700 marker:text-sand-400">
+                <li>
+                  Go to{" "}
+                  <a className="font-medium text-emerald-700 underline" href="https://developers.facebook.com/apps" target="_blank" rel="noopener noreferrer">
+                    developers.facebook.com/apps
+                  </a>
+                  , create a <strong>Business</strong> app and add the <strong>WhatsApp</strong> product.
+                </li>
+                <li>In WhatsApp → API setup, add your church&apos;s phone number (one not already used on the WhatsApp app) and copy its <strong>Phone number ID</strong>.</li>
+                <li>
+                  In Meta Business settings → System users, create a system user, give it your app and WhatsApp account, and generate a token with{" "}
+                  <code>whatsapp_business_messaging</code> and <code>whatsapp_business_management</code>, set to <strong>never expire</strong>.
+                </li>
+                <li>
+                  Optional: in WhatsApp Manager → Message templates, create a <strong>Utility</strong> template whose body is just <code>{"{{1}}"}</code> so KOIN can reach
+                  people after 24 hours.
+                </li>
+                <li>Paste the details here, then send yourself a test message.</li>
+              </ol>
+              <WhatsAppConnectForm slug={org} connected={false} />
+            </div>
+          )}
         </Card>
 
         <Card className="p-5 sm:p-6">

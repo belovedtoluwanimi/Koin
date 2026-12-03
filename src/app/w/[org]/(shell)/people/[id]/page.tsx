@@ -8,6 +8,7 @@ import { AddTaskButton } from "@/components/followup/add-task";
 import { AssigneeSelect, StageStepper } from "@/components/followup/journey-controls";
 import { TaskActions } from "@/components/followup/task-actions";
 import { MessageComposer } from "@/components/messages/composer";
+import { toWhatsAppNumber } from "@/lib/phone";
 import { AttendanceButton, EditPersonButton, PersonMenu } from "@/components/people/profile-actions";
 import { Button } from "@/components/ui/button";
 import { Avatar, Badge, Card, CardHeader, Progress } from "@/components/ui/primitives";
@@ -63,7 +64,7 @@ export default async function PersonPage({ params }: { params: Promise<{ org: st
   const fu = followUp?.followUp;
   const pendingTasks = followUp?.tasks.filter((t) => t.status === "pending") ?? [];
   const doneTasks = followUp?.tasks.filter((t) => t.status === "completed").slice(0, 3) ?? [];
-  const waNumber = person.phone?.replace(/[^0-9]/g, "");
+  const waNumber = toWhatsAppNumber(person.phone, ctx.org.country, ctx.org.timezone);
 
   const overview: [string, React.ReactNode][] = [
     ["First visited", formatDate(person.firstVisitAt)],
@@ -287,6 +288,8 @@ export default async function PersonPage({ params }: { params: Promise<{ org: st
                   hasEmail={!!person.email}
                   templates={templates}
                   whatsappConnected={waConnected}
+                  waNumber={waNumber}
+                  vars={{ first_name: person.preferredName || person.firstName, last_name: person.lastName, church_name: ctx.org.name }}
                 />
                 {messages.length > 0 && (
                   <ul className="mt-5 flex flex-col gap-2 border-t border-sand-100 pt-4">

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/app/access-denied";
 import { AddMembersButton, AttendanceButton, EditGroupButton, RemoveMemberButton } from "@/components/groups/group-forms";
 import { Avatar, Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { toWhatsAppNumber, whatsAppLink } from "@/lib/phone";
 import { cn, formatDate, plural } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
 import { NotFoundError } from "@/server/errors";
@@ -68,8 +69,8 @@ export default async function GroupPage({ params }: { params: Promise<{ org: str
                         {drifting ? "Hasn't been at recent meetings — may need a check-in" : m.lastAttended ? `Last attended ${formatDate(m.lastAttended, { short: true })}` : "No attendance yet"}
                       </p>
                     </div>
-                    {m.phone && (
-                      <a href={`https://wa.me/${m.phone.replace(/[^0-9]/g, "")}`} target="_blank" rel="noopener noreferrer" className="grid size-8 place-items-center rounded-md text-sand-500 hover:bg-sand-100" aria-label={`WhatsApp ${name}`}>
+                    {toWhatsAppNumber(m.phone, ctx.org.country, ctx.org.timezone) && (
+                      <a href={whatsAppLink(toWhatsAppNumber(m.phone, ctx.org.country, ctx.org.timezone)!)} target="_blank" rel="noopener noreferrer" className="grid size-8 place-items-center rounded-md text-sand-500 hover:bg-sand-100" aria-label={`WhatsApp ${name}`}>
                         <MessageCircle className="size-4" />
                       </a>
                     )}

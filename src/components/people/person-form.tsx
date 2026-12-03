@@ -52,7 +52,7 @@ export function PersonForm({
         <Field label="Last name" error={fe?.lastName}>
           {(p) => <Input {...p} name="lastName" defaultValue={defaults.lastName} autoComplete="off" />}
         </Field>
-        <Field label="Phone" hint="Include the country code for WhatsApp, e.g. +234…" error={fe?.phone} optional>
+        <Field label="Phone" hint="Local numbers like 0803 123 4567 are fine." error={fe?.phone} optional>
           {(p) => <Input {...p} name="phone" type="tel" inputMode="tel" defaultValue={defaults.phone ?? ""} />}
         </Field>
         <Field label="Email" error={fe?.email} optional>

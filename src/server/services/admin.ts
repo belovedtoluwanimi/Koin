@@ -19,9 +19,11 @@ import {
   users,
 } from "@/server/db/schema";
 import { appUrl, sendEmail } from "@/server/email";
-import { encryptJson } from "@/server/encryption";
+import { decryptJson, encryptJson } from "@/server/encryption";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
+import type { WhatsAppConfig } from "@/server/integrations/types";
 import { WhatsAppCloudProvider } from "@/server/integrations/whatsapp";
+import { toWhatsAppNumber } from "@/lib/phone";
 import { audit } from "./audit";
 import { assertWithinLimit, getPlan, usage } from "./limits";
 
@@ -409,24 +411,49 @@ export async function listIntegrations(ctx: OrgContext) {
   );
 }
 
-export async function connectWhatsApp(ctx: OrgContext, input: { accessToken: string; phoneNumberId: string; verify?: boolean }) {
+const templateFields = {
+  templateName: z
+    .string()
+    .trim()
+    .max(512)
+    .regex(/^[a-z0-9_]*$/, "Template names use lowercase letters, numbers and underscores")
+    .optional()
+    .transform((v) => v || undefined),
+  templateLanguage: z
+    .string()
+    .trim()
+    .max(15)
+    .optional()
+    .transform((v) => v || undefined),
+};
+
+export async function connectWhatsApp(
+  ctx: OrgContext,
+  input: { accessToken: string; phoneNumberId: string; templateName?: string; templateLanguage?: string; verify?: boolean },
+) {
   ctx.require("integrations.manage");
   const config = z
-    .object({ accessToken: z.string().trim().min(20, "Paste the full access token"), phoneNumberId: z.string().trim().regex(/^[0-9]{5,30}$/, "Phone number ID is numeric") })
+    .object({
+      accessToken: z.string().trim().min(20, "Paste the full access token"),
+      phoneNumberId: z.string().trim().regex(/^[0-9]{5,30}$/, "Phone number ID is numeric"),
+      ...templateFields,
+    })
     .parse(input);
-  let display = `ID ••••${config.phoneNumberId.slice(-4)}`;
+  const display: Record<string, string> = { phone: `ID ••••${config.phoneNumberId.slice(-4)}`, phoneNumberId: config.phoneNumberId };
   if (input.verify !== false) {
     const check = await WhatsAppCloudProvider.verify(config);
     if (!check.ok) throw new ValidationError(check.reason ?? "WhatsApp rejected these credentials.");
-    if (check.displayPhone) display = check.displayPhone;
+    if (check.displayPhone) display.phone = check.displayPhone;
+    if (check.verifiedName) display.name = check.verifiedName;
   }
+  if (config.templateName) display.template = `${config.templateName} (${config.templateLanguage ?? "en"})`;
   await ctx.run(async (tx) => {
     const values = {
       organizationId: ctx.orgId,
       provider: "whatsapp" as const,
       status: "connected" as const,
       encryptedConfig: encryptJson(config),
-      displayInfo: { phone: display },
+      displayInfo: display,
       connectedById: ctx.userId,
     };
     await tx
@@ -435,6 +462,50 @@ export async function connectWhatsApp(ctx: OrgContext, input: { accessToken: str
       .onConflictDoUpdate({ target: [integrations.organizationId, integrations.provider], set: values });
     await audit(tx, ctx, { action: "integration.connected", summary: "Connected WhatsApp Business", resourceType: "integration" });
   });
+}
+
+async function loadWhatsApp(tx: Tx, orgId: string) {
+  const [row] = await tx
+    .select()
+    .from(integrations)
+    .where(and(eq(integrations.organizationId, orgId), eq(integrations.provider, "whatsapp")))
+    .limit(1);
+  if (!row || row.status !== "connected" || !row.encryptedConfig) throw new ValidationError("Connect WhatsApp first.");
+  return { row, config: decryptJson<WhatsAppConfig>(row.encryptedConfig) };
+}
+
+/** Sets (or clears) the approved template used outside WhatsApp's 24-hour window. */
+export async function saveWhatsAppTemplate(ctx: OrgContext, input: { templateName?: string; templateLanguage?: string }) {
+  ctx.require("integrations.manage");
+  const t = z.object(templateFields).parse(input);
+  await ctx.run(async (tx) => {
+    const { row, config } = await loadWhatsApp(tx, ctx.orgId);
+    const next: WhatsAppConfig = { ...config, templateName: t.templateName, templateLanguage: t.templateName ? (t.templateLanguage ?? "en") : undefined };
+    const display: Record<string, string> = { ...row.displayInfo, phoneNumberId: config.phoneNumberId };
+    if (next.templateName) display.template = `${next.templateName} (${next.templateLanguage})`;
+    else delete display.template;
+    await tx.update(integrations).set({ encryptedConfig: encryptJson(next), displayInfo: display }).where(eq(integrations.id, row.id));
+    await audit(tx, ctx, { action: "integration.updated", summary: "Updated the WhatsApp message template", resourceType: "integration" });
+  });
+}
+
+/**
+ * Sends a real test message. Uses the church's approved template if set,
+ * otherwise Meta's built-in "hello_world" template (available on every new
+ * WhatsApp Business account), because templates work even outside the
+ * 24-hour window.
+ */
+export async function sendWhatsAppTest(ctx: OrgContext, rawPhone: string) {
+  ctx.require("integrations.manage");
+  const config = await ctx.run(async (tx) => (await loadWhatsApp(tx, ctx.orgId)).config);
+  const to = toWhatsAppNumber(rawPhone, ctx.org.country, ctx.org.timezone);
+  if (!to) throw new ValidationError("Enter a full phone number, e.g. +234 803 123 4567.");
+  const wa = new WhatsAppCloudProvider(config);
+  const r = config.templateName
+    ? await wa.sendTemplate(to, config.templateName, config.templateLanguage ?? "en", [`This is a test message from ${ctx.org.name} on KOIN.`])
+    : await wa.sendTemplate(to, "hello_world", "en_US");
+  if (!r.ok) throw new ValidationError(r.reason);
+  return `+${to}`;
 }
 
 export async function disconnectIntegration(ctx: OrgContext, provider: "whatsapp" | "sms") {

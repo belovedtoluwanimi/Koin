@@ -26,6 +26,8 @@ const schema = z.object({
   GMAIL_USER: z.string().optional(),
   GMAIL_APP_PASSWORD: z.string().optional(),
   WHATSAPP_WEBHOOK_VERIFY_TOKEN: z.string().optional(),
+  /** Meta app secret: when set, webhook calls must carry a valid X-Hub-Signature-256. */
+  WHATSAPP_APP_SECRET: z.string().optional(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 

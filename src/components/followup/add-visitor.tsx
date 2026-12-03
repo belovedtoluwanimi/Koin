@@ -36,7 +36,7 @@ function Form({ slug, team, canAssign, onDone }: { slug: string; team: { id: str
           {(p) => <Input {...p} name="firstName" required autoFocus />}
         </Field>
         <Field label="Last name">{(p) => <Input {...p} name="lastName" />}</Field>
-        <Field label="Phone" optional error={fe?.phone} hint="With country code for WhatsApp">
+        <Field label="Phone" optional error={fe?.phone} hint="Local numbers are fine">
           {(p) => <Input {...p} name="phone" type="tel" inputMode="tel" />}
         </Field>
         <Field label="Email" optional error={fe?.email}>

@@ -64,3 +64,15 @@ export async function deleteTemplateAction(slug: string, id: string): Promise<Ac
   revalidatePath(`/w/${slug}/messages`);
   return res;
 }
+
+/** Records a message the user is sending from their own WhatsApp (the browser opens wa.me itself). */
+export async function logWhatsAppAction(slug: string, personId: string, body: string, templateId: string | null): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "messages.send");
+    await msg.logManualWhatsApp(ctx, { personId, body, templateId });
+    return "Saved to their message history.";
+  });
+  revalidatePath(`/w/${slug}/people/${personId}`);
+  revalidatePath(`/w/${slug}/messages`);
+  return res;
+}

@@ -34,14 +34,15 @@ export default async function MessagesPage({ params, searchParams }: { params: P
         actions={tab === "templates" && ctx.can("messages.manage") ? <TemplateButton slug={org} /> : null}
       />
       {!wa && (
-        <div className="mb-5 rounded-lg border border-warning/20 bg-warning-soft px-4 py-3 text-[13px] text-warning">
-          WhatsApp isn&apos;t connected, so WhatsApp messages are saved to each person&apos;s history as &ldquo;Not sent&rdquo;.{" "}
+        <div className="mb-5 rounded-lg border border-sand-200 bg-sand-50 px-4 py-3 text-[13px] text-sand-700">
+          Message anyone with <strong>Open in WhatsApp</strong> on their profile; it uses your own WhatsApp and KOIN keeps the record. For automatic welcome messages
+          and replies inside KOIN,{" "}
           {ctx.can("integrations.manage") ? (
             <Link href={`/w/${org}/admin/integrations`} className="font-medium underline">
-              Connect WhatsApp
+              connect WhatsApp Business
             </Link>
           ) : (
-            "Ask an administrator to connect it."
+            "ask an administrator to connect WhatsApp Business."
           )}
         </div>
       )}
@@ -66,7 +67,8 @@ export default async function MessagesPage({ params, searchParams }: { params: P
           <Card>
             <ul className="divide-y divide-sand-100">
               {messages.map((m) => {
-                const name = `${m.personFirst ?? ""} ${m.personLast ?? ""}`.trim() || "Unknown";
+                const inbound = m.direction === "inbound";
+                const name = `${m.personFirst ?? ""} ${m.personLast ?? ""}`.trim() || (inbound ? (m.subject ?? `+${m.toAddress}`) : "Unknown");
                 return (
                   <li key={m.id} className="flex gap-3 px-4 py-4 sm:px-5">
                     <Avatar name={name} size="sm" />
@@ -80,12 +82,18 @@ export default async function MessagesPage({ params, searchParams }: { params: P
                           <span className="text-sm font-medium">{name}</span>
                         )}
                         <Badge>{label(m.channel)}</Badge>
-                        <StatusBadge value={m.status} />
+                        {inbound ? <Badge tone="emerald">Reply</Badge> : <StatusBadge value={m.status} />}
                         <span className="ml-auto text-xs text-sand-500">{formatDateTime(m.scheduledFor ?? m.createdAt)}</span>
                       </div>
                       <p className="mt-1.5 line-clamp-3 text-[13px] text-sand-700">{m.body}</p>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-sand-500">
-                        <span>Sent by {m.senderName ?? "KOIN automation"}</span>
+                        <span>
+                          {inbound
+                            ? `Replied to your church on WhatsApp${m.personId ? "" : " · not yet in your people list"}`
+                            : m.providerMessageId === "manual:wa.me"
+                              ? `Sent by ${m.senderName ?? "a team member"} from their own WhatsApp`
+                              : `Sent by ${m.senderName ?? "KOIN automation"}`}
+                        </span>
                         {m.statusReason && <span className="text-warning">· {m.statusReason}</span>}
                         {(m.status === "failed" || m.status === "not_sent") && ctx.can("messages.send") && <RetryButton slug={org} id={m.id} />}
                       </div>

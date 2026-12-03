@@ -8,4 +8,11 @@ export interface MessageProvider {
   send(input: { to: string; body: string; subject?: string | null }): Promise<DeliveryResult>;
 }
 
-export type WhatsAppConfig = { accessToken: string; phoneNumberId: string; businessAccountId?: string };
+export type WhatsAppConfig = {
+  accessToken: string;
+  phoneNumberId: string;
+  businessAccountId?: string;
+  /** Approved template with one body variable ({{1}}), used outside the 24-hour window. */
+  templateName?: string;
+  templateLanguage?: string;
+};

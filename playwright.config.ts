@@ -23,6 +23,12 @@ export default defineConfig({
     url: `http://localhost:${PORT}/login`,
     reuseExistingServer: false,
     timeout: 120_000,
-    env: { NEXT_PUBLIC_APP_URL: `http://localhost:${PORT}` },
+    env: {
+      NEXT_PUBLIC_APP_URL: `http://localhost:${PORT}`,
+      // WhatsApp Cloud API → a mock Graph server started by whatsapp.spec.ts.
+      WHATSAPP_API_BASE: `http://127.0.0.1:${PORT + 899}`,
+      WHATSAPP_WEBHOOK_VERIFY_TOKEN: "e2e-verify-token",
+      WHATSAPP_APP_SECRET: "e2e-app-secret",
+    },
   },
 });
