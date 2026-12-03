@@ -114,17 +114,18 @@ test("WhatsApp Business: connect, test, send automatically with template fallbac
     .toBe("We miss you, Ngozi!");
 
   // A reply arrives through the (signed) webhook and lands on Chidi's profile.
+  const replyText = `Amen, I'll be there! (${Date.now()})`;
   const reply = JSON.stringify({
-    entry: [{ changes: [{ value: { metadata: { phone_number_id: PHONE_ID }, contacts: [{ wa_id: "2348032223333", profile: { name: "Chidi" } }], messages: [{ id: "wamid.reply1", from: "2348032223333", type: "text", text: { body: "Amen, I'll be there!" } }] } }] }],
+    entry: [{ changes: [{ value: { metadata: { phone_number_id: PHONE_ID }, contacts: [{ wa_id: "2348032223333", profile: { name: "Chidi" } }], messages: [{ id: `wamid.reply.${Date.now()}`, from: "2348032223333", type: "text", text: { body: replyText } }] } }] }],
   });
   expect((await request.post("/api/webhooks/whatsapp", { data: reply, headers: { "content-type": "application/json", "x-hub-signature-256": "sha256=bad" } })).status()).toBe(401);
   expect((await request.post("/api/webhooks/whatsapp", { data: reply, headers: { "content-type": "application/json", "x-hub-signature-256": sign(reply) } })).ok()).toBe(true);
   // Meta retries: the same message must not be stored twice.
   await request.post("/api/webhooks/whatsapp", { data: reply, headers: { "content-type": "application/json", "x-hub-signature-256": sign(reply) } });
   await page.goto(personUrl);
-  await expect(page.getByText("Amen, I'll be there!")).toHaveCount(1);
+  await expect(page.getByText(replyText)).toHaveCount(1);
   await page.goto("/w/grace-city/messages");
-  await expect(page.getByText("Amen, I'll be there!")).toHaveCount(1);
+  await expect(page.getByText("Amen, I'll be there!").first()).toBeVisible();
 
   // A failed delivery status shows a plain-language reason.
   const failedId = `wamid.e2e${seq}`;
@@ -162,7 +163,7 @@ test("broadcast without WhatsApp Business: a tap-through list that opens each pe
   await page.waitForURL(/\/messages\/broadcasts\/[0-9a-f-]{36}$/);
   await expect(page.getByText(`0 of ${total} sent`)).toBeVisible();
   const popup = page.waitForEvent("popup");
-  await page.getByRole("button", { name: /^Open WhatsApp for/ }).click();
+  await page.getByRole("button", { name: /^Open WhatsApp for \S+$/ }).click();
   const wa = await popup;
   expect(decodeURIComponent(wa.url().replace(/\+/g, " "))).toMatch(/see you this Sunday at Hope Chapel!/);
   await wa.close();

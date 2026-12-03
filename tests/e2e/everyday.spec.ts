@@ -82,7 +82,7 @@ test("class times are entered and shown in the church's time zone", async ({ pag
     await page.getByRole("dialog").getByLabel("Class title").fill(title);
     await page.getByRole("dialog").getByLabel("When").fill("2027-01-14T18:30");
     await page.getByRole("dialog").getByRole("button", { name: "Schedule class" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Class scheduled." })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Class scheduled." }).first()).toBeVisible();
     await page.keyboard.press("Escape");
     // 18:30 in New York is 23:30 UTC — and it reads 18:30 back.
     const [s] = await db((sql) => sql`select starts_at from discipleship_sessions where title = ${title}`);

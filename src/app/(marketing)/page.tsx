@@ -107,9 +107,14 @@ export default function HomePage() {
             <StoryFilmBlock />
             <p className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-[13px] text-sand-500">
               <span>Captions tell the story — sound is optional.</span>
-              <a href={FILM_SRC} download className="inline-flex items-center gap-1.5 font-medium text-emerald-700 hover:underline">
-                <Download className="size-3.5" /> Download the film (MP4)
-              </a>
+              <span className="flex flex-wrap gap-x-5 gap-y-2">
+                <a href="/media/koin-launch.mp4" target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 font-medium text-emerald-700 hover:underline">
+                  <Play className="size-3.5" /> Launch film · 0:45
+                </a>
+                <a href={FILM_SRC} download className="inline-flex items-center gap-1.5 font-medium text-emerald-700 hover:underline">
+                  <Download className="size-3.5" /> Download the film (MP4)
+                </a>
+              </span>
             </p>
           </div>
         </Container>
