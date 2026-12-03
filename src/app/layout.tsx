@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Instrument_Serif } from "next/font/google";
 import { ThemeSync } from "@/components/theme/theme-switcher";
+import { KeepInputOnFormError } from "@/components/ui/form";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="min-h-dvh">
         {children}
         <ThemeSync />
+        <KeepInputOnFormError />
       </body>
     </html>
   );

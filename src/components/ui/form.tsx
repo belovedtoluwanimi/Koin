@@ -1,7 +1,7 @@
 "use client";
 import { Switch as RSwitch } from "radix-ui";
 import { useFormStatus } from "react-dom";
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useId, type ComponentProps, type ReactNode } from "react";
 import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, type ButtonProps } from "./button";
@@ -63,7 +63,7 @@ export function Field({
       </Label>
       {children({ id, "aria-invalid": msg ? true : undefined, "aria-describedby": describedBy })}
       {msg ? (
-        <p id={`${id}-err`} className="text-[13px] text-danger">
+        <p id={`${id}-err`} className="text-[13px] text-danger" data-form-error="">
           {msg}
         </p>
       ) : hint ? (
@@ -125,6 +125,7 @@ export function FormMessage({ state, className }: { state: ActionState; classNam
   return (
     <div
       role={ok ? "status" : "alert"}
+      data-form-error={ok ? undefined : ""}
       className={cn(
         "flex items-start gap-2 rounded-md px-3 py-2.5 text-sm animate-fade-in",
         ok ? "bg-success-soft text-success" : "bg-danger-soft text-danger",
@@ -135,4 +136,23 @@ export function FormMessage({ state, className }: { state: ActionState; classNam
       <span>{state.error ?? state.message}</span>
     </div>
   );
+}
+
+/**
+ * React resets a `<form action={…}>` after every submission — including ones
+ * the server rejected, which wipes everything the person typed. Mounted once
+ * at the root, this cancels that reset whenever the form is showing an error
+ * (a FormMessage or Field error, marked with `data-form-error`), so people can
+ * fix the one bad field instead of re-typing the whole form. Successful
+ * submissions still reset as usual.
+ */
+export function KeepInputOnFormError() {
+  useEffect(() => {
+    const onReset = (e: Event) => {
+      if (e.target instanceof HTMLFormElement && e.target.querySelector("[data-form-error]")) e.preventDefault();
+    };
+    document.addEventListener("reset", onReset, true);
+    return () => document.removeEventListener("reset", onReset, true);
+  }, []);
+  return null;
 }
