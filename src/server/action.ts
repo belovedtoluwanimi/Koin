@@ -3,12 +3,15 @@ import { unstable_rethrow } from "next/navigation";
 import { ZodError } from "zod";
 import type { ActionState } from "@/components/ui/form";
 import { AppError, ValidationError, publicMessage } from "@/server/errors";
+import { kickWorker } from "@/server/services/jobs";
 
 /**
  * Wraps a server action body: maps validation and domain errors to a
  * human-readable ActionState, and never leaks internals to the client.
  */
 export async function act(fn: () => Promise<string | void | { message?: string; data?: unknown }>): Promise<ActionState> {
+  // Opportunistically deliver anything that has come due (scheduled messages, automation delays).
+  kickWorker({ throttleMs: 60_000 });
   try {
     const r = await fn();
     if (typeof r === "string") return { ok: true, message: r };
