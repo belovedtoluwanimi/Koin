@@ -15,7 +15,7 @@ export default async function WorkspaceLayout({ children, params }: { children: 
 
   return (
     <WorkspaceProvider
-      value={{ slug: ctx.org.slug, name: ctx.org.name, permissions: [...ctx.permissions], userName: ctx.user.name, userId: ctx.user.id }}
+      value={{ slug: ctx.org.slug, name: ctx.org.name, permissions: [...ctx.permissions], userName: ctx.user.name, userId: ctx.user.id, timezone: ctx.org.timezone }}
     >
       <Shell
         org={toOrg(ctx.org)}

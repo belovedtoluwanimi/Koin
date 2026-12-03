@@ -139,8 +139,13 @@ export function OrgProfileForm({ slug, org }: { slug: string; org: OrgProfile })
 }
 
 export function LogoForm({ slug, logoUrl, action = logoAction, compact }: { slug: string; logoUrl: string | null; action?: Action; compact?: boolean }) {
-  const [state, formAction] = useActionState(action, undefined);
   const [preview, setPreview] = useState<string | null>(null);
+  const [state, formAction] = useActionState(async (prev: ActionState, fd: FormData) => {
+    const res = await action(prev, fd);
+    // Saved: show the stored logo (the file input has been cleared).
+    if (res?.ok) setPreview(null);
+    return res;
+  }, undefined);
   const [prepError, setPrepError] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
   const shown = preview ?? logoUrl;
@@ -282,6 +287,14 @@ export function StagesEditor({
   children?: React.ReactNode;
 }) {
   const [rows, setRows] = useState(stages.map((s) => ({ key: s.id, id: s.id, name: s.name })));
+  // After saving, adopt the server's stages — new ones now have ids, so
+  // saving again updates them instead of creating duplicates.
+  const saved = stages.map((s) => `${s.id}:${s.name}`).join("|");
+  const [synced, setSynced] = useState(saved);
+  if (saved !== synced) {
+    setSynced(saved);
+    setRows(stages.map((s) => ({ key: s.id, id: s.id, name: s.name })));
+  }
   const move = (i: number, d: number) => {
     const next = [...rows];
     const [r] = next.splice(i, 1);

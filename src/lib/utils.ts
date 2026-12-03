@@ -26,10 +26,68 @@ export function formatDate(d: Date | string | null | undefined, opts: { short?: 
   return (opts.short && date.getFullYear() === new Date().getFullYear() ? shortFmt : dateFmt).format(date);
 }
 
-export function formatDateTime(d: Date | string | null | undefined) {
+/**
+ * Date and time of an instant. Pass the church's time zone so a 6:30 PM class
+ * reads 6:30 PM for the team, whatever zone the server happens to run in.
+ */
+export function formatDateTime(d: Date | string | null | undefined, timeZone?: string) {
   const date = toDate(d);
   if (!date) return "—";
-  return `${formatDate(date, { short: true })}, ${timeFmt.format(date)}`;
+  if (!timeZone) return `${formatDate(date, { short: true })}, ${timeFmt.format(date)}`;
+  const sameYear = zonedParts(date, timeZone).year === zonedParts(new Date(), timeZone).year;
+  const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone }).format(date);
+  return `${day}, ${new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "2-digit", timeZone }).format(date)}`;
+}
+
+function zonedParts(date: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(date);
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+  return { year: get("year"), month: get("month"), day: get("day"), hour: get("hour"), minute: get("minute"), second: get("second") };
+}
+
+/** Milliseconds `timeZone` is ahead of UTC at `date`. */
+function zoneOffset(date: Date, timeZone: string) {
+  const p = zonedParts(date, timeZone);
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(date.getTime() / 1000) * 1000;
+}
+
+/**
+ * Reads a `datetime-local` value ("2026-12-10T18:30") as wall-clock time in
+ * the church's time zone. Returns null when it isn't a valid date-time.
+ */
+export function zonedInputToDate(value: string, timeZone: string): Date | null {
+  const v = value.trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(v);
+  if (!m) {
+    // An absolute timestamp (ISO with an offset) — or junk.
+    const d = v ? new Date(v) : null;
+    return d && !Number.isNaN(d.getTime()) ? d : null;
+  }
+  const [y, mo, d, h, mi, se] = m.slice(1).map((x) => Number(x ?? 0)) as [number, number, number, number, number, number];
+  const wall = Date.UTC(y, mo - 1, d, h, mi, se);
+  let utc = wall - zoneOffset(new Date(wall), timeZone);
+  // A second pass settles instants near a daylight-saving change.
+  utc = wall - zoneOffset(new Date(utc), timeZone);
+  const out = new Date(utc);
+  return Number.isNaN(out.getTime()) ? null : out;
+}
+
+/** `datetime-local` value for an instant, as wall-clock time in `timeZone`. */
+export function dateToZonedInput(d: Date | string | null | undefined, timeZone: string) {
+  const date = toDate(d);
+  if (!date) return "";
+  const p = zonedParts(date, timeZone);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
 }
 
 /** "in 2 days", "3 hours ago", "today" */
@@ -61,8 +119,7 @@ export function daysFromNow(days: number) {
   return new Date(Date.now() + days * 86400_000);
 }
 
-/** `datetime-local` input value `hours` from now. */
-export function localInputValue(hours: number) {
-  const d = new Date(Date.now() + hours * 3600_000);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+/** `datetime-local` input value `hours` from now, in the church's time zone. */
+export function localInputValue(hours: number, timeZone: string) {
+  return dateToZonedInput(new Date(Date.now() + hours * 3600_000), timeZone);
 }

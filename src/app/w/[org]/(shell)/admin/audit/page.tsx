@@ -39,7 +39,7 @@ export default async function AuditPage({ params, searchParams }: { params: Prom
                   <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-sand-500">
                     <span>{r.actorName ?? "KOIN system"}</span>
                     <span>·</span>
-                    <time dateTime={r.createdAt.toISOString()}>{formatDateTime(r.createdAt)}</time>
+                    <time dateTime={r.createdAt.toISOString()}>{formatDateTime(r.createdAt, ctx.org.timezone)}</time>
                     {r.ipAddress && (
                       <>
                         <span className="hidden sm:inline">·</span>

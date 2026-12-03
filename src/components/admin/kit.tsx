@@ -4,15 +4,19 @@ import { useActionState, useState, type ReactNode } from "react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { FormMessage, SubmitButton, type ActionState } from "@/components/ui/form";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/overlay";
+import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
 type Action = (s: ActionState, fd: FormData) => Promise<ActionState>;
 
-/** useActionState that also closes its dialog when the action succeeds. */
+/** useActionState that closes its dialog when the action succeeds, confirming with a toast. */
 export function useDialogAction(action: Action, setOpen: (open: boolean) => void) {
   return useActionState(async (prev: ActionState, fd: FormData) => {
     const res = await action(prev, fd);
-    if (res?.ok) setOpen(false);
+    if (res?.ok) {
+      setOpen(false);
+      if (res.message) toast(res.message);
+    }
     return res;
   }, undefined);
 }

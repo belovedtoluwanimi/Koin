@@ -16,9 +16,10 @@ import { Checkbox, Field, FormMessage, Input, Select, SubmitButton, Textarea } f
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/overlay";
 import { PersonPicker } from "@/components/app/person-picker";
 import { CARE_CATEGORIES, CARE_PRIORITIES, label } from "@/lib/constants";
+import { dateToZonedInput } from "@/lib/utils";
+import { useWorkspace } from "@/components/shell/workspace-context";
 
 type Team = { id: string; name: string }[];
-const toLocal = (d: Date | string | null) => (d ? new Date(d).toISOString().slice(0, 16) : "");
 
 export function NewCaseForm({
   slug,
@@ -139,6 +140,7 @@ export function UpdateCaseForm({
   nextActionAt: Date | null;
 }) {
   const [state, action] = useActionState(withToast(updateCaseAction.bind(null, slug, caseId)), undefined);
+  const { timezone } = useWorkspace();
   return (
     <form action={action} className="flex flex-col gap-4">
       <FormMessage state={state} />
@@ -166,7 +168,7 @@ export function UpdateCaseForm({
           )}
         </Field>
         <Field label="Next action">{(p) => <Input {...p} name="nextAction" defaultValue={nextAction ?? ""} />}</Field>
-        <Field label="By when">{(p) => <Input {...p} type="datetime-local" name="nextActionAt" defaultValue={toLocal(nextActionAt)} />}</Field>
+        <Field label="By when">{(p) => <Input {...p} type="datetime-local" name="nextActionAt" defaultValue={dateToZonedInput(nextActionAt, timezone)} />}</Field>
       </div>
       <div>
         <SubmitButton variant="secondary">Save</SubmitButton>

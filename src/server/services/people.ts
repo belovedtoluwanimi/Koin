@@ -308,9 +308,27 @@ export async function recordAttendance(
       .select({ id: people.id })
       .from(people)
       .where(and(eq(people.organizationId, ctx.orgId), inArray(people.id, ids), isNull(people.deletedAt)));
-    if (valid.length === 0) return 0;
+    // Recording the same person twice for the same day/meeting would double-count them in reports.
+    const already = await t
+      .select({ id: attendance.personId })
+      .from(attendance)
+      .where(
+        and(
+          eq(attendance.organizationId, ctx.orgId),
+          eq(attendance.kind, input.kind),
+          eq(attendance.date, input.date),
+          input.groupId ? eq(attendance.groupId, input.groupId) : isNull(attendance.groupId),
+          inArray(
+            attendance.personId,
+            valid.map((v) => v.id),
+          ),
+        ),
+      );
+    const seen = new Set(already.map((a) => a.id));
+    const fresh = valid.filter((v) => !seen.has(v.id));
+    if (fresh.length === 0) return 0;
     await t.insert(attendance).values(
-      valid.map((v) => ({
+      fresh.map((v) => ({
         organizationId: ctx.orgId,
         personId: v.id,
         kind: input.kind,
@@ -319,14 +337,14 @@ export async function recordAttendance(
         recordedById: ctx.userId,
       })),
     );
-    return valid.length;
+    return fresh.length;
   };
   return tx ? exec(tx) : ctx.run(exec);
 }
 
 /* ─────────────────────────── Import / export ─────────────────────────── */
 
-export const IMPORT_COLUMNS = ["first_name", "last_name", "email", "phone", "status", "date_of_birth", "city", "tags"] as const;
+export const IMPORT_COLUMNS = ["first_name", "last_name", "email", "phone", "status", "date_of_birth", "city", "first_visit", "joined", "tags"] as const;
 
 /** Minimal RFC 4180 CSV parser (quoted fields, escaped quotes, CRLF). */
 export function parseCsv(text: string): string[][] {
@@ -375,9 +393,11 @@ export async function previewImport(ctx: Ctx, csv: string) {
   const header = rows[0]!.map((h) => h.trim().toLowerCase().replace(/\s+/g, "_"));
   if (!header.includes("first_name")) throw new ValidationError("The header row must include a first_name column.");
   const body = rows.slice(1, 5001);
-  const col = (r: string[], name: string) => {
-    const i = header.indexOf(name);
-    return i >= 0 ? (r[i] ?? "").trim() : "";
+  const col = (r: string[], ...names: string[]) => {
+    const i = header.findIndex((h) => names.includes(h));
+    // Spreadsheets (and our own export) prefix values like "+234…" with an
+    // apostrophe so they aren't read as formulas — strip it back off.
+    return i >= 0 ? (r[i] ?? "").trim().replace(/^'(?=[=+\-@])/, "") : "";
   };
 
   const parsed: ImportPreviewRow[] = body.map((r, idx) => {
@@ -389,6 +409,9 @@ export async function previewImport(ctx: Ctx, csv: string) {
       status: (col(r, "status").toLowerCase() || "regular") as PersonInput["status"],
       dateOfBirth: col(r, "date_of_birth"),
       city: col(r, "city"),
+      // The export's extra columns, so an exported file re-imports cleanly.
+      firstVisitAt: col(r, "first_visit", "first_visit_at"),
+      joinedAt: col(r, "joined", "joined_at"),
       tags: col(r, "tags")
         .split(/[;|]/)
         .map((t) => t.trim())

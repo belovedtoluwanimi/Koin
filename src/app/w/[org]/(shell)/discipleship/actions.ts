@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import type { ActionState } from "@/components/ui/form";
 import { act, str } from "@/server/action";
 import { requireOrg } from "@/server/authz/context";
+import { zonedInputToDate } from "@/lib/utils";
 import * as disc from "@/server/services/discipleship";
 
 const refresh = (slug: string, id?: string) => {
@@ -77,7 +78,7 @@ export async function scheduleSessionAction(slug: string, pathwayId: string, _: 
     const ctx = await requireOrg(slug, "discipleship.manage");
     await disc.scheduleSession(ctx, pathwayId, {
       title: str(fd, "title"),
-      startsAt: new Date(str(fd, "startsAt")),
+      startsAt: zonedInputToDate(str(fd, "startsAt"), ctx.org.timezone) ?? new Date(Number.NaN),
       location: str(fd, "location") || null,
       leaderId: str(fd, "leaderId") || null,
     });

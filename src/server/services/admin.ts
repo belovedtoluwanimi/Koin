@@ -196,6 +196,11 @@ export async function acceptInvitation(user: { id: string; email: string }, toke
       .where(and(eq(invitations.id, inv.id), isNull(invitations.acceptedAt), isNull(invitations.revokedAt)))
       .returning({ id: invitations.id });
     if (!claimed) throw new NotFoundError("This invitation has already been used.");
+    // The invitation link was sent to this address, so following it confirms the email.
+    await tx
+      .update(users)
+      .set({ emailVerifiedAt: new Date() })
+      .where(and(eq(users.id, user.id), isNull(users.emailVerifiedAt)));
     await tx
       .insert(organizationMemberships)
       .values({ organizationId: inv.orgId, userId: user.id, roleId: inv.roleId })

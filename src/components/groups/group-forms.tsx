@@ -1,5 +1,5 @@
 "use client";
-import { withToast } from "@/components/ui/toast";
+import { toast, withToast } from "@/components/ui/toast";
 import { ClipboardCheck, Pencil, Plus, UserMinus, UserPlus } from "lucide-react";
 import { useActionState, useState, useTransition } from "react";
 import { addMembersAction, attendanceAction, removeMemberAction, saveGroupAction } from "@/app/w/[org]/(shell)/groups/actions";
@@ -196,7 +196,13 @@ export function RemoveMemberButton({ slug, id, personId, name }: { slug: string;
   const [confirm, setConfirm] = useState(false);
   return confirm ? (
     <span className="flex items-center gap-1">
-      <Button size="sm" variant="danger" disabled={pending} onClick={() => start(async () => void (await removeMemberAction(slug, id, personId)))}>
+      <Button size="sm" variant="danger" disabled={pending} onClick={() =>
+          start(async () => {
+            const r = await removeMemberAction(slug, id, personId);
+            if (r?.error) toast(r.error, "error");
+            else toast(`${name} was removed from the group.`);
+          })
+        }>
         Remove
       </Button>
       <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>

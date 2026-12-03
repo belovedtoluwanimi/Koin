@@ -6,7 +6,7 @@ import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { daysFromNow } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
 import { listAssignableTeam } from "@/server/services/people";
-import { listPrayer, prayerStats, type PrayerFilter } from "@/server/services/prayer";
+import { getPrayer, listPrayer, prayerStats, type PrayerFilter } from "@/server/services/prayer";
 
 export const metadata = { title: "Prayer" };
 
@@ -24,11 +24,14 @@ export default async function PrayerPage({ params, searchParams }: { params: Pro
   const ctx = await requireOrgPage(org);
   const filter = (["open", "mine", "new", "answered", "all"].includes(sp.filter ?? "") ? sp.filter : sp.focus ? "all" : "open") as PrayerFilter;
   const base = `/w/${org}/prayer`;
-  const [rows, stats, team] = await Promise.all([
+  const [listed, focused, stats, team] = await Promise.all([
     listPrayer(ctx, filter),
+    // A link to one request (notification, search, profile) shows it first, however old it is.
+    sp.focus ? getPrayer(ctx, sp.focus).catch(() => null) : null,
     prayerStats(ctx, daysFromNow(-30)),
     ctx.can("prayer.assign") ? listAssignableTeam(ctx) : [],
   ]);
+  const rows = focused ? [focused, ...listed.filter((r) => r.id !== focused.id)] : listed;
   const isTeam = ctx.canAny("prayer.view", "prayer.manage");
 
   return (

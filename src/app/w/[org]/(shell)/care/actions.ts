@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import type { ActionState } from "@/components/ui/form";
 import { act, bool, str } from "@/server/action";
 import { requireOrg } from "@/server/authz/context";
+import { zonedInputToDate } from "@/lib/utils";
 import * as care from "@/server/services/care";
 
 const refresh = (slug: string, id?: string) => {
@@ -11,6 +12,9 @@ const refresh = (slug: string, id?: string) => {
   if (id) revalidatePath(`/w/${slug}/care/${id}`);
   revalidatePath(`/w/${slug}`);
 };
+
+/** A `datetime-local` value, read in the church's time zone (kept as text if invalid, so validation reports it). */
+const whenInput = (v: string, timeZone: string) => (v ? (zonedInputToDate(v, timeZone) ?? v) : null);
 
 export async function createCaseAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
   let id = "";
@@ -23,7 +27,7 @@ export async function createCaseAction(slug: string, _: ActionState, fd: FormDat
       priority: (str(fd, "priority") || "normal") as "normal",
       assignedToId: str(fd, "assignedToId") || null,
       nextAction: str(fd, "nextAction") || null,
-      nextActionAt: str(fd, "nextActionAt") || null,
+      nextActionAt: whenInput(str(fd, "nextActionAt"), ctx.org.timezone),
       note: str(fd, "note") || null,
       notePrivate: bool(fd, "notePrivate"),
     });
@@ -41,7 +45,7 @@ export async function updateCaseAction(slug: string, id: string, _: ActionState,
       status: (str(fd, "status") || undefined) as "open" | undefined,
       priority: (str(fd, "priority") || undefined) as "normal" | undefined,
       nextAction: str(fd, "nextAction") || null,
-      nextActionAt: str(fd, "nextActionAt") || null,
+      nextActionAt: whenInput(str(fd, "nextActionAt"), ctx.org.timezone),
     });
     return "Case updated.";
   });

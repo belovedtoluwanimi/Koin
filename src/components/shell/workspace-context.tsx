@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
-type Workspace = { slug: string; name: string; permissions: string[]; userName: string; userId: string };
+type Workspace = { slug: string; name: string; permissions: string[]; userName: string; userId: string; /** The church's IANA time zone — date-times are entered and shown in it. */ timezone: string };
 const Ctx = createContext<(Workspace & { href: (p: string) => string; can: (p: string) => boolean }) | null>(null);
 
 export function WorkspaceProvider({ value, children }: { value: Workspace; children: ReactNode }) {

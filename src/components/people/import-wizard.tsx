@@ -1,7 +1,9 @@
 "use client";
-import { FileUp } from "lucide-react";
-import { useActionState } from "react";
+import { FileUp, Users } from "lucide-react";
+import Link from "next/link";
+import { useActionState, useState } from "react";
 import { commitImportAction, previewImportAction } from "@/app/w/[org]/(shell)/people/actions";
+import { Button } from "@/components/ui/button";
 import { FormMessage, SubmitButton } from "@/components/ui/form";
 import { Badge } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
@@ -17,11 +19,33 @@ type Preview = {
 const SAMPLE = "first_name,last_name,email,phone,status,date_of_birth,city,tags\nSarah,Johnson,sarah@example.com,+2348031234567,member,1994-05-12,Lekki,choir;volunteer";
 
 export function ImportWizard({ slug }: { slug: string }) {
+  // Remounting the wizard is the simplest way to start another import.
+  const [run, setRun] = useState(0);
+  return <Wizard key={run} slug={slug} onAgain={() => setRun((n) => n + 1)} />;
+}
+
+function Wizard({ slug, onAgain }: { slug: string; onAgain: () => void }) {
   const [preview, previewAction] = useActionState(previewImportAction.bind(null, slug), undefined);
   const [result, commitAction] = useActionState(commitImportAction.bind(null, slug), undefined);
   const data = preview?.data as Preview | undefined;
 
-  if (result?.ok) return <FormMessage state={result} />;
+  if (result?.ok) {
+    return (
+      <div className="flex flex-col gap-4">
+        <FormMessage state={result} />
+        <div className="flex flex-wrap gap-2">
+          <Button asChild>
+            <Link href={`/w/${slug}/people`}>
+              <Users /> View people
+            </Link>
+          </Button>
+          <Button variant="secondary" onClick={onAgain}>
+            Import another file
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -30,7 +54,7 @@ export function ImportWizard({ slug }: { slug: string }) {
         <label className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed border-sand-300 bg-sand-50 px-6 py-10 text-center transition-colors hover:border-emerald-400 hover:bg-emerald-50/40">
           <FileUp className="size-6 text-sand-400" />
           <span className="text-sm font-medium">Choose a CSV file</span>
-          <span className="text-xs text-sand-500">Columns: first_name (required), last_name, email, phone, status, date_of_birth, city, tags (separated by ;)</span>
+          <span className="text-xs text-sand-500">Columns: first_name (required), last_name, email, phone, status, date_of_birth, city, first_visit, joined, tags (separated by ;). A KOIN export can be imported as is.</span>
           <input type="file" name="file" accept=".csv,text/csv" required className="mt-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-ink file:px-3 file:py-1.5 file:text-ivory" />
         </label>
         <details className="text-[13px] text-sand-600">

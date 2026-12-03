@@ -71,8 +71,11 @@ export default async function BillingPage({ params }: { params: Promise<{ org: s
               <div className="mt-auto pt-5">
                 {current ? (
                   <p className="text-[13px] text-sand-500">You&apos;re on this plan.</p>
+                ) : p.code === "free" ? (
+                  <PlanButton slug={org} code={p.code} label="Switch to Free" variant="secondary" />
                 ) : (
-                  <PlanButton slug={org} code={p.code} label={p.code === "free" ? "Switch to Free" : p.code === "enterprise" ? "Contact us" : `Upgrade to ${p.name}`} variant={p.code === "free" ? "secondary" : "primary"} />
+                  // Online payments aren't live yet: say so up front instead of offering a button that can only fail.
+                  <p className="text-[13px] text-sand-600">Contact Grove Connect to {p.code === "enterprise" ? "set this up" : "upgrade"}.</p>
                 )}
               </div>
             </Card>

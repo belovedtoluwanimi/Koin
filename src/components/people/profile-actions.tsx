@@ -3,8 +3,9 @@ import { CalendarCheck, Ellipsis, Pencil, Trash2 } from "lucide-react";
 import { useActionState, useState, useTransition } from "react";
 import { archivePersonAction, recordServiceAttendanceAction, updatePersonAction } from "@/app/w/[org]/(shell)/people/actions";
 import { Button } from "@/components/ui/button";
-import { Field, FormMessage, Input, SubmitButton } from "@/components/ui/form";
+import { Field, FormMessage, Input, SubmitButton, type ActionState } from "@/components/ui/form";
 import { Dialog, DialogClose, DialogContent, DialogTrigger, Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/overlay";
+import { toast } from "@/components/ui/toast";
 import { PersonForm, type PersonDefaults } from "./person-form";
 
 export function EditPersonButton({
@@ -20,15 +21,24 @@ export function EditPersonButton({
   ministries: string[];
   defaults: PersonDefaults;
 }) {
+  const [open, setOpen] = useState(false);
+  const save = async (prev: ActionState, fd: FormData) => {
+    const res = await updatePersonAction(slug, personId, prev, fd);
+    if (res?.ok) {
+      setOpen(false);
+      toast("Profile saved.");
+    }
+    return res;
+  };
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="secondary">
           <Pencil /> Edit
         </Button>
       </DialogTrigger>
       <DialogContent title="Edit profile" size="lg">
-        <PersonForm action={updatePersonAction.bind(null, slug, personId)} team={team} ministries={ministries} defaults={defaults} submitLabel="Save changes" />
+        <PersonForm action={save} team={team} ministries={ministries} defaults={defaults} submitLabel="Save changes" />
       </DialogContent>
     </Dialog>
   );

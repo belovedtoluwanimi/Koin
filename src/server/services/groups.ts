@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Ctx } from "@/server/authz/context";
 import { q } from "@/server/db/sql";
 import type { Tx } from "@/server/db";
-import { attendance, groupMembers, groups, people, users } from "@/server/db/schema";
+import { activities, attendance, groupMembers, groups, people, users } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 import { recordActivity } from "./activity";
 import { audit } from "./audit";
@@ -189,8 +189,19 @@ export async function recordGroupAttendance(ctx: Ctx, groupId: string, date: str
     const members = await tx.select({ id: groupMembers.personId }).from(groupMembers).where(eq(groupMembers.groupId, g.id));
     const memberSet = new Set(members.map((m) => m.id));
     const present = presentIds.filter((p) => memberSet.has(p));
-    // Re-recording a meeting replaces it.
+    // Re-recording a meeting replaces it — including the timeline entries it created.
+    const meetingAt = new Date(`${date}T18:00:00Z`);
     await tx.delete(attendance).where(and(eq(attendance.groupId, g.id), eq(attendance.date, date)));
+    await tx
+      .delete(activities)
+      .where(
+        and(
+          eq(activities.organizationId, ctx.orgId),
+          eq(activities.type, "group.attended"),
+          eq(activities.resourceId, g.id),
+          eq(activities.occurredAt, meetingAt),
+        ),
+      );
     const n = await recordAttendance(ctx, { personIds: present, date, kind: "group", groupId: g.id }, tx);
     for (const pid of present.slice(0, 200)) {
       await recordActivity(tx, ctx, {
@@ -200,7 +211,7 @@ export async function recordGroupAttendance(ctx: Ctx, groupId: string, date: str
         permission: "people.view",
         resourceType: "group",
         resourceId: g.id,
-        occurredAt: new Date(`${date}T18:00:00Z`),
+        occurredAt: meetingAt,
       });
     }
     return n;
