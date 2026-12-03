@@ -104,7 +104,7 @@ export default async function GroupPage({ params }: { params: Promise<{ org: str
                   <li key={m.date} className="flex items-center justify-between text-sm">
                     <span>{formatDate(m.date)}</span>
                     <span className="text-sand-500 tabular">
-                      {m.present} of {members.length}
+                      {m.present} present
                     </span>
                   </li>
                 ))}

@@ -1,8 +1,8 @@
 "use client";
-import { withToast } from "@/components/ui/toast";
+import { toast, withToast } from "@/components/ui/toast";
 import { CalendarPlus, Check, Ellipsis, UserPlus } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useOptimistic, useState, useTransition } from "react";
+import { useActionState, useOptimistic, useTransition } from "react";
 import { enrolAction, scheduleSessionAction, toggleStepAction, updateParticipantAction } from "@/app/w/[org]/(shell)/discipleship/actions";
 import { PersonPicker } from "@/components/app/person-picker";
 import { StatusBadge } from "@/components/app/status";
@@ -34,9 +34,14 @@ function Row({ slug, pathwayId, p, steps, canEdit, profile }: { slug: string; pa
     return n;
   });
   const [pending, start] = useTransition();
-  const [msg, setMsg] = useState<string | null>(null);
   const name = `${p.firstName} ${p.lastName}`.trim();
   const pct = steps.length ? (done.size / steps.length) * 100 : 0;
+  const setStatus = (status: "active" | "paused" | "withdrawn") =>
+    start(async () => {
+      const r = await updateParticipantAction(slug, pathwayId, p.id, status);
+      if (r?.error) toast(r.error, "error");
+      else toast(status === "active" ? `${p.firstName} resumed.` : status === "paused" ? `${p.firstName} paused.` : `${p.firstName} withdrawn from this pathway.`);
+    });
   return (
     <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
       <div className="flex min-w-0 items-center gap-3 sm:w-64 sm:shrink-0">
@@ -70,7 +75,8 @@ function Row({ slug, pathwayId, p, steps, canEdit, profile }: { slug: string; pa
                     start(async () => {
                       setDone({ id: s.id, v: !isDone });
                       const r = await toggleStepAction(slug, pathwayId, p.id, s.id, !isDone);
-                      setMsg(r?.error ?? r?.message ?? null);
+                      if (r?.error) toast(r.error, "error");
+                      else if (r?.message) toast(r.message);
                     })
                   }
                   className={cn(
@@ -97,10 +103,10 @@ function Row({ slug, pathwayId, p, steps, canEdit, profile }: { slug: string; pa
               </Button>
             </MenuTrigger>
             <MenuContent>
-              {p.status !== "active" && p.status !== "completed" && <MenuItem onSelect={() => start(async () => void (await updateParticipantAction(slug, pathwayId, p.id, "active")))}>Resume</MenuItem>}
-              {p.status === "active" && <MenuItem onSelect={() => start(async () => void (await updateParticipantAction(slug, pathwayId, p.id, "paused")))}>Pause</MenuItem>}
+              {p.status !== "active" && p.status !== "completed" && <MenuItem onSelect={() => setStatus("active")}>Resume</MenuItem>}
+              {p.status === "active" && <MenuItem onSelect={() => setStatus("paused")}>Pause</MenuItem>}
               {p.status !== "withdrawn" && p.status !== "completed" && (
-                <MenuItem destructive onSelect={() => start(async () => void (await updateParticipantAction(slug, pathwayId, p.id, "withdrawn")))}>
+                <MenuItem destructive onSelect={() => setStatus("withdrawn")}>
                   Withdraw
                 </MenuItem>
               )}
@@ -108,7 +114,6 @@ function Row({ slug, pathwayId, p, steps, canEdit, profile }: { slug: string; pa
           </Menu>
         )}
       </div>
-      {msg && <p className="text-[13px] text-emerald-700 sm:hidden">{msg}</p>}
     </li>
   );
 }
