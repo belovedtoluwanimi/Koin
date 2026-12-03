@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, lte, sql } from "drizzle-orm";
 import { after } from "next/server";
-import { runAsSystem, type Tx } from "@/server/db";
+import { outsideTenantScope, runAsSystem, type Tx } from "@/server/db";
 import { scheduledJobs } from "@/server/db/schema";
 
 export type JobKind = "send_message" | "notification_email" | "automation_step";
@@ -25,14 +25,17 @@ export function kickWorker(opts: { throttleMs?: number } = {}) {
   if (opts.throttleMs && Date.now() - lastKick < opts.throttleMs) return;
   lastKick = Date.now();
   try {
-    after(async () => {
-      try {
-        const { processDueJobs } = await import("./worker");
-        await processDueJobs();
-      } catch (e) {
-        console.error("[koin:jobs]", e);
-      }
-    });
+    // Usually called mid-transaction: run the worker outside that tenant scope.
+    after(() =>
+      outsideTenantScope(async () => {
+        try {
+          const { processDueJobs } = await import("./worker");
+          await processDueJobs();
+        } catch (e) {
+          console.error("[koin:jobs]", e);
+        }
+      }),
+    );
   } catch {
     // Outside a request (scripts, tests): the cron route picks the job up.
   }

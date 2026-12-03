@@ -56,6 +56,16 @@ export async function runInTenant<T>(orgId: string, userId: string | null, fn: (
   });
 }
 
+/**
+ * Runs `fn` (and everything it awaits) outside any tenant scope. Work deferred
+ * from inside a transaction — e.g. an `after()` callback registered there —
+ * would otherwise inherit the scope and reuse a transaction that has already
+ * committed.
+ */
+export function outsideTenantScope<T>(fn: () => T): T {
+  return scope.exit(fn);
+}
+
 /** Scope used to look up the signed-in user's own memberships across organizations. */
 export async function runAsUser<T>(userId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return db().transaction(async (tx) => {
