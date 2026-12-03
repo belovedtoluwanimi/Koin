@@ -8,15 +8,20 @@ import { AddTaskButton } from "@/components/followup/add-task";
 import { AssigneeSelect, StageStepper } from "@/components/followup/journey-controls";
 import { TaskActions } from "@/components/followup/task-actions";
 import { MessageComposer } from "@/components/messages/composer";
+import { HouseholdCard } from "@/components/people/household-card";
 import { AttendanceButton, EditPersonButton, PersonMenu } from "@/components/people/profile-actions";
 import { Button } from "@/components/ui/button";
 import { Avatar, Badge, Card, CardHeader, Progress } from "@/components/ui/primitives";
 import { label } from "@/lib/constants";
+import { formatMoney } from "@/lib/money";
 import { cn, formatDate, relative } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
 import { NotFoundError } from "@/server/errors";
 import { listActivities } from "@/server/services/activity";
+import { personServiceAttendance } from "@/server/services/attendance";
 import { listCases } from "@/server/services/care";
+import { personGiving } from "@/server/services/giving";
+import { getHouseholdForPerson } from "@/server/services/households";
 import { getFollowUpForPerson } from "@/server/services/followup";
 import { listMessages, listTemplates } from "@/server/services/messaging";
 import { getOrganizationProfile } from "@/server/services/organizations";
@@ -43,6 +48,11 @@ export default async function PersonPage({ params }: { params: Promise<{ org: st
   const name = displayName(person);
   const canCare = ctx.can("care.view") || ctx.can("care.view_all");
 
+  const [household, giving, sundays] = await Promise.all([
+    getHouseholdForPerson(ctx, id),
+    ctx.can("giving.view") ? personGiving(ctx, id) : null,
+    ctx.canAny("attendance.view", "attendance.record") ? personServiceAttendance(ctx, id) : null,
+  ]);
   const [followUp, team, timeline, cases, prayers, messages, templates, settings, waConnected] = await Promise.all([
     ctx.can("followup.view") ? getFollowUpForPerson(ctx, id) : null,
     listAssignableTeam(ctx),
@@ -90,7 +100,10 @@ export default async function PersonPage({ params }: { params: Promise<{ org: st
     ["Assigned leader", leader?.name ?? <span className="text-sand-400">No one yet</span>],
     ["Last seen", lastSeen ? `${formatDate(lastSeen)}` : <span className="text-sand-400">No attendance recorded</span>],
   ];
+  if (sundays) overview.push(["Sundays (last 13 weeks)", sundays.length ? `${sundays.length} · last ${formatDate(sundays[0]!.date, { short: true })}` : <span className="text-sand-400">None recorded</span>]);
   if (person.dateOfBirth) overview.push(["Birthday", formatDate(person.dateOfBirth).replace(/ \d{4}$/, "")]);
+  if (person.maritalStatus) overview.push(["Marital status", label(person.maritalStatus)]);
+  if (person.weddingAnniversary) overview.push(["Wedding anniversary", formatDate(person.weddingAnniversary)]);
   if (person.city) overview.push(["Area", person.city]);
 
   return (
@@ -309,6 +322,60 @@ export default async function PersonPage({ params }: { params: Promise<{ org: st
         </div>
 
         <div className="flex flex-col gap-6">
+          <HouseholdCard
+            slug={org}
+            personId={id}
+            canEdit={ctx.can("people.edit")}
+            suggestedName={`The ${person.lastName || person.firstName} Family`}
+            household={
+              household && {
+                id: household.id,
+                name: household.name,
+                address: household.address,
+                primaryContactId: household.primaryContactId,
+                members: household.members.map((m) => ({
+                  personId: m.personId,
+                  name: `${m.preferredName || m.firstName} ${m.lastName}`.trim(),
+                  role: m.role,
+                  age: ageOf(m.dateOfBirth),
+                })),
+              }
+            }
+          />
+
+          {giving && (
+            <Card>
+              <CardHeader
+                title="Giving"
+                description={
+                  giving.yearToDate.length
+                    ? `${giving.year} so far: ${giving.yearToDate.map((t) => formatMoney(t.total, t.currency)).join(" + ")}`
+                    : `No gifts recorded in ${giving.year}`
+                }
+                action={
+                  <Link href={`${base}/giving?person=${id}`} className="text-[13px] font-medium text-emerald-700 hover:underline">
+                    All giving
+                  </Link>
+                }
+              />
+              {giving.recent.length > 0 && (
+                <ul className="divide-y divide-sand-100 px-5 pb-3">
+                  {giving.recent.slice(0, 5).map((d) => (
+                    <li key={d.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                      <span className="min-w-0">
+                        <span className="block truncate">{d.fundName}</span>
+                        <span className="block text-xs text-sand-500">
+                          {formatDate(d.receivedAt)} · {label(d.method)}
+                        </span>
+                      </span>
+                      <span className="font-medium tabular">{formatMoney(d.amountMinor, d.currency)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
+
           {canCare && (
             <Card>
               <CardHeader
@@ -372,4 +439,9 @@ export default async function PersonPage({ params }: { params: Promise<{ org: st
       </div>
     </div>
   );
+}
+
+/** Whole years since a YYYY-MM-DD date of birth. */
+function ageOf(dob: string | null): number | null {
+  return dob ? Math.floor((Date.now() - new Date(dob).getTime()) / (365.25 * 86400_000)) : null;
 }

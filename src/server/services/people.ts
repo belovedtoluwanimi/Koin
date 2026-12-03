@@ -12,6 +12,8 @@ import {
   discipleshipSteps,
   groupMembers,
   groups,
+  householdMembers,
+  households,
   organizationMemberships,
   people,
   roles,
@@ -71,6 +73,11 @@ export const personInput = z.object({
   ministries: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   notes: optionalText(5000),
   whatsappOptIn: z.boolean().default(false),
+  weddingAnniversary: optionalDate,
+  maritalStatus: z
+    .enum(["single", "married", "engaged", "widowed", "divorced", "separated", ""])
+    .transform((v) => v || null)
+    .nullish(),
 });
 export type PersonInput = z.input<typeof personInput>;
 
@@ -155,6 +162,7 @@ export async function listPeople(ctx: Ctx, f: PeopleFilter = {}) {
         createdAt: people.createdAt,
         leaderName: users.name,
         lastSeen: sql<string | null>`(select max(${attendance.date}) from ${attendance} where ${q(attendance.personId)} = ${q(people.id)})`,
+        householdName: sql<string | null>`(select h.name from ${householdMembers} hm join ${households} h on h.id = hm.household_id where hm.person_id = ${q(people.id)})`,
       })
       .from(people)
       .leftJoin(users, eq(users.id, people.assignedLeaderId))

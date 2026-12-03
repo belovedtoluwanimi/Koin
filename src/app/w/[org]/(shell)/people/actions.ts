@@ -30,6 +30,8 @@ function personFromForm(fd: FormData) {
     ministries: list(fd, "ministries"),
     notes: str(fd, "notes"),
     whatsappOptIn: bool(fd, "whatsappOptIn"),
+    // Only present on the full form (not the compact quick-add).
+    ...(fd.has("maritalStatus") ? { maritalStatus: str(fd, "maritalStatus") as "single", weddingAnniversary: str(fd, "weddingAnniversary") } : {}),
   };
 }
 

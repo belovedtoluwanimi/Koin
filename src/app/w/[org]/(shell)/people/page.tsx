@@ -151,7 +151,9 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
                         <Avatar name={`${p.firstName} ${p.lastName}`} size="sm" />
                         <span className="min-w-0">
                           <span className="block truncate font-medium text-ink">{`${p.preferredName || p.firstName} ${p.lastName}`}</span>
-                          {p.tags.length > 0 && <span className="block truncate text-xs text-sand-500">{p.tags.slice(0, 3).join(" · ")}</span>}
+                          {(p.householdName || p.tags.length > 0) && (
+                            <span className="block truncate text-xs text-sand-500">{[p.householdName, ...p.tags.slice(0, 3)].filter(Boolean).join(" · ")}</span>
+                          )}
                         </span>
                       </Link>
                     </td>
@@ -177,7 +179,10 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
                   <Avatar name={`${p.firstName} ${p.lastName}`} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-medium">{`${p.preferredName || p.firstName} ${p.lastName}`}</span>
-                    <span className="block truncate text-[13px] text-sand-500">{p.phone ?? p.email ?? "No contact details"}</span>
+                    <span className="block truncate text-[13px] text-sand-500">
+                      {p.phone ?? p.email ?? "No contact details"}
+                      {p.householdName && ` · ${p.householdName}`}
+                    </span>
                   </span>
                   <StatusBadge value={p.status} />
                 </Link>

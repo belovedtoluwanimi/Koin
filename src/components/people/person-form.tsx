@@ -2,7 +2,7 @@
 import { useActionState } from "react";
 import type { ActionState } from "@/components/ui/form";
 import { Checkbox, Field, FormMessage, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
-import { label, PERSON_STATUSES } from "@/lib/constants";
+import { label, MARITAL_STATUSES, PERSON_STATUSES } from "@/lib/constants";
 
 export type PersonDefaults = Partial<{
   firstName: string;
@@ -23,6 +23,8 @@ export type PersonDefaults = Partial<{
   ministries: string[];
   notes: string | null;
   whatsappOptIn: boolean;
+  maritalStatus: string | null;
+  weddingAnniversary: string | null;
 }>;
 
 export function PersonForm({
@@ -108,6 +110,21 @@ export function PersonForm({
                   <option value="male">Male</option>
                 </Select>
               )}
+            </Field>
+            <Field label="Marital status" optional error={fe?.maritalStatus}>
+              {(p) => (
+                <Select {...p} name="maritalStatus" defaultValue={defaults.maritalStatus ?? ""}>
+                  <option value="">Not recorded</option>
+                  {MARITAL_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {label(s)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field label="Wedding anniversary" optional error={fe?.weddingAnniversary}>
+              {(p) => <Input {...p} name="weddingAnniversary" type="date" defaultValue={defaults.weddingAnniversary ?? ""} />}
             </Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
