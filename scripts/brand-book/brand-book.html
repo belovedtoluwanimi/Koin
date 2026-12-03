@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>KOIN — Brand identity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=block" rel="stylesheet" />
+<style>
+  @page { size: 297mm 210mm; margin: 0; }
+  :root {
+    --ink: #0f1412; --ivory: #f6f3ec; --ivory-deep: #ede8dc; --surface: #fff;
+    --e50: #ecf4f0; --e100: #d3e6dc; --e200: #a9cdb9; --e300: #74ad8f; --e400: #3f8a68; --e500: #1c6f51; --e600: #0e5a46; --e700: #0b4a3a; --e800: #093b2f; --e900: #062a21; --mint: #7fd3ad;
+    --s100: #f4f2ec; --s200: #e8e4da; --s300: #d7d1c4; --s400: #aca594; --s500: #7d7767; --s600: #5d584c; --s700: #433f36;
+    --gold: #c08a2b;
+    --serif: "Instrument Serif", Georgia, serif; --sans: "Geist", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--ivory); color: var(--ink); font-family: var(--sans); font-size: 10.5pt; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 297mm; height: 210mm; padding: 16mm 18mm 14mm; position: relative; overflow: hidden; page-break-after: always; display: flex; flex-direction: column; }
+  .page:last-child { page-break-after: auto; }
+  .dark { background: var(--e900); color: var(--ivory); }
+  .inkbg { background: var(--ink); color: var(--ivory); }
+  .eyebrow { font-size: 8pt; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--e600); }
+  .dark .eyebrow, .inkbg .eyebrow { color: var(--mint); }
+  h1 { font-family: var(--serif); font-weight: 400; font-size: 44pt; line-height: 1.02; letter-spacing: -.01em; }
+  h2 { font-family: var(--serif); font-weight: 400; font-size: 30pt; line-height: 1.04; letter-spacing: -.01em; margin: 3mm 0 6mm; }
+  h3 { font-size: 11pt; font-weight: 600; margin-bottom: 1.5mm; }
+  em { font-style: italic; }
+  h1 em, h2 em { color: var(--e600); }
+  .dark h1 em, .dark h2 em { color: var(--gold); }
+  p + p { margin-top: 2.5mm; }
+  .muted { color: var(--s600); }
+  .small { font-size: 8.5pt; }
+  .lede { font-size: 13pt; line-height: 1.45; color: var(--s700); }
+  .grid { display: grid; gap: 7mm; }
+  .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+  .card { background: var(--surface); border: 1px solid var(--s200); border-radius: 14px; padding: 6mm; }
+  .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font-size: 7.5pt; color: var(--s500); padding-top: 4mm; }
+  .dark .foot, .inkbg .foot { color: rgba(246,243,236,.5); }
+  .foot svg { height: 4mm; width: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  th { text-align: left; font-size: 7.5pt; letter-spacing: .14em; text-transform: uppercase; color: var(--s500); font-weight: 600; padding: 0 3mm 2mm 0; border-bottom: 1px solid var(--s300); }
+  td { padding: 2.4mm 3mm 2.4mm 0; border-bottom: 1px solid var(--s200); vertical-align: top; }
+  .yes { color: var(--e600); } .no { color: var(--s500); text-decoration: line-through; text-decoration-color: rgba(125,119,103,.5); }
+  .quote { font-family: var(--serif); font-size: 19pt; line-height: 1.2; }
+  .swatch { border-radius: 10px; height: 26mm; padding: 3mm 3.5mm; display: flex; flex-direction: column; justify-content: flex-end; font-size: 8pt; border: 1px solid rgba(15,20,18,.06); }
+  .swatch b { font-size: 9.5pt; font-weight: 600; }
+  .ramp { display: grid; grid-template-columns: repeat(10, 1fr); border-radius: 8px; overflow: hidden; height: 13mm; }
+  .ramp div { font-size: 6.5pt; padding: 1.2mm; display: flex; align-items: flex-end; }
+  .tile { border-radius: 14px; display: grid; place-items: center; height: 44mm; }
+  .tile svg { height: 15mm; width: auto; }
+  .dont { position: relative; }
+  .dont::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top right, transparent calc(50% - 1px), #b3412e calc(50% - 1px), #b3412e calc(50% + 1px), transparent calc(50% + 1px)); border-radius: 14px; opacity: .8; }
+  .num { font-family: var(--serif); font-size: 26pt; color: var(--e600); line-height: 1; }
+  .dots circle { fill: rgba(246,243,236,.55); }
+</style>
+</head>
+<body>
+
+<!-- 1 · Cover -->
+<section class="page dark">
+  <svg viewBox="0 0 1123 794" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true">
+    <g class="dots">
+      <circle cx="640" cy="210" r="5"/><circle cx="720" cy="160" r="4"/><circle cx="805" cy="200" r="6"/><circle cx="880" cy="270" r="4"/><circle cx="950" cy="190" r="5"/>
+      <circle cx="680" cy="320" r="4"/><circle cx="770" cy="300" r="5"/><circle cx="1010" cy="300" r="4"/><circle cx="700" cy="440" r="5"/><circle cx="1000" cy="430" r="5"/>
+      <circle cx="660" cy="560" r="4"/><circle cx="760" cy="600" r="6"/><circle cx="860" cy="640" r="4"/><circle cx="960" cy="580" r="5"/><circle cx="1040" cy="520" r="4"/>
+    </g>
+    <g stroke="rgba(246,243,236,.16)" stroke-width="1.2" fill="none">
+      <path d="M640 210 720 160 805 200 880 270 950 190 1010 300 1000 430 1040 520 960 580 860 640 760 600 660 560 700 440 680 320 640 210"/>
+      <path d="M770 300 805 200M770 300 680 320M770 300 700 440M1000 430 960 580M700 440 760 600"/>
+    </g>
+    <path d="M905 335C860 337 835 357 835 382s25 45 70 47.5" fill="none" stroke="#c08a2b" stroke-width="10" stroke-linecap="round" opacity=".9"/>
+    <circle cx="885" cy="382" r="13" fill="#c08a2b"/>
+  </svg>
+  <div style="position:relative">
+    <svg viewBox="0 0 166 40" style="height:13mm"><g transform="translate(0 4)"><rect x="4.5" y="4.5" width="5" height="23" rx="2.5" fill="#F6F3EC"/><path d="M25 6.5C16 7 11 11 11 16s5 9 14 9.5" fill="none" stroke="#F6F3EC" stroke-width="5" stroke-linecap="round"/><circle cx="21" cy="16" r="3.4" fill="#F6F3EC"/></g><text x="38" y="29" font-family="Geist" font-weight="600" font-size="26" letter-spacing="4.2" fill="#F6F3EC">KOIN</text></svg>
+  </div>
+  <div style="position:relative;margin-top:auto;max-width:150mm">
+    <p class="eyebrow">Brand identity · Version 1.0 · 2026</p>
+    <h1 style="font-size:58pt;margin:4mm 0 5mm">No one <em>walks alone.</em></h1>
+    <p class="lede" style="color:rgba(246,243,236,.78)">The KOIN brand book: who we are, how we sound, and the colours, type, shapes and motion that make KOIN recognisable.</p>
+  </div>
+  <div class="foot"><span>KOIN by Grove Connect</span><span>Church connection, made intentional.</span></div>
+</section>
+
+<!-- 2 · Contents -->
+<section class="page">
+  <p class="eyebrow">Contents</p>
+  <h2>Inside this book</h2>
+  <div class="grid g3" style="gap:5mm 10mm;margin-top:4mm">
+    <div><div class="num">01</div><h3 style="margin-top:2mm">Who we are</h3><p class="muted small">Name, purpose, promise and the idea we design from.</p></div>
+    <div><div class="num">02</div><h3 style="margin-top:2mm">Personality and voice</h3><p class="muted small">How KOIN sounds, with examples and writing mechanics.</p></div>
+    <div><div class="num">03</div><h3 style="margin-top:2mm">Logo</h3><p class="muted small">The embrace around one: construction, lockups, clear space, misuse.</p></div>
+    <div><div class="num">04</div><h3 style="margin-top:2mm">Colour</h3><p class="muted small">Green, warm paper and deep ink — with one gold light.</p></div>
+    <div><div class="num">05</div><h3 style="margin-top:2mm">Typography</h3><p class="muted small">Instrument Serif for the human voice, Geist for everything else.</p></div>
+    <div><div class="num">06</div><h3 style="margin-top:2mm">Shape, imagery and icons</h3><p class="muted small">Radii, space, photography and iconography.</p></div>
+    <div><div class="num">07</div><h3 style="margin-top:2mm">Motion</h3><p class="muted small">Gather, embrace, rest.</p></div>
+    <div><div class="num">08</div><h3 style="margin-top:2mm">Messaging</h3><p class="muted small">Taglines, boilerplate, the story in five lines and launch lines.</p></div>
+    <div><div class="num">09</div><h3 style="margin-top:2mm">Using the system</h3><p class="muted small">Where every token and file lives in the product.</p></div>
+  </div>
+  <div class="foot"><span>KOIN brand identity</span><span>2</span></div>
+</section>
+
+<!-- 3 · Who we are -->
+<section class="page">
+  <p class="eyebrow">01 · Who we are</p>
+  <h2>Fellowship, made <em>practical.</em></h2>
+  <div class="grid g2" style="gap:12mm">
+    <div>
+      <h3>The name</h3>
+      <p><b>KOIN</b> comes from the Greek <em>koinonia</em> (κοινωνία): fellowship, communion, a shared life. In Acts 2:42–47 the first church “devoted themselves to the apostles’ teaching and to the fellowship” and “had all things in common”. KOIN is that fellowship, made practical for a church of fifty or five thousand.</p>
+      <h3 style="margin-top:6mm">Purpose</h3>
+      <p>To help every church live as <b>one body</b>. “If one member suffers, all suffer together; if one member is honoured, all rejoice together” (1 Corinthians 12:26).</p>
+      <p>In a growing church, people slip through the cracks: a first-timer visits and nobody calls, a member stops coming and nobody notices, someone grieves alone. KOIN exists so the church notices.</p>
+    </div>
+    <div>
+      <div class="card" style="background:var(--e900);color:var(--ivory);border:0">
+        <p class="eyebrow" style="color:var(--mint)">Our promise</p>
+        <p class="quote" style="font-size:30pt;margin:2mm 0 3mm">No one walks alone.</p>
+        <p style="color:rgba(246,243,236,.78)">Every visitor is welcomed. Every member is known. Everyone who is hurting is seen.</p>
+      </div>
+      <div class="card" style="margin-top:6mm">
+        <p class="eyebrow">In one breath</p>
+        <p style="margin-top:2mm">KOIN is a church connection platform. It brings visitors, follow-up, WhatsApp messages, small groups, discipleship, pastoral care and prayer into one calm place, so pastors and teams always know who needs them next.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>KOIN brand identity</span><span>3</span></div>
+</section>
+
+<!-- 4 · The idea -->
+<section class="page dark">
+  <p class="eyebrow">01 · The idea we design from</p>
+  <div class="grid g2" style="gap:14mm;align-items:center;flex:1">
+    <div>
+      <h2 style="font-size:40pt">The embrace <em>around one.</em></h2>
+      <p class="lede" style="color:rgba(246,243,236,.8)">The shepherd leaves the ninety-nine for the one (Luke 15:4). Our mark is a K whose arm curves into an open embrace around a single person: fellowship that always makes room for one more.</p>
+      <p style="margin-top:5mm;color:rgba(246,243,236,.7)">Every visual choice comes back to that picture: many scattered points drawn into one body, and one light held safely inside it.</p>
+    </div>
+    <div style="display:grid;place-items:center">
+      <svg viewBox="0 0 32 32" style="width:95mm;height:95mm"><rect x="4.5" y="4.5" width="5" height="23" rx="2.5" fill="#F6F3EC"/><path d="M25 6.5C16 7 11 11 11 16s5 9 14 9.5" fill="none" stroke="#F6F3EC" stroke-width="5" stroke-linecap="round"/><circle cx="21" cy="16" r="3.4" fill="#c08a2b"/></svg>
+      <p class="small" style="color:rgba(246,243,236,.55);margin-top:3mm">Illustration only — in the logo the dot always matches the arm.</p>
+    </div>
+  </div>
+  <div class="foot"><span>KOIN brand identity</span><span>4</span></div>
+</section>
+
+<!-- 5 · Personality & voice -->
+<section class="page">
+  <p class="eyebrow">02 · Personality and voice</p>
+  <h2>Write like someone who <em>loves people.</em></h2>
+  <div class="grid g2" style="gap:12mm">
+    <div>
+      <table>
+        <tr><th>We are</th><th>We are not</th></tr>
+        <tr><td><b>Warm</b>: pastoral, human, unhurried</td><td class="muted">Saccharine, preachy, churchy jargon</td></tr>
+        <tr><td><b>Faithful</b>: dependable, honest about what’s sent and what isn’t</td><td class="muted">Hype, growth-hacking, vanity metrics</td></tr>
+        <tr><td><b>Clear</b>: plain words, one idea at a time</td><td class="muted">Clever, corporate, acronym-heavy</td></tr>
+        <tr><td><b>Discreet</b>: care details stay confidential</td><td class="muted">Surveillance-y, “track your members”</td></tr>
+      </table>
+      <p class="muted small" style="margin-top:5mm"><b>Mechanics:</b> sentence case for everything except the wordmark; curly quotes and apostrophes in UI copy; numerals for numbers (“3 visitors”); en dash for ranges (9–11am).</p>
+    </div>
+    <div class="grid" style="gap:3.2mm">
+      <div><h3>1 · People, not records.</h3><p class="small muted">Say “Ada visited on Sunday”, not “Contact record created”.</p></div>
+      <div><h3>2 · Say what happened, honestly.</h3><p class="small muted">“Saved to Ada’s history, but not sent: WhatsApp isn’t connected.” Never imply a message went out when it didn’t.</p></div>
+      <div><h3>3 · Next step first.</h3><p class="small muted">Every empty state and error ends with what to do.</p></div>
+      <div><h3>4 · Gentle with pain.</h3><p class="small muted">Care and prayer copy is quiet: no exclamation marks, no emoji, no urgency colours unless it is truly urgent.</p></div>
+      <div><h3>5 · Scripture lightly.</h3><p class="small muted">One well-placed line, never a sermon. Never scripture as a sales hook.</p></div>
+      <div><h3>6 · Local and global.</h3><p class="small muted">Write for Lagos and London alike. Phone numbers like 0803 123 4567 accepted as typed.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>KOIN brand identity</span><span>5</span></div>
+</section>
+
+<!-- 6 · Voice examples -->
+<section class="page">
+  <p class="eyebrow">02 · Voice in practice</p>
+  <h2>Say it like <em>this.</em></h2>
+  <table style="font-size:10.5pt">
+    <tr><th style="width:22%">Moment</th><th style="width:48%">✓ Write</th><th>✗ Not</th></tr>
+    <tr><td><b>Visitor added</b></td><td class="yes">“Ada is on the follow-up list. Tolu will call her this week.”</td><td class="no">“Lead captured successfully!”</td></tr>
+    <tr><td><b>Empty dashboard</b></td><td class="yes">“Nobody needs attention right now. A quiet week is a good week.”</td><td class="no">“No data to display.”</td></tr>
+    <tr><td><b>Failed send</b></td><td class="yes">“WhatsApp couldn’t deliver to this number. It may not be on WhatsApp.”</td><td class="no">“Error 131026.”</td></tr>
+    <tr><td><b>Care case</b></td><td class="yes">“Only the care team can see this.”</td><td class="no">“Restricted record”</td></tr>
+    <tr><td><b>Call to action</b></td><td class="yes">“Register your church” · “See how it works”</td><td class="no">“Get started FREE!!”</td></tr>
+  </table>
+  <div class="foot"><span>KOIN brand identity</span><span>6</span></div>
+</section>
+
+<!-- 7 · Logo construction -->
+<section class="page">
+  <p class="eyebrow">03 · Logo</p>
+  <h2>Three strokes, <em>one welcome.</em></h2>
+  <div class="grid" style="grid-template-columns:1.05fr 1fr;gap:12mm;flex:1">
+    <div class="card" style="display:grid;place-items:center;padding:4mm">
+      <svg viewBox="-2 -2 36 36" style="width:112mm;height:112mm">
+        <defs><pattern id="g" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M1 0H0V1" fill="none" stroke="#e8e4da" stroke-width=".04"/></pattern></defs>
+        <rect x="0" y="0" width="32" height="32" fill="url(#g)" stroke="#d7d1c4" stroke-width=".08"/>
+        <rect x="4.5" y="4.5" width="5" height="23" rx="2.5" fill="#0E5A46"/>
+        <path d="M25 6.5C16 7 11 11 11 16s5 9 14 9.5" fill="none" stroke="#0E5A46" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="21" cy="16" r="3.4" fill="#0E5A46"/>
+        <g fill="none" stroke="#c08a2b" stroke-width=".12" stroke-dasharray=".4 .3">
+          <circle cx="21" cy="16" r="3.4"/><path d="M25 6.5C16 7 11 11 11 16s5 9 14 9.5"/><rect x="4.5" y="4.5" width="5" height="23" rx="2.5"/>
+        </g>
+        <g font-family="Geist" font-size="1.1" fill="#7d7767">
+          <text x="4.4" y="30.4">1 · upright</text><text x="13.4" y="4.3">2 · embrace</text><text x="25.3" y="16.4">3 · the one</text>
+        </g>
+      </svg>
+    </div>
+    <div style="display:grid;gap:4.5mm;align-content:start">
+      <div><h3>1 · The upright</h3><p class="small muted">A rounded bar, 5 × 23 units with fully rounded ends: the stem of the K and the steadiness of the church.</p></div>
+      <div><h3>2 · The embrace</h3><p class="small muted">One continuous arc, 5 units thick with round caps, sweeps from the top right in towards the stem and back out — the K’s two arms drawn as one open arm.</p></div>
+      <div><h3>3 · The one</h3><p class="small muted">A circle of radius 3.4 held inside the curve: the person being welcomed.</p></div>
+      <div class="card" style="background:var(--e50);border-color:var(--e100)">
+        <p class="small">Read together: <b>K</b>, for KOIN and <em>koinonia</em>; an <b>arm around a person</b>; and a <b>door left open</b>. The curve never closes, because the fellowship always has room for one more. All three strokes share one colour.</p>
+      </div>
+      <p class="small muted">Drawn on a 32-unit grid. The wordmark is KOIN in Geist SemiBold, uppercase, tracked +0.16em. Mark height = cap height × 1.6; gap = one stem width.</p>
+    </div>
+  </div>
+  <div class="foot"><span>KOIN brand identity</span><span>7</span></div>
+</section>
+
+<!-- 8 · Lockups -->
+<section class="page">
+  <p class="eyebrow">03 · Lockups and app icons</p>
+  <h2>Every <em>version.</em></h2>
+  <div class="grid g3" style="gap:5mm">
+    <div><div class="tile card"><img src="../../public/brand/koin-lockup.svg" style="height:14mm" /></div><p class="small" style="margin-top:2mm"><b>Default lockup</b> · light grounds<br /><span class="muted">koin-lockup.svg</span></p></div>
+    <div><div class="tile" style="background:var(--e900)"><img src="../../public/brand/koin-lockup-reversed.svg" style="height:14mm" /></div><p class="small" style="margin-top:2mm"><b>Reversed</b> · emerald-900, ink, photography<br /><span class="muted">koin-lockup-reversed.svg</span></p></div>
+    <div><div class="tile card"><img src="../../public/brand/koin-lockup-byline.svg" style="height:18mm" /></div><p class="small" style="margin-top:2mm"><b>With byline</b> · marketing, legal, partners<br /><span class="muted">koin-lockup-byline.svg</span></p></div>
+  </div>
+  <div class="grid" style="grid-template-columns:repeat(5,1fr);gap:5mm;margin-top:6mm">
+    <div><div class="tile card" style="height:34mm"><img src="../../public/brand/koin-mark.svg" style="height:16mm" /></div><p class="small" style="margin-top:2mm"><b>Mark</b><br /><span class="muted">koin-mark.svg</span></p></div>
+    <div><div class="tile" style="height:34mm;background:var(--ink)"><img src="../../public/brand/koin-mark-ivory.svg" style="height:16mm" /></div><p class="small" style="margin-top:2mm"><b>Mark, ivory</b><br /><span class="muted">koin-mark-ivory.svg</span></p></div>
+    <div><div class="tile card" style="height:34mm"><img src="../../public/brand/koin-mark-ink.svg" style="height:16mm" /></div><p class="small" style="margin-top:2mm"><b>Mark, ink</b> · one-colour print<br /><span class="muted">koin-mark-ink.svg</span></p></div>
+    <div><div class="tile card" style="height:34mm"><img src="../../public/brand/koin-app-icon.svg" style="height:22mm" /></div><p class="small" style="margin-top:2mm"><b>App icon</b><br /><span class="muted">koin-app-icon.svg</span></p></div>
+    <div><div class="tile card" style="height:34mm"><img src="../../public/brand/koin-app-icon-night.svg" style="height:22mm" /></div><p class="small" style="margin-top:2mm"><b>App icon, night</b><br /><span class="muted">koin-app-icon-night.svg</span></p></div>
+  </div>
+  <p class="small muted" style="margin-top:4mm">Use the lockup by default; the mark alone where space is tight or the brand is already established (app icon, favicon, avatars). App icons are rounded squares with a corner of 7/32 of the side.</p>
+  <div class="foot"><span>KOIN brand identity · files in public/brand/</span><span>8</span></div>
+</section>
+
+<!-- 9 · Logo usage -->
+<section class="page">
+  <p class="eyebrow">03 · Using the logo</p>
+  <h2>Room to <em>breathe.</em></h2>
+  <div class="grid g3" style="gap:8mm">
+    <div>
+      <h3>Clear space</h3>
+      <div class="card" style="display:grid;place-items:center;height:40mm;margin:2mm 0">
+        <div style="outline:1.5px dashed var(--gold);outline-offset:0;padding:3.2mm"><img src="../../public/brand/koin-lockup.svg" style="height:12mm;display:block" /></div>
+      </div>
+      <p class="small muted">Keep clear space on every side equal to the diameter of the dot (about 22% of the mark’s height). Nothing enters it.</p>
+    </div>
+    <div>
+      <h3>Minimum size</h3>
+      <div class="card" style="display:flex;align-items:flex-end;justify-content:center;gap:8mm;height:40mm;margin:2mm 0">
+        <div style="text-align:center"><img src="../../public/brand/koin-mark.svg" style="height:6mm" /><p class="small muted">6 mm</p></div>
+        <div style="text-align:center"><img src="../../public/brand/koin-lockup.svg" style="width:22mm" /><p class="small muted">22 mm</p></div>
+      </div>
+      <p class="small muted">Mark: 16 px on screen, 6 mm in print. Lockup: 88 px wide on screen, 22 mm in print. Below 140 px wide, drop the byline.</p>
+    </div>
+    <div>
+      <h3>Colour combinations</h3>
+      <div class="grid g2" style="gap:2mm;margin:2mm 0">
+        <div class="tile" style="height:19mm;background:var(--ivory);border:1px solid var(--s200)"><img src="../../public/brand/koin-lockup.svg" style="height:6mm" /></div>
+        <div class="tile" style="height:19mm;background:var(--e900)"><img src="../../public/brand/koin-lockup-reversed.svg" style="height:6mm" /></div>
+        <div class="tile" style="height:19mm;background:var(--e600)"><img src="../../public/brand/koin-lockup-reversed.svg" style="height:6mm" /></div>
+        <div class="tile" style="height:19mm;background:var(--ink)"><img src="../../public/brand/koin-mark-ivory.svg" style="height:8mm" /></div>
+      </div>
+      <p class="small muted">Emerald mark + ink word on ivory or surface; ivory on emerald-900, emerald-600, ink or a darkened photo (≥ 4.5:1).</p>
+    </div>
+  </div>
+  <h3 style="margin-top:7mm">Don’t</h3>
+  <div class="grid" style="grid-template-columns:repeat(6,1fr);gap:4mm;margin-top:2mm">
+    <div><div class="tile card dont" style="height:24mm"><img src="../../public/brand/koin-mark.svg" style="height:11mm;transform:rotate(-18deg)" /></div><p class="small muted" style="margin-top:1.5mm">Rotate or skew</p></div>
+    <div><div class="tile card dont" style="height:24mm"><svg viewBox="0 0 32 32" style="height:11mm"><rect x="4.5" y="4.5" width="5" height="23" rx="2.5" fill="#0E5A46"/><circle cx="18.5" cy="16" r="7.5" fill="none" stroke="#0E5A46" stroke-width="4"/></svg></div><p class="small muted" style="margin-top:1.5mm">Close the curve</p></div>
+    <div><div class="tile card dont" style="height:24mm"><svg viewBox="0 0 32 32" style="height:11mm"><rect x="4.5" y="4.5" width="5" height="23" rx="2.5" fill="#0E5A46"/><path d="M25 6.5C16 7 11 11 11 16s5 9 14 9.5" fill="none" stroke="#0E5A46" stroke-width="5" stroke-linecap="round"/><circle cx="21" cy="16" r="3.4" fill="#c08a2b"/></svg></div><p class="small muted" style="margin-top:1.5mm">Recolour the dot</p></div>
+    <div><div class="tile card dont" style="height:24mm"><img src="../../public/brand/koin-mark.svg" style="height:11mm;filter:drop-shadow(2px 3px 2px rgba(0,0,0,.45))" /></div><p class="small muted" style="margin-top:1.5mm">Add shadows or effects</p></div>
+    <div><div class="tile card dont" style="height:24mm"><span style="font-family:var(--serif);font-size:20pt;color:var(--ink)">Koin</span></div><p class="small muted" style="margin-top:1.5mm">Set the word in the serif</p></div>
+    <div><div class="tile dont" style="height:24mm;background:repeating-linear-gradient(45deg,#c08a2b,#c08a2b 6px,#74ad8f 6px,#74ad8f 12px,#5d584c 12px,#5d584c 18px)"><img src="../../public/brand/koin-lockup.svg" style="height:7mm" /></div><p class="small muted" style="margin-top:1.5mm">Busy ground, no scrim</p></div>
+  </div>
+  <div class="foot"><span>KOIN brand identity</span><span>9</span></div>
+</section>
+
+<!-- 10 · Colour -->
+<section class="page">
+  <p class="eyebrow">04 · Colour</p>
+  <h2>A garden at the <em>edge of evening.</em></h2>
+  <div class="grid" style="grid-template-columns:1.4fr 1fr 1fr 1fr .8fr;gap:4mm">
+    <div class="swatch" style="background:var(--e600);color:var(--ivory)"><b>Covenant Emerald</b>emerald-600 · #0E5A46<br />Logo, primary buttons, links</div>
+    <div class="swatch" style="background:var(--ivory)"><b>Ivory</b>ivory · #F6F3EC<br />The page ground</div>
+    <div class="swatch" style="background:var(--ink);color:var(--ivory)"><b>Ink</b>ink · #0F1412<br />Text, dark bands</div>
+    <div class="swatch" style="background:var(--e900);color:var(--ivory)"><b>Night</b>emerald-900 · #062A21<br />Hero bands, film</div>
+    <div class="swatch" style="background:var(--gold);color:var(--ivory)"><b>Harvest Gold</b>#C08A2B<br />The one light</div>
+  </div>
+  <p class="small" style="margin:5mm 0 1.5mm"><b>Emerald scale</b></p>
+  <div class="ramp">
+    <div style="background:#ecf4f0">50</div><div style="background:#d3e6dc">100</div><div style="background:#a9cdb9">200</div><div style="background:#74ad8f">300</div><div style="background:#3f8a68;color:#fff">400</div><div style="background:#1c6f51;color:#fff">500</div><div style="background:#0e5a46;color:#fff">600</div><div style="background:#0b4a3a;color:#fff">700</div><div style="background:#093b2f;color:#fff">800</div><div style="background:#062a21;color:#fff">900</div>
+  </div>
+  <p class="small" style="margin:4mm 0 1.5mm"><b>Sand scale</b> · warm neutrals</p>
+  <div class="ramp">
+    <div style="background:#fbfaf7">50</div><div style="background:#f4f2ec">100</div><div style="background:#e8e4da">200</div><div style="background:#d7d1c4">300</div><div style="background:#aca594">400</div><div style="background:#7d7767;color:#fff">500</div><div style="background:#5d584c;color:#fff">600</div><div style="background:#433f36;color:#fff">700</div><div style="background:#2b2823;color:#fff">800</div><div style="background:#1a1815;color:#fff">900</div>
+  </div>
+  <div class="grid g2" style="gap:10mm;margin-top:6mm">
+    <div>
+      <h3>Proportion</h3>
+      <div style="display:flex;height:8mm;border-radius:6px;overflow:hidden;margin:2mm 0;border:1px solid var(--s200)">
+        <div style="flex:70;background:var(--ivory)"></div><div style="flex:20;background:var(--ink)"></div><div style="flex:8;background:var(--e600)"></div><div style="flex:2;background:var(--gold)"></div>
+      </div>
+      <p class="small muted">~70% ivory and surface · ~20% ink text and sand lines · ~8% emerald · ≤2% gold. Gold is the single person being found and welcomed — marketing and motion only, never a UI state colour.</p>
+    </div>
+    <div>
+      <h3>Contrast and dark mode</h3>
+      <p class="small muted">Body text is ink or sand-600 on ivory or surface (≥ 4.5:1); sand-500 is the lightest text allowed. White text only on emerald-600 or darker. In dark mode emerald text lifts to #7FD3AD. Never pure #000 or stark white pages. Always use tokens, never raw hex.</p>
+    </div>
+  </div>
+  <div class="foot"><span>KOIN brand identity</span><span>10</span></div>
+</section>
+
+<!-- 11 · Typography -->
+<section class="page">
+  <p class="eyebrow">05 · Typography</p>
+  <h2>Two voices, <em>one conversation.</em></h2>
+  <div class="grid g2" style="gap:12mm">
+    <div class="card">
+      <p class="eyebrow">Display · Instrument Serif</p>
+      <p style="font-family:var(--serif);font-size:62pt;line-height:1;margin:3mm 0">Aa <em>Aa</em></p>
+      <p style="font-family:var(--serif);font-size:24pt;line-height:1.05">Know every <em style="color:var(--e600)">one.</em></p>
+      <p class="small muted" style="margin-top:3mm">Headlines, pull quotes, the human voice of the story. Regular and italic only, leading 1.02, slight negative tracking. Use italics to land the emotional word. Never for UI controls.</p>
+    </div>
+    <div class="card">
+      <p class="eyebrow">Interface · Geist</p>
+      <p style="font-size:56pt;line-height:1.05;margin:3mm 0;letter-spacing:-.02em">Aa <b style="font-weight:600">Aa</b></p>
+      <p style="font-size:12pt">Ada is on the follow-up list. <b style="font-weight:600">Tolu will call her this week.</b></p>
+      <p class="small muted" style="margin-top:3mm">Interface, body and numbers. 400 for text, 600 for titles. The wordmark (600, uppercase, +0.16em) and the 12 px eyebrow are the only letter-spaced caps.</p>
+    </div>
+  </div>
+  <table style="margin-top:6mm">
+    <tr><th>Role</th><th>Display XL</th><th>Display L</th><th>Display M</th><th>Page title</th><th>Lede</th><th>Card title</th><th>Body</th><th>Small</th><th>Eyebrow</th></tr>
+    <tr><td><b>Size (px)</b></td><td>64</td><td>56</td><td>40</td><td>24</td><td>18</td><td>15</td><td>14</td><td>13</td><td>12</td></tr>
+    <tr><td><b>Family</b></td><td>Serif</td><td>Serif</td><td>Serif</td><td>Sans 600</td><td>Sans</td><td>Sans 600</td><td>Sans</td><td>Sans</td><td>Sans 600 caps</td></tr>
+  </table>
+  <div class="foot"><span>KOIN brand identity</span><span>11</span></div>
+</section>
+
+<!-- 12 · Shape, imagery, icons -->
+<section class="page">
+  <p class="eyebrow">06 · Shape, imagery and icons</p>
+  <h2>Soft, but <em>not bubbly.</em></h2>
+  <div class="grid g3" style="gap:9mm">
+    <div>
+      <h3>Shape and space</h3>
+      <div style="display:flex;gap:3mm;align-items:flex-end;margin:3mm 0">
+        <div style="width:18mm;height:10mm;border:1.5px solid var(--e600);border-radius:8px;display:grid;place-items:center" class="small">8</div>
+        <div style="width:22mm;height:16mm;border:1.5px solid var(--e600);border-radius:14px;display:grid;place-items:center" class="small">14</div>
+        <div style="width:26mm;height:22mm;border:1.5px solid var(--e600);border-radius:18px;display:grid;place-items:center" class="small">18</div>
+        <div style="width:10mm;height:10mm;background:var(--e600);border-radius:50%"></div>
+      </div>
+      <p class="small muted">8 px radius for inputs and buttons, 14 px for cards, 18 px for marketing panels. Avatars and the “one” dot are full circles.</p>
+      <p class="small muted"><b>Borders, not shadows.</b> Cards rest on a sand-200 hairline; only dialogs and popovers lift. 4 px grid; gutters 20 px mobile, 32 px desktop; marketing sections breathe at 96 px.</p>
+    </div>
+    <div>
+      <h3>Imagery</h3>
+      <svg viewBox="0 0 200 90" style="width:100%;margin:3mm 0;border-radius:14px;background:var(--e900)">
+        <g stroke="rgba(246,243,236,.25)" stroke-width="1"><path d="M30 30 70 20 110 40 150 25 175 55 130 70 80 65 40 60Z"/></g>
+        <g fill="#f6f3ec"><circle cx="30" cy="30" r="3"/><circle cx="70" cy="20" r="3"/><circle cx="110" cy="40" r="3"/><circle cx="150" cy="25" r="3"/><circle cx="175" cy="55" r="3"/><circle cx="130" cy="70" r="3"/><circle cx="80" cy="65" r="3"/><circle cx="40" cy="60" r="3"/></g>
+        <path d="M100 40C88 41 82 46 82 52s6 11 18 12" fill="none" stroke="#c08a2b" stroke-width="3" stroke-linecap="round"/><circle cx="95" cy="52" r="4" fill="#c08a2b"/>
+      </svg>
+      <p class="small muted"><b>Photography:</b> real people from real congregations, warm light, candid moments. African churches first-class, not token. Avoid stock clichés: sunbeams, empty pews, staged high-fives.</p>
+      <p class="small muted"><b>Illustration:</b> abstract and geometric — dots (people), arcs (embrace), lines (connection), with a single gold dot. No mascots, no clip-art crosses.</p>
+    </div>
+    <div>
+      <h3>Iconography</h3>
+      <div style="display:flex;gap:5mm;margin:3mm 0;color:var(--s500)">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0b4a3a" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      </div>
+      <p class="small muted">Lucide outline icons at 1.75–2 px stroke: 16 px in dense UI, 20 px in navigation. sand-500 at rest, ink or emerald-700 when active. Icons support labels; they never replace them, except for universal actions with an aria-label.</p>
+    </div>
+  </div>
+  <div class="foot"><span>KOIN brand identity</span><span>12</span></div>
+</section>
+
+<!-- 13 · Motion -->
+<section class="page dark">
+  <p class="eyebrow">07 · Motion</p>
+  <h2 style="color:var(--ivory)">Gather. Embrace. <em>Rest.</em></h2>
+  <p class="lede" style="color:rgba(246,243,236,.78);max-width:190mm">KOIN moves the way a good welcome feels: unhurried, warm, certain. Scattered people are gathered into one body, and one person is held.</p>
+  <div class="grid g3" style="gap:8mm;margin-top:7mm">
+    <div>
+      <svg viewBox="0 0 120 60" style="width:100%;height:30mm"><g fill="#f6f3ec"><circle cx="10" cy="10" r="2.5" opacity=".4"/><circle cx="110" cy="50" r="2.5" opacity=".4"/><circle cx="12" cy="52" r="2.5" opacity=".4"/><circle cx="50" cy="28" r="3"/><circle cx="62" cy="34" r="3"/><circle cx="56" cy="22" r="3"/><circle cx="70" cy="26" r="3"/></g><g stroke="rgba(246,243,236,.35)" stroke-dasharray="2 2" fill="none"><path d="M10 10Q30 12 50 28M110 50Q90 40 62 34M12 52Q35 45 56 22"/></g></svg>
+      <h3>1 · Gather</h3><p class="small" style="color:rgba(246,243,236,.7)">Dots drift in from the edges along gentle curves. Ease-out, 600–1200 ms, staggered 40–80 ms.</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 120 60" style="width:100%;height:30mm"><g fill="#f6f3ec"><circle cx="38" cy="30" r="3"/><circle cx="50" cy="18" r="3"/><circle cx="50" cy="44" r="3"/></g><path d="M80 14C64 15 56 22 56 30s8 15 24 16" fill="none" stroke="#c08a2b" stroke-width="4" stroke-linecap="round"/><circle cx="73" cy="30" r="4" fill="#c08a2b"/></svg>
+      <h3>2 · Embrace</h3><p class="small" style="color:rgba(246,243,236,.7)">A line draws around one dot and it warms to gold. Stroke-draw, 700–900 ms, ease-in-out.</p>
+    </div>
+    <div>
+      <svg viewBox="0 0 120 60" style="width:100%;height:30mm"><g transform="translate(44 14)"><rect x="4.5" y="4.5" width="5" height="23" rx="2.5" fill="#F6F3EC" transform="scale(1)"/><path d="M25 6.5C16 7 11 11 11 16s5 9 14 9.5" fill="none" stroke="#F6F3EC" stroke-width="5" stroke-linecap="round"/><circle cx="21" cy="16" r="3.4" fill="#F6F3EC"/></g><circle cx="60" cy="30" r="26" fill="none" stroke="rgba(246,243,236,.15)"/></svg>
+      <h3>3 · Rest</h3><p class="small" style="color:rgba(246,243,236,.7)">Everything settles, breathes once (1 → 1.03 → 1) and stops. Nothing loops forever on a page people work in.</p>
+    </div>
+  </div>
+  <div class="grid g2" style="gap:10mm;margin-top:7mm">
+    <table style="color:var(--ivory)">
+      <tr><th style="color:rgba(246,243,236,.5);border-color:rgba(246,243,236,.2)">Use</th><th style="color:rgba(246,243,236,.5);border-color:rgba(246,243,236,.2)">Duration</th><th style="color:rgba(246,243,236,.5);border-color:rgba(246,243,236,.2)">Easing</th></tr>
+      <tr><td style="border-color:rgba(246,243,236,.12)">Fade in (toasts, overlays)</td><td style="border-color:rgba(246,243,236,.12)">180 ms</td><td style="border-color:rgba(246,243,236,.12)">ease-out</td></tr>
+      <tr><td style="border-color:rgba(246,243,236,.12)">Rise (page content)</td><td style="border-color:rgba(246,243,236,.12)">320 ms</td><td style="border-color:rgba(246,243,236,.12)">cubic-bezier(.2,.8,.2,1)</td></tr>
+      <tr><td style="border-color:rgba(246,243,236,.12)">Marketing reveals</td><td style="border-color:rgba(246,243,236,.12)">600–900 ms</td><td style="border-color:rgba(246,243,236,.12)">cubic-bezier(.2,.8,.2,1)</td></tr>
+      <tr><td style="border-color:rgba(246,243,236,.12)">Story film scenes</td><td style="border-color:rgba(246,243,236,.12)">6–12 s each</td><td style="border-color:rgba(246,243,236,.12)">cross-fade 600 ms</td></tr>
+    </table>
+    <div class="small" style="color:rgba(246,243,236,.75)">
+      <p><b style="color:var(--ivory)">No bounce, no spring overshoot, no spin.</b> Faith isn’t a slot machine.</p>
+      <p>Move opacity and transform only. One focal motion at a time. Headlines on marketing pages may rise in by line or word, 60 ms apart — never letter by letter in the product.</p>
+      <p>Respect <i>prefers-reduced-motion</i>: swap movement for a static frame or a simple fade. Counters count up once; charts grow from the baseline once.</p>
+    </div>
+  </div>
+  <div class="foot"><span>KOIN brand identity</span><span>13</span></div>
+</section>
+
+<!-- 14 · Messaging -->
+<section class="page">
+  <p class="eyebrow">08 · Messaging</p>
+  <h2>Know every <em>one.</em></h2>
+  <div class="grid" style="grid-template-columns:1fr 1.25fr;gap:12mm">
+    <div>
+      <h3>Tagline system</h3>
+      <table class="small">
+        <tr><td style="width:30%"><b>Brand line</b></td><td>Church connection, made intentional.</td></tr>
+        <tr><td><b>Promise</b></td><td>No one walks alone.</td></tr>
+        <tr><td><b>Campaign lines</b><br /><span class="muted">one per piece</span></td><td>Know every <em>one</em>.<br />One body. Every member.<br />From first visit to family.<br />The church that notices.<br />Nobody slips through the cracks.</td></tr>
+      </table>
+      <h3 style="margin-top:5mm">Feature names</h3>
+      <p class="small muted">Follow-up · Care · Prayer · Discipleship pathways · Groups · Messages (WhatsApp, email) · Attendance · Celebrations · Events · Giving · Reports · Connect card</p>
+    </div>
+    <div>
+      <h3>The story in five lines</h3>
+      <ol class="small" style="padding-left:5mm;display:grid;gap:1.2mm;margin-bottom:5mm">
+        <li>Every Sunday, someone walks in for the first time.</li>
+        <li>Too often, they walk out, and no one calls.</li>
+        <li>The church was made to be one body: if one suffers, all suffer together.</li>
+        <li>KOIN helps your church notice: welcome, follow up, disciple, care, pray.</li>
+        <li><b>So that no one walks alone.</b></li>
+      </ol>
+      <h3>Boilerplate · short</h3>
+      <p class="small muted">KOIN by Grove Connect is a church connection platform that helps churches welcome visitors, follow up faithfully, disciple and care for every member, so no one walks alone.</p>
+      <h3 style="margin-top:4mm">Boilerplate · long</h3>
+      <p class="small muted">KOIN, from the Greek <em>koinonia</em> (fellowship), is a church connection platform by Grove Connect. It brings visitor follow-up, WhatsApp messaging, small groups, discipleship pathways, pastoral care, prayer, attendance and celebrations into one calm, secure place. Pastors see who needs them next; teams know exactly what to do; members are known by name. Built for churches in Africa and beyond, KOIN helps every congregation live as one body.</p>
+    </div>
+  </div>
+  <div class="foot"><span>KOIN brand identity</span><span>14</span></div>
+</section>
+
+<!-- 15 · Launch lines + system -->
+<section class="page">
+  <p class="eyebrow">08 · Launch · 09 · Using the system</p>
+  <h2>Ready to <em>launch.</em></h2>
+  <div class="grid g3" style="gap:5mm">
+    <div class="card"><p class="quote" style="font-size:15pt">“Every church says <em>everyone is welcome</em>. KOIN makes sure everyone is <em>followed up</em>. Launching today.”</p></div>
+    <div class="card"><p class="quote" style="font-size:15pt">“Ada visited on Sunday. By Monday morning, someone had called her. By month’s end, she’d joined a small group. That’s KOIN.”</p></div>
+    <div class="card"><p class="quote" style="font-size:15pt">“One body, many members, and now one place to care for them all. Meet KOIN.”</p></div>
+  </div>
+  <div class="grid g3" style="gap:8mm;margin-top:8mm">
+    <div><h3>Tokens</h3><p class="small muted">Every colour, radius and shadow is a CSS variable in <b>src/app/globals.css</b> (e.g. --color-emerald-600, --radius-lg), exposed as Tailwind utilities. Dark mode swaps the variables on html.dark.</p></div>
+    <div><h3>Logo files</h3><p class="small muted">&lt;KoinLogo /&gt; and &lt;KoinMark /&gt; in <b>src/components/brand/logo.tsx</b>; static SVG and PNG files in <b>public/brand/</b>.</p></div>
+    <div><h3>Fonts and film</h3><p class="small muted">Geist and Instrument Serif load via next/font. The launch film lives at <b>public/media/koin-launch.mp4</b>.</p></div>
+  </div>
+  <div class="foot"><span>KOIN brand identity</span><span>15</span></div>
+</section>
+
+<!-- 16 · Back cover -->
+<section class="page dark" style="align-items:center;justify-content:center;text-align:center">
+  <svg viewBox="0 0 32 32" style="width:34mm;height:34mm"><rect x="4.5" y="4.5" width="5" height="23" rx="2.5" fill="#F6F3EC"/><path d="M25 6.5C16 7 11 11 11 16s5 9 14 9.5" fill="none" stroke="#F6F3EC" stroke-width="5" stroke-linecap="round"/><circle cx="21" cy="16" r="3.4" fill="#F6F3EC"/></svg>
+  <p class="quote" style="font-size:30pt;margin-top:8mm">No one walks alone.</p>
+  <p class="small" style="margin-top:4mm;color:rgba(246,243,236,.6)">KOIN by Grove Connect · Church connection, made intentional.</p>
+</section>
+
+</body>
+</html>
