@@ -1,0 +1,372 @@
+<!doctype html>
+<!--
+  KOIN launch film. A deterministic animation: window.renderAt(t) draws the
+  frame at t seconds, so scripts/render-launch-film.mjs can capture it frame by
+  frame into public/media/koin-launch.mp4. Open this file in a browser and add
+  ?play to watch it live.
+
+  Story: gather → embrace → rest (see the brand book's Motion section).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KOIN launch film</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=block">
+<style>
+  :root {
+    --night: #062a21; --emerald: #0e5a46; --emerald-500: #1c6f51; --emerald-100: #d3e6dc; --emerald-50: #ecf4f0;
+    --ivory: #f6f3ec; --ivory-deep: #ede8dc; --ink: #0f1412; --sand-200: #e8e4da; --sand-500: #7d7767; --sand-600: #5d584c;
+    --gold: #c08a2b; --gold-soft: #e0b25a; --surface: #ffffff;
+  }
+  html, body { margin: 0; background: #000; }
+  body { width: 100vw; height: 100vh; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; overflow: hidden; transform-origin: 0 0; font-family: Geist, system-ui, sans-serif; color: var(--ink); background: var(--night); }
+  .layer { position: absolute; inset: 0; }
+  #ivoryBg { background: var(--ivory); }
+  svg { position: absolute; inset: 0; width: 1280px; height: 720px; overflow: visible; }
+  .cap { position: absolute; left: 0; right: 0; top: 92px; text-align: center; font-family: "Instrument Serif", Georgia, serif; font-size: 60px; line-height: 1.05; letter-spacing: -0.01em; color: var(--ivory); padding: 0 120px; }
+  .cap em { font-style: italic; color: var(--gold-soft); }
+  .ref { position: absolute; left: 0; right: 0; top: 176px; text-align: center; font-size: 15px; letter-spacing: .16em; text-transform: uppercase; color: rgba(246,243,236,.6); }
+
+  /* Carousel */
+  #carousel { position: absolute; inset: 0; }
+  .eyebrowTop { position: absolute; top: 54px; left: 0; right: 0; text-align: center; font-size: 13px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--emerald); }
+  .card { position: absolute; top: 120px; left: 0; width: 760px; height: 440px; margin-left: -380px; border-radius: 22px; background: var(--surface); border: 1px solid var(--sand-200);
+          box-shadow: 0 30px 60px -24px rgba(15,20,18,.25), 0 2px 8px rgba(15,20,18,.06); display: grid; grid-template-columns: 1fr 340px; overflow: hidden; will-change: transform; }
+  .card .txt { padding: 44px 0 40px 48px; display: flex; flex-direction: column; }
+  .card .num { font-size: 13px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--emerald); display: flex; align-items: center; gap: 10px; }
+  .card .num::before { content: ""; width: 24px; height: 1px; background: var(--emerald); opacity: .5; }
+  .card h2 { margin: 22px 0 0; font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 46px; line-height: 1.02; letter-spacing: -0.01em; }
+  .card h2 em { color: var(--emerald); }
+  .card p { margin: 16px 0 0; font-size: 17px; line-height: 1.5; color: var(--sand-600); max-width: 300px; }
+  .card .tag { margin-top: auto; align-self: flex-start; font-size: 13px; font-weight: 500; color: var(--emerald); background: var(--emerald-50); border-radius: 999px; padding: 7px 14px; }
+  .card .vis { position: relative; background: var(--ivory); border-left: 1px solid var(--sand-200); }
+  .card .vis svg { width: 340px; height: 440px; }
+  .vis .ui { position: absolute; font-size: 13px; }
+  .toast { left: 24px; right: 24px; bottom: 34px; background: var(--surface); border: 1px solid var(--sand-200); border-radius: 12px; padding: 12px 14px; box-shadow: 0 10px 24px -12px rgba(15,20,18,.3); display: flex; gap: 10px; align-items: center; font-weight: 500; }
+  .tick { width: 22px; height: 22px; border-radius: 50%; background: var(--emerald); color: #fff; display: grid; place-items: center; font-size: 13px; flex: none; }
+  .bubble { right: 26px; max-width: 220px; background: #d9f2e4; border-radius: 14px 14px 4px 14px; padding: 11px 13px 8px; font-size: 15px; line-height: 1.35; color: var(--ink); }
+  .bubble small { display: block; text-align: right; font-size: 11px; color: var(--sand-500); margin-top: 3px; }
+  .bubble .ticks { font-weight: 700; letter-spacing: -3px; margin-left: 4px; }
+  .chathead { left: 0; right: 0; top: 0; height: 58px; background: var(--emerald); color: #fff; display: flex; align-items: center; gap: 10px; padding: 0 18px; font-weight: 600; font-size: 15px; }
+  .chathead i { width: 30px; height: 30px; border-radius: 50%; background: var(--gold); display: block; }
+  .vis .label { font-size: 15px; }
+  .label { left: 0; right: 0; text-align: center; font-weight: 600; font-size: 15px; }
+  .vis .big { font-size: 64px; }
+  .big { left: 0; right: 0; text-align: center; font-family: "Instrument Serif", Georgia, serif; font-size: 64px; line-height: 1; color: var(--ink); }
+  .row { left: 20px; right: 20px; height: 62px; background: var(--surface); border: 1px solid var(--sand-200); border-radius: 12px; display: flex; align-items: center; gap: 12px; padding: 0 12px; }
+  .row i { width: 32px; height: 32px; border-radius: 50%; display: block; flex: none; }
+  .row b { display: block; font-size: 14px; font-weight: 600; }
+  .row span { font-size: 12px; color: var(--sand-500); }
+  .row .call { margin-left: auto; font-size: 12px; font-weight: 600; color: #fff; background: var(--emerald); border-radius: 8px; padding: 7px 12px; }
+  .chip { left: 50%; transform: translateX(-50%); white-space: nowrap; background: #f7ecd6; color: #7a5410; border-radius: 999px; padding: 7px 14px; font-weight: 600; }
+  #dots { position: absolute; left: 0; right: 0; top: 600px; display: flex; justify-content: center; gap: 10px; }
+  #dots span { height: 8px; width: 8px; border-radius: 99px; background: rgba(14,90,70,.22); }
+
+  /* End card */
+  #end { position: absolute; inset: 0; color: var(--ivory); }
+  #word { position: absolute; top: 262px; left: 0; font-weight: 600; font-size: 92px; letter-spacing: .16em; line-height: 1; }
+  #tagline { position: absolute; top: 420px; left: 0; right: 0; text-align: center; font-family: "Instrument Serif", Georgia, serif; font-size: 44px; }
+  #tagline em { color: var(--gold-soft); }
+  #launch { position: absolute; top: 520px; left: 0; right: 0; text-align: center; font-size: 18px; letter-spacing: .04em; color: rgba(246,243,236,.75); }
+  #launch b { color: var(--ivory); font-weight: 600; letter-spacing: .14em; text-transform: uppercase; font-size: 15px; margin-right: 10px; }
+  #launch i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gold-soft); margin: 0 10px 2px; }
+  #byline { position: absolute; bottom: 34px; left: 0; right: 0; text-align: center; font-size: 13px; color: rgba(246,243,236,.45); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="layer" id="ivoryBg"></div>
+  <svg id="world" viewBox="0 0 1280 720" aria-hidden="true">
+    <defs>
+      <radialGradient id="glow"><stop offset="0" stop-color="#e0b25a" stop-opacity=".55"/><stop offset="1" stop-color="#e0b25a" stop-opacity="0"/></radialGradient>
+    </defs>
+    <g id="door"><ellipse cx="225" cy="440" rx="150" ry="170" fill="url(#glow)"/><rect x="180" y="330" width="90" height="190" rx="8" fill="#f3d9a0" opacity=".9"/><rect x="180" y="330" width="90" height="190" rx="8" fill="none" stroke="#f6f3ec" stroke-opacity=".5"/></g>
+    <g id="links" stroke="#f6f3ec" stroke-opacity=".35" stroke-width="1.5" fill="none"></g>
+    <g id="people" fill="#f6f3ec"></g>
+    <circle id="one" r="11" fill="#e0b25a"/>
+    <g id="mark">
+      <rect id="mStem" x="4.5" y="4.5" width="5" height="23" rx="2.5" fill="#f6f3ec"/>
+      <path id="mArc" d="M25 6.5C16 7 11 11 11 16s5 9 14 9.5" fill="none" stroke="#f6f3ec" stroke-width="5" stroke-linecap="round" pathLength="1" stroke-dasharray="1 1"/>
+      <circle id="mDot" cx="21" cy="16" r="3.4" fill="#e0b25a"/>
+    </g>
+  </svg>
+  <div class="cap" id="cap"></div>
+  <div class="ref" id="ref">1 Corinthians 12</div>
+  <div id="carousel"><div class="eyebrowTop">What KOIN does</div><div id="cards"></div><div id="dots"></div></div>
+  <div id="end">
+    <div id="word">KOIN</div>
+    <div id="tagline">Church connection, made <em>intentional.</em></div>
+    <div id="launch"><b>Launching now</b><i></i>koin-self.vercel.app</div>
+    <div id="byline">KOIN by Grove Connect</div>
+  </div>
+</div>
+<script>
+/* ───────── helpers ───────── */
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, x) => a + (b - a) * x;
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const easeInOut = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+/** 0→1 over [a,b] with ease-out */
+const prog = (t, a, b, e = easeOut) => e((t - a) / (b - a));
+/** fade in over [a,a+d], out over [b-d,b] */
+const win = (t, a, b, d = .5) => Math.min(prog(t, a, a + d), 1 - prog(t, b - d, b, easeInOut));
+const NS = "http://www.w3.org/2000/svg";
+
+/* ───────── the congregation ───────── */
+const ROWS = [];
+for (let r = 0; r < 5; r++) for (let c = 0; c < 9; c++) {
+  if (r === 2 && c === 1) continue; // the empty seat
+  ROWS.push([560 + c * 66 + (r % 2) * 20, 320 + r * 56]);
+}
+const SEAT = [560 + 66 + 0, 320 + 2 * 56];
+const N = ROWS.length;
+// one body: a sunflower around the centre (the one sits in the middle)
+const BODY = ROWS.map((_, i) => { const k = i + 2, r = 24 * Math.sqrt(k), a = k * 2.39996; return [800 + r * Math.cos(a), 450 + r * Math.sin(a) * .92]; });
+// the ring that embraces at the end
+const RING = ROWS.map((_, i) => { const a = (i / N) * Math.PI * 2 - Math.PI / 2; return [640 + 230 * Math.cos(a), 400 + 175 * Math.sin(a)]; });
+const people = ROWS.map(() => { const c = document.createElementNS(NS, "circle"); c.setAttribute("r", "7"); $("people").appendChild(c); return c; });
+// links: each person to its two nearest neighbours in the body
+const LINKS = [];
+BODY.forEach((p, i) => {
+  const near = BODY.map((q, j) => [j, Math.hypot(p[0] - q[0], p[1] - q[1])]).filter(([j]) => j !== i).sort((a, b) => a[1] - b[1]).slice(0, 2);
+  near.forEach(([j]) => { if (!LINKS.some(([a, b]) => (a === j && b === i))) LINKS.push([i, j]); });
+});
+BODY.forEach((_, i) => { if (Math.hypot(BODY[i][0] - 800, BODY[i][1] - 450) < 60) LINKS.push([i, -1]); });
+const linkEls = LINKS.map(() => { const l = document.createElementNS(NS, "line"); $("links").appendChild(l); return l; });
+
+/* ───────── the carousel cards ───────── */
+const CARDS = [
+  { n: "Welcome", h: "Welcome every <em>visitor</em>", p: "A connect card at the door. No name lost on paper.", tag: "Connect card" },
+  { n: "Follow-up", h: "Follow up on <em>WhatsApp</em>", p: "A personal message the same day, from your church.", tag: "Delivered and read" },
+  { n: "Groups", h: "Bring them into a <em>circle</em>", p: "Small groups where people are known by name.", tag: "Tuesday Home Group" },
+  { n: "Discipleship", h: "Walk the path <em>together</em>", p: "Clear next steps, from first visit to serving.", tag: "Discipleship pathway" },
+  { n: "Care", h: "Care, <em>quietly</em>", p: "The right people know. Nobody else does.", tag: "Pastoral care" },
+  { n: "Prayer", h: "Pray as <em>one</em>", p: "Requests shared, prayed over and remembered.", tag: "Prayer wall" },
+  { n: "Attendance", h: "Count every <em>one</em>", p: "Sunday attendance, birthdays and anniversaries.", tag: "Celebrations" },
+  { n: "Dashboard", h: "Know who needs you <em>next</em>", p: "One calm view of your whole church.", tag: "Who needs attention" },
+];
+const cardEls = CARDS.map((c, i) => {
+  const el = document.createElement("div");
+  el.className = "card";
+  el.innerHTML = `<div class="txt"><div class="num">${String(i + 1).padStart(2, "0")} · ${c.n}</div><h2>${c.h}</h2><p>${c.p}</p><div class="tag">${c.tag}</div></div><div class="vis" id="vis${i}"></div>`;
+  $("cards").appendChild(el);
+  return el;
+});
+const dotEls = CARDS.map(() => { const s = document.createElement("span"); $("dots").appendChild(s); return s; });
+
+// vignettes: built once, animated by local time
+const V = [];
+V[0] = (() => {
+  const v = $("vis0");
+  v.innerHTML = `<svg viewBox="0 0 340 440"><rect x="95" y="60" width="150" height="270" rx="22" fill="#fff" stroke="#e8e4da" stroke-width="2"/><rect x="146" y="76" width="48" height="6" rx="3" fill="#e8e4da"/><g id="qr"></g><rect id="scan" x="112" y="0" width="116" height="3" rx="1.5" fill="#c08a2b"/><text x="170" y="300" text-anchor="middle" font-size="13" font-weight="600" fill="#0e5a46" font-family="Geist">Scan to connect</text></svg><div class="ui toast" id="t0"><div class="tick">✓</div><div>Ada is on the follow-up list</div></div>`;
+  const g = v.querySelector("#qr"); let seed = 7;
+  for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
+    seed = (seed * 9301 + 49297) % 233280; const corner = (x < 3 && y < 3) || (x > 5 && y < 3) || (x < 3 && y > 5);
+    if (corner ? !(x % 6 === 1 && y % 6 === 1) && (x % 6 !== 1 || y % 6 !== 1) : seed / 233280 > .45) {
+      const r = document.createElementNS(NS, "rect"); r.setAttribute("x", 116 + x * 12); r.setAttribute("y", 120 + y * 12); r.setAttribute("width", 11); r.setAttribute("height", 11); r.setAttribute("rx", 2); r.setAttribute("fill", corner ? "#0e5a46" : "#0f1412"); g.appendChild(r);
+    }
+  }
+  return (lt) => {
+    v.querySelector("#scan").setAttribute("y", lerp(118, 226, (lt * 1.1) % 1)); v.querySelector("#scan").style.opacity = lt < 1.5 ? 1 : 0;
+    const k = prog(lt, 1.3, 1.9); const t0 = $("t0"); t0.style.opacity = k; t0.style.transform = `translateY(${(1 - k) * 24}px)`;
+  };
+})();
+V[1] = (() => {
+  const v = $("vis1");
+  v.innerHTML = `<div class="ui chathead"><i></i>Ada</div><div class="ui bubble" id="b1" style="top:96px">Hi Ada, we loved having you at Grace City on Sunday! Can we pray for anything this week?<small>9:41<span class="ticks" id="tk">✓✓</span></small></div><div class="ui bubble" id="b2" style="top:236px;left:26px;right:auto;background:#fff;border:1px solid #e8e4da;border-radius:14px 14px 14px 4px">Thank you! Yes please, for my new job</div>`;
+  return (lt) => {
+    const a = prog(lt, .2, .7), b = prog(lt, 1.8, 2.3);
+    $("b1").style.opacity = a; $("b1").style.transform = `translateY(${(1 - a) * 20}px)`;
+    $("tk").style.color = lt > 1.2 ? "#1c8f6b" : "#aca594";
+    $("b2").style.opacity = b; $("b2").style.transform = `translateY(${(1 - b) * 20}px)`;
+  };
+})();
+V[2] = (() => {
+  const v = $("vis2");
+  let s = `<svg viewBox="0 0 340 440"><circle cx="170" cy="200" r="92" fill="none" stroke="#d3e6dc" stroke-width="2" stroke-dasharray="4 6"/>`;
+  for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i / 7) * Math.PI * 2; if (i === 3) continue; s += `<circle cx="${170 + 92 * Math.cos(a)}" cy="${200 + 92 * Math.sin(a)}" r="16" fill="${["#0e5a46", "#74ad8f", "#3f8a68", "", "#a9cdb9", "#1c6f51", "#5e7461"][i]}"/>`; }
+  s += `<circle id="g2" r="16" fill="#c08a2b"/></svg><div class="ui label" style="top:340px">Ada joined Tuesday Home Group</div>`;
+  v.innerHTML = s;
+  const a3 = -Math.PI / 2 + (3 / 7) * Math.PI * 2, seat = [170 + 92 * Math.cos(a3), 200 + 92 * Math.sin(a3)];
+  return (lt) => {
+    const k = prog(lt, .3, 1.4, easeInOut); const g = v.querySelector("#g2");
+    g.setAttribute("cx", lerp(310, seat[0], k)); g.setAttribute("cy", lerp(420, seat[1], k));
+    v.querySelector(".label").style.opacity = prog(lt, 1.3, 1.8);
+  };
+})();
+V[3] = (() => {
+  const v = $("vis3");
+  let s = `<svg viewBox="0 0 340 440"><line x1="50" y1="200" x2="290" y2="200" stroke="#e8e4da" stroke-width="6" stroke-linecap="round"/><line id="fill3" x1="50" y1="200" x2="50" y2="200" stroke="#0e5a46" stroke-width="6" stroke-linecap="round"/>`;
+  for (let i = 0; i < 6; i++) s += `<circle class="st" cx="${50 + i * 48}" cy="200" r="11" fill="#fff" stroke="#e8e4da" stroke-width="3"/>`;
+  s += `<circle id="g3" cy="200" r="9" fill="#c08a2b"/></svg><div class="ui big" style="top:240px;font-size:44px">Foundations</div><div class="ui label" style="top:300px;color:#7d7767;font-weight:500">step 3 of 6</div>`;
+  v.innerHTML = s;
+  const st = [...v.querySelectorAll(".st")];
+  return (lt) => {
+    const k = prog(lt, .3, 1.6, easeInOut), x = lerp(50, 146, k);
+    v.querySelector("#fill3").setAttribute("x2", x); v.querySelector("#g3").setAttribute("cx", x);
+    st.forEach((c, i) => { const done = 50 + i * 48 <= x + 1; c.setAttribute("fill", done ? "#0e5a46" : "#fff"); c.setAttribute("stroke", done ? "#0e5a46" : "#e8e4da"); });
+  };
+})();
+V[4] = (() => {
+  const v = $("vis4");
+  v.innerHTML = `<svg viewBox="0 0 340 440"><g id="cl" stroke="#0e5a46" stroke-width="2.5" fill="none"><path d="M100 210 L240 130" pathLength="1"/><path d="M100 210 L250 210" pathLength="1"/><path d="M100 210 L240 290" pathLength="1"/></g><circle cx="100" cy="210" r="20" fill="#c08a2b"/><circle cx="240" cy="130" r="16" fill="#0e5a46"/><circle cx="250" cy="210" r="16" fill="#3f8a68"/><circle cx="240" cy="290" r="16" fill="#1c6f51"/></svg><div class="ui label" style="top:334px">The care team knows</div><div class="ui label" style="top:360px;font-weight:500;color:#7d7767;font-size:13px">Only the care team can see this</div>`;
+  const ps = [...v.querySelectorAll("#cl path")];
+  return (lt) => { ps.forEach((p, i) => { p.style.strokeDasharray = "1 1"; p.style.strokeDashoffset = 1 - prog(lt, .3 + i * .25, .9 + i * .25); }); v.querySelectorAll(".label").forEach((l, i) => (l.style.opacity = prog(lt, 1.2 + i * .3, 1.6 + i * .3))); };
+})();
+V[5] = (() => {
+  const v = $("vis5");
+  let s = `<svg viewBox="0 0 340 440">`;
+  for (let i = 0; i < 12; i++) s += `<circle class="pd" r="8" fill="#0e5a46"/>`;
+  s += `<circle cx="170" cy="170" r="14" fill="#c08a2b"/></svg><div class="ui big" style="top:280px" id="cnt5">0</div><div class="ui label" style="top:350px;font-weight:500;color:#7d7767">people prayed</div>`;
+  v.innerHTML = s;
+  const ds = [...v.querySelectorAll(".pd")];
+  return (lt) => {
+    ds.forEach((d, i) => { const a = (i / 12) * Math.PI * 2, k = prog(lt, .2 + i * .08, .9 + i * .08, easeInOut), r = lerp(260, 62, k); d.setAttribute("cx", 170 + r * Math.cos(a)); d.setAttribute("cy", 170 + r * Math.sin(a)); d.style.opacity = k; });
+    $("cnt5").textContent = Math.round(12 * prog(lt, .3, 1.9, (x) => clamp(x)));
+  };
+})();
+V[6] = (() => {
+  const v = $("vis6");
+  const H = [52, 58, 55, 61, 60, 66, 63, 70, 68, 74, 72, 79, 84];
+  let s = `<svg viewBox="0 0 340 440">`;
+  H.forEach((h, i) => (s += `<rect class="bar" x="${36 + i * 21}" width="14" rx="3" fill="${i === H.length - 1 ? "#0e5a46" : "#a9cdb9"}"/>`));
+  s += `</svg><div class="ui big" style="top:56px;font-size:58px" id="cnt6">0</div><div class="ui label" style="top:118px;font-weight:500;color:#7d7767">present on Sunday</div><div class="ui chip" style="top:340px" id="chip6">3 birthdays this week</div>`;
+  v.innerHTML = s;
+  const bars = [...v.querySelectorAll(".bar")];
+  return (lt) => {
+    bars.forEach((b, i) => { const h = H[i] * 1.6 * prog(lt, .1 + i * .06, .7 + i * .06); b.setAttribute("y", 310 - h); b.setAttribute("height", h); });
+    $("cnt6").textContent = Math.round(412 * prog(lt, .2, 1.6));
+    const c = prog(lt, 1.6, 2.1); $("chip6").style.opacity = c; $("chip6").style.transform = `translateX(-50%) translateY(${(1 - c) * 14}px)`;
+  };
+})();
+V[7] = (() => {
+  const v = $("vis7");
+  const rows = [["#c08a2b", "Ada", "First visit · call today", true], ["#3f8a68", "Kemi", "Missed 3 Sundays", false], ["#1c6f51", "Tolu", "Asked for prayer", false]];
+  v.innerHTML = `<div class="ui label" style="top:46px;text-align:left;left:22px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#0e5a46">Who needs you next</div>` + rows.map((r, i) => `<div class="ui row" style="top:${86 + i * 74}px"><i style="background:${r[0]}"></i><div><b>${r[1]}</b><span>${r[2]}</span></div>${r[3] ? '<div class="call" id="call7">Call</div>' : ""}</div>`).join("");
+  const rs = [...v.querySelectorAll(".row")];
+  return (lt) => {
+    rs.forEach((r, i) => { const k = prog(lt, .2 + i * .22, .7 + i * .22); r.style.opacity = k; r.style.transform = `translateX(${(1 - k) * 40}px)`; });
+    const c = $("call7"); const press = lt > 1.7 && lt < 2.0; c.style.transform = press ? "scale(.92)" : "scale(1)"; c.style.background = lt > 1.7 ? "#0b4a3a" : "#0e5a46"; c.textContent = lt > 1.9 ? "Calling…" : "Call";
+  };
+})();
+
+/* ───────── timeline ───────── */
+const T = { hookEnd: 4, leaveEnd: 7.5, bodyEnd: 11, carEnd: 37, ringEnd: 40.5, end: 45.5 };
+const SLOT = (T.carEnd - T.bodyEnd) / CARDS.length; // 3.25 s
+const CAPS = [
+  [0.2, T.hookEnd, "Every Sunday, someone walks in<br>for the <em>first</em> time."],
+  [T.hookEnd, T.leaveEnd, "Too often, they walk out —<br>and no one <em>calls.</em>"],
+  [T.leaveEnd, T.bodyEnd, "One body. <em>Many</em> members."],
+  [T.carEnd + .2, T.ringEnd, "So that no one walks <em>alone.</em>"],
+];
+let lastCap = "";
+
+function renderAt(t) {
+  /* backgrounds */
+  const ivory = Math.min(prog(t, T.bodyEnd - .1, T.bodyEnd + .6, easeInOut), 1 - prog(t, T.carEnd - .2, T.carEnd + .4, easeInOut));
+  $("ivoryBg").style.opacity = ivory;
+  $("world").style.opacity = 1 - ivory;
+
+  /* captions */
+  const cur = CAPS.find(([a, b]) => t >= a && t < b);
+  const capEl = $("cap");
+  if (cur) {
+    if (lastCap !== cur[2]) { capEl.innerHTML = cur[2]; lastCap = cur[2]; }
+    const o = win(t, cur[0], cur[1], .55), y = (1 - prog(t, cur[0], cur[0] + .7)) * 18;
+    capEl.style.opacity = o; capEl.style.transform = `translateY(${y}px)`;
+  } else capEl.style.opacity = 0;
+  $("ref").style.opacity = win(t, T.leaveEnd + .6, T.bodyEnd, .5) * .9;
+
+  /* the door */
+  $("door").style.opacity = win(t, 0, T.leaveEnd + .6, .8);
+
+  /* people */
+  const one = $("one");
+  people.forEach((c, i) => {
+    let x, y, o = 1, r = 7;
+    if (t < T.leaveEnd) { [x, y] = ROWS[i]; o = prog(t, .1 + (i % 9) * .05 + Math.floor(i / 9) * .08, .7 + (i % 9) * .05 + Math.floor(i / 9) * .08); }
+    else if (t < T.carEnd) { const k = prog(t, T.leaveEnd + (i / N) * .9, T.leaveEnd + 1.6 + (i / N) * .9, easeInOut); x = lerp(ROWS[i][0], BODY[i][0], k); y = lerp(ROWS[i][1], BODY[i][1], k); }
+    else { const k = prog(t, T.carEnd + .1 + (i / N) * .6, T.carEnd + 1.5 + (i / N) * .6, easeInOut); x = lerp(BODY[i][0], RING[i][0], k); y = lerp(BODY[i][1], RING[i][1], k); r = lerp(7, 5.5, k); o = 1 - prog(t, T.ringEnd, T.ringEnd + .8); }
+    c.setAttribute("cx", x.toFixed(1)); c.setAttribute("cy", y.toFixed(1)); c.setAttribute("r", r); c.style.opacity = o;
+  });
+  // the one: walks in, sits, walks out unseen, comes back to the centre
+  let ox, oy, oo = 1;
+  const door = [225, 440];
+  if (t < 1.2) { ox = door[0]; oy = door[1]; oo = prog(t, .6, 1.2); }
+  else if (t < T.hookEnd) { const k = prog(t, 1.2, 3.2, easeInOut); ox = lerp(door[0], SEAT[0], k); oy = lerp(door[1], SEAT[1], k) - Math.sin(k * Math.PI) * 40; }
+  else if (t < T.leaveEnd) { const k = prog(t, T.hookEnd + .4, T.leaveEnd - .4, easeInOut); ox = lerp(SEAT[0], 110, k); oy = lerp(SEAT[1], door[1], k) - Math.sin(k * Math.PI) * 30; oo = 1 - .75 * k; }
+  else { const k = prog(t, T.leaveEnd + .8, T.leaveEnd + 2.4, easeInOut); ox = lerp(110, 800, k); oy = lerp(door[1], 450, k) - Math.sin(k * Math.PI) * 60; oo = lerp(.25, 1, k); }
+  if (t >= T.carEnd) oo = 0;
+  one.setAttribute("cx", ox.toFixed(1)); one.setAttribute("cy", oy.toFixed(1)); one.style.opacity = oo;
+  one.setAttribute("r", t > T.leaveEnd + 2 && t < T.bodyEnd ? 11 + Math.sin((t - T.leaveEnd - 2) * 3) * 1.5 : 11);
+
+  // links draw once the body has gathered
+  LINKS.forEach(([a, b], i) => {
+    const el = linkEls[i], pa = people[a], pb = b === -1 ? null : people[b];
+    el.setAttribute("x1", pa.getAttribute("cx")); el.setAttribute("y1", pa.getAttribute("cy"));
+    el.setAttribute("x2", pb ? pb.getAttribute("cx") : one.getAttribute("cx")); el.setAttribute("y2", pb ? pb.getAttribute("cy") : one.getAttribute("cy"));
+    el.style.opacity = t < T.bodyEnd + 1 ? prog(t, T.leaveEnd + 1.6 + (i / LINKS.length) * 1, T.leaveEnd + 2.2 + (i / LINKS.length) * 1) : 1 - prog(t, T.carEnd, T.carEnd + .6);
+  });
+
+  /* the mark: arc embraces the one, then becomes the logo */
+  const mark = $("mark");
+  if (t < T.carEnd) mark.style.opacity = 0;
+  else {
+    mark.style.opacity = 1;
+    // big embrace around (640,400), then settle to logo size above the wordmark
+    const k = prog(t, T.ringEnd + .2, T.ringEnd + 1.6, easeInOut);
+    const s = lerp(12, 4.2, k);
+    const cx = lerp(640, 392, k), cy = lerp(400, 300, k); // dot position
+    mark.setAttribute("transform", `translate(${cx - 21 * s} ${cy - 16 * s}) scale(${s})`);
+    $("mArc").style.strokeDashoffset = 1 - prog(t, T.carEnd + .9, T.carEnd + 2.4, easeInOut);
+    $("mStem").style.opacity = prog(t, T.ringEnd + .9, T.ringEnd + 1.5);
+    // logo rule: in the logo the one is the same colour as the arm
+    const g = prog(t, T.ringEnd + 1.2, T.ringEnd + 2);
+    $("mDot").setAttribute("fill", `rgb(${Math.round(lerp(224, 246, g))},${Math.round(lerp(178, 243, g))},${Math.round(lerp(90, 236, g))})`);
+  }
+
+  /* carousel */
+  const car = $("carousel");
+  const co = Math.min(prog(t, T.bodyEnd + .1, T.bodyEnd + .7), 1 - prog(t, T.carEnd - .3, T.carEnd + .2, easeInOut));
+  car.style.opacity = co;
+  car.style.visibility = co > 0 ? "visible" : "hidden";
+  if (co > 0) {
+    const u = (t - T.bodyEnd) / SLOT, s = Math.floor(u), f = u - s, tr = .62 / SLOT;
+    const k = Math.min(CARDS.length - 1, s - 1 + easeInOut(f / tr));
+    cardEls.forEach((el, i) => {
+      const d = i - k, ad = Math.abs(d);
+      el.style.transform = `translateX(${640 + d * 840}px) scale(${1 - .07 * Math.min(1, ad)}) rotate(${d * 1.2}deg)`;
+      el.style.opacity = ad > 1.6 ? 0 : 1 - Math.max(0, ad - .6) * .9;
+      if (ad < 1.6) V[i](Math.max(0, t - (T.bodyEnd + i * SLOT) - .35));
+    });
+    dotEls.forEach((d, i) => { const a = clamp(1 - Math.abs(i - k)); d.style.width = `${8 + 22 * a}px`; d.style.background = `rgba(14,90,70,${.22 + .78 * a})`; });
+  }
+
+  /* end card */
+  const word = $("word");
+  const w = prog(t, T.ringEnd + 1.3, T.ringEnd + 2.1);
+  word.style.opacity = w; word.style.transform = `translateX(${452 + (1 - w) * 24}px)`;
+  const tg = prog(t, T.ringEnd + 2, T.ringEnd + 2.7); $("tagline").style.opacity = tg; $("tagline").style.transform = `translateY(${(1 - tg) * 16}px)`;
+  const ln = prog(t, T.ringEnd + 2.6, T.ringEnd + 3.2); $("launch").style.opacity = ln; $("launch").style.transform = `translateY(${(1 - ln) * 12}px)`;
+  $("byline").style.opacity = prog(t, T.ringEnd + 3, T.ringEnd + 3.6) ;
+  /* fade to night at the very end */
+  $("stage").style.filter = `brightness(${1 - prog(t, T.end - .5, T.end) * .0})`;
+}
+window.renderAt = renderAt;
+window.FILM_DURATION = T.end;
+
+/* fit to window */
+function fit() { const s = Math.min(innerWidth / 1280, innerHeight / 720); $("stage").style.transform = `scale(${s})`; }
+addEventListener("resize", fit); fit();
+renderAt(0);
+if (location.search.includes("play")) {
+  const t0 = performance.now();
+  const loop = (now) => { renderAt(((now - t0) / 1000) % T.end); requestAnimationFrame(loop); };
+  document.fonts.ready.then(() => requestAnimationFrame(loop));
+}
+</script>
+</body>
+</html>
