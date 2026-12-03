@@ -248,15 +248,6 @@ export async function disconnectAction(_: ActionState, fd: FormData): Promise<Ac
   });
 }
 
-export async function changePlanAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  return act(async () => {
-    const ctx = await requireOrg(slugOf(fd), "billing.manage");
-    await admin.changePlan(ctx, str(fd, "plan"));
-    refresh(ctx.org.slug, "/admin/billing");
-    return "Plan updated.";
-  });
-}
-
 /* ─────────────── Account & notifications (any member) ─────────────── */
 
 export async function preferencesAction(_: ActionState, fd: FormData): Promise<ActionState> {

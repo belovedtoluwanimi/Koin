@@ -3,10 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Container, Display, Eyebrow, Lede } from "@/components/marketing/section";
 import { Button } from "@/components/ui/button";
+import { formatMoney } from "@/lib/money";
 import { LIMIT_LABELS, PLANS } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Pricing", description: "Simple plans for every size of church — from church plants to networks." };
+export const metadata: Metadata = { title: "Pricing", description: "Simple naira plans for every size of church — from church plants to large congregations." };
 
 const INCLUDED = [
   "Follow-Up Engine with automations",
@@ -19,7 +20,7 @@ const INCLUDED = [
   "Audit log",
 ];
 
-const fmt = (cents: number | null) => (cents === null ? null : cents === 0 ? "$0" : `$${(cents / 100).toFixed(0)}`);
+const fmt = (minor: number) => (minor === 0 ? "₦0" : formatMoney(minor, "NGN"));
 const lim = (n: number | null) => (n === null ? "Unlimited" : n.toLocaleString());
 
 export default function PricingPage() {
@@ -36,7 +37,7 @@ export default function PricingPage() {
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {PLANS.map((p) => {
             const featured = p.code === "growth";
-            const price = fmt(p.priceMonthlyCents);
+            const price = fmt(p.priceMonthlyMinor);
             return (
               <li
                 key={p.code}
@@ -50,9 +51,12 @@ export default function PricingPage() {
                   {featured && <span className="rounded-full bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">Most churches</span>}
                 </div>
                 <p className={cn("mt-2 min-h-[44px] text-[14px]", featured ? "text-ivory/65" : "text-sand-600")}>{p.description}</p>
-                <p className="mt-6 font-serif text-[52px] leading-none">
-                  {price ?? "Let's talk"}
-                  {price && p.priceMonthlyCents !== 0 && <span className={cn("ml-1 font-sans text-sm", featured ? "text-ivory/60" : "text-sand-500")}>/ month</span>}
+                <p className="mt-6 font-serif text-[44px] leading-none">
+                  {price}
+                  {p.priceMonthlyMinor !== 0 && <span className={cn("ml-1 font-sans text-sm", featured ? "text-ivory/60" : "text-sand-500")}>/ month</span>}
+                </p>
+                <p className={cn("mt-2 text-[13px]", featured ? "text-ivory/60" : "text-sand-500")}>
+                  {p.priceYearlyMinor ? `or ${formatMoney(p.priceYearlyMinor, "NGN")} a year — two months free` : "Free for as long as you like"}
                 </p>
                 <dl className={cn("mt-6 flex flex-col gap-2 border-t pt-5 text-[14px]", featured ? "border-ivory/10" : "border-sand-100")}>
                   {(Object.keys(LIMIT_LABELS) as (keyof typeof LIMIT_LABELS)[]).map((k) => (
@@ -69,11 +73,7 @@ export default function PricingPage() {
                     variant={featured ? "primary" : "secondary"}
                     className={cn("w-full", featured && "bg-ivory text-ink hover:bg-surface")}
                   >
-                    {p.code === "enterprise" ? (
-                      <a href="mailto:hello@groveconnect.example?subject=KOIN%20Enterprise">Talk to us</a>
-                    ) : (
-                      <Link href="/signup">{p.code === "free" ? "Start free" : "Start with KOIN"}</Link>
-                    )}
+                    <Link href="/signup">{p.code === "free" ? "Start free" : "Start with KOIN"}</Link>
                   </Button>
                 </div>
               </li>
@@ -81,8 +81,9 @@ export default function PricingPage() {
           })}
         </ul>
         <p className="mt-6 text-[13px] text-sand-500">
-          Every church starts on Free. Upgrades to paid plans are arranged directly with Grove Connect while online payments are being introduced — your
-          workspace keeps working throughout.
+          Prices include VAT. Every church starts on Free and can upgrade at any time — pay securely with Paystack by card, bank transfer or USSD. WhatsApp
+          messages sent through your own WhatsApp Business number are billed by Meta directly to your church; &ldquo;Open in WhatsApp&rdquo; is free.
+          Networks and denominations with several branches: talk to us about one price for all your churches.
         </p>
       </Container>
       <section className="border-t border-sand-200 bg-sand-100/60">

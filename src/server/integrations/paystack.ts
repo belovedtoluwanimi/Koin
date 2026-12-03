@@ -1,0 +1,104 @@
+import "server-only";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { env } from "@/server/env";
+import { AppError } from "@/server/errors";
+
+/** Overridable only so tests can point at a local mock of the Paystack API. */
+const api = () => process.env.PAYSTACK_API_BASE || "https://api.paystack.co";
+
+export type PaystackAuthorization = {
+  authorization_code: string;
+  reusable: boolean;
+  last4: string;
+  exp_month: string;
+  exp_year: string;
+  card_type?: string;
+  brand?: string;
+  bank?: string | null;
+  channel?: string;
+};
+
+/** The part of a Paystack transaction KOIN relies on (from verify, charge_authorization and the charge.success webhook). */
+export type PaystackTransaction = {
+  reference: string;
+  status: "success" | "failed" | "abandoned" | "ongoing" | "pending" | "processing" | "queued" | "reversed" | string;
+  amount: number;
+  currency: string;
+  channel?: string;
+  gateway_response?: string;
+  paid_at?: string | null;
+  authorization?: PaystackAuthorization | null;
+  customer?: { email?: string; customer_code?: string } | null;
+  metadata?: Record<string, unknown> | string | null;
+};
+
+export const paystackConfigured = () => !!env().PAYSTACK_SECRET_KEY;
+
+function secret() {
+  const key = env().PAYSTACK_SECRET_KEY;
+  if (!key) throw new AppError("Online payments aren't set up yet (PAYSTACK_SECRET_KEY).", 503, "config");
+  return key;
+}
+
+async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${api()}${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${secret()}`, "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    throw new AppError("We couldn't reach Paystack. Please try again in a moment.", 502, "paystack");
+  }
+  const json = (await res.json().catch(() => ({}))) as { status?: boolean; message?: string; data?: T };
+  if (!res.ok || !json.status || !json.data) {
+    throw new AppError(json.message ? `Paystack: ${json.message}` : `Paystack returned an error (${res.status}).`, 502, "paystack");
+  }
+  return json.data;
+}
+
+/** Starts a hosted checkout. The church is sent to `authorization_url` and comes back to `callbackUrl?reference=…`. */
+export function initializeTransaction(input: {
+  email: string;
+  amountMinor: number;
+  currency: string;
+  reference: string;
+  callbackUrl: string;
+  metadata: Record<string, unknown>;
+}) {
+  return call<{ authorization_url: string; reference: string }>("POST", "/transaction/initialize", {
+    email: input.email,
+    amount: input.amountMinor,
+    currency: input.currency,
+    reference: input.reference,
+    callback_url: input.callbackUrl,
+    metadata: input.metadata,
+  });
+}
+
+export function verifyTransaction(reference: string) {
+  return call<PaystackTransaction>("GET", `/transaction/verify/${encodeURIComponent(reference)}`);
+}
+
+/** Charges a saved card (automatic renewal). */
+export function chargeAuthorization(input: { email: string; amountMinor: number; currency: string; authorizationCode: string; reference: string; metadata: Record<string, unknown> }) {
+  return call<PaystackTransaction>("POST", "/transaction/charge_authorization", {
+    email: input.email,
+    amount: input.amountMinor,
+    currency: input.currency,
+    authorization_code: input.authorizationCode,
+    reference: input.reference,
+    metadata: input.metadata,
+  });
+}
+
+/** Webhooks are signed with HMAC-SHA512 of the raw body using the secret key. */
+export function validWebhookSignature(rawBody: string, signature: string | null): boolean {
+  const key = env().PAYSTACK_SECRET_KEY;
+  if (!key || !signature) return false;
+  const expected = Buffer.from(createHmac("sha512", key).update(rawBody).digest("hex"));
+  const given = Buffer.from(signature);
+  return expected.length === given.length && timingSafeEqual(expected, given);
+}

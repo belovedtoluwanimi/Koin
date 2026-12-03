@@ -36,6 +36,20 @@
       "when": 1796327266532,
       "tag": "0004_features_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796338879641,
+      "tag": "0005_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796338880805,
+      "tag": "0006_plan_prices_naira",
+      "breakpoints": true
     }
   ]
 }

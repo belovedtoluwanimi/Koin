@@ -386,7 +386,7 @@ async function seedGrace(hash: string) {
       .update(s.organizationSettings)
       .set({ ministries: ["Worship", "Children", "Youth", "Young Adults", "Hospitality", "Media", "Outreach", "Prayer"] })
       .where(eq(s.organizationSettings.organizationId, orgId));
-    await tx.update(s.subscriptions).set({ planCode: "growth", status: "active" }).where(eq(s.subscriptions.organizationId, orgId));
+    await tx.update(s.subscriptions).set({ planCode: "enterprise", status: "active" }).where(eq(s.subscriptions.organizationId, orgId));
     await addMember(tx, orgId, team.david, R.pastor, "Senior Pastor");
     await addMember(tx, orgId, team.john, R.followup_leader, "Follow-Up Coordinator");
     await addMember(tx, orgId, team.tolu, R.followup_leader, "Welcome Team");

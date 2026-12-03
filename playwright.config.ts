@@ -29,6 +29,10 @@ export default defineConfig({
       WHATSAPP_API_BASE: `http://127.0.0.1:${PORT + 899}`,
       WHATSAPP_WEBHOOK_VERIFY_TOKEN: "e2e-verify-token",
       WHATSAPP_APP_SECRET: "e2e-app-secret",
+      // Paystack → a mock API started by billing.spec.ts.
+      PAYSTACK_API_BASE: `http://127.0.0.1:${PORT + 898}`,
+      PAYSTACK_SECRET_KEY: "sk_test_e2e",
+      PLATFORM_ADMIN_EMAILS: "admin@gracecity.demo",
     },
   },
 });

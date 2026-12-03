@@ -2,7 +2,6 @@ import "server-only";
 import { and, asc, count, desc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { ALL_PERMISSIONS, isPermissionKey, permissionLabel, type PermissionKey } from "@/lib/permissions";
-import { PLANS } from "@/lib/plans";
 import type { OrgContext } from "@/server/authz/context";
 import { randomToken, sha256 } from "@/server/auth/crypto";
 import { runAsSystem, type Tx } from "@/server/db";
@@ -14,8 +13,6 @@ import {
   organizations,
   rolePermissions,
   roles,
-  subscriptionPlans,
-  subscriptions,
   users,
 } from "@/server/db/schema";
 import { appUrl, sendEmail } from "@/server/email";
@@ -25,7 +22,7 @@ import type { WhatsAppConfig } from "@/server/integrations/types";
 import { WhatsAppCloudProvider } from "@/server/integrations/whatsapp";
 import { toWhatsAppNumber } from "@/lib/phone";
 import { audit } from "./audit";
-import { assertWithinLimit, getPlan, usage } from "./limits";
+import { assertWithinLimit } from "./limits";
 
 const idOk = (id: string) => z.uuid().safeParse(id).success;
 
@@ -521,43 +518,6 @@ export async function disconnectIntegration(ctx: OrgContext, provider: "whatsapp
       .set({ status: "disconnected", encryptedConfig: null, displayInfo: {} })
       .where(and(eq(integrations.organizationId, ctx.orgId), eq(integrations.provider, provider)));
     await audit(tx, ctx, { action: "integration.disconnected", summary: `Disconnected ${provider}`, resourceType: "integration" });
-  });
-}
-
-/* ─────────────────────────── Billing ─────────────────────────── */
-
-export async function billingOverview(ctx: OrgContext) {
-  ctx.require("billing.manage");
-  return ctx.run(async (tx) => {
-    const plan = await getPlan(tx, ctx.orgId);
-    const used = await usage(tx, ctx.orgId);
-    const [sub] = await tx.select().from(subscriptions).where(eq(subscriptions.organizationId, ctx.orgId));
-    const plans = await tx.select().from(subscriptionPlans).orderBy(asc(subscriptionPlans.sortOrder));
-    return { plan, usage: used, subscription: sub ?? null, plans };
-  });
-}
-
-/**
- * Plan changes. Payment processing isn't connected yet, so moving to a paid
- * plan is not self-serve: we record nothing and tell the admin how to proceed.
- * Downgrading to Free is allowed if current usage fits.
- */
-export async function changePlan(ctx: OrgContext, code: string) {
-  ctx.require("billing.manage");
-  const plan = PLANS.find((p) => p.code === code);
-  if (!plan) throw new NotFoundError("We couldn't find that plan.");
-  if (plan.code !== "free") {
-    throw new ValidationError("Online payments aren't enabled yet. Contact Grove Connect to upgrade — your workspace keeps working in the meantime.");
-  }
-  await ctx.run(async (tx) => {
-    const used = await usage(tx, ctx.orgId);
-    for (const [k, max] of Object.entries(plan.limits)) {
-      if (max !== null && used[k as keyof typeof used] > max) {
-        throw new ValidationError("Your current usage is above the Free plan's limits.");
-      }
-    }
-    await tx.update(subscriptions).set({ planCode: "free", status: "active" }).where(eq(subscriptions.organizationId, ctx.orgId));
-    await audit(tx, ctx, { action: "billing.plan_changed", summary: "Changed plan to Free", resourceType: "subscription" });
   });
 }
 

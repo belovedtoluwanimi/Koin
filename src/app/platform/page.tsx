@@ -1,0 +1,73 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { CopyValue } from "@/components/admin/integrations";
+import { ActionForm } from "@/components/admin/kit";
+import { KoinLogo } from "@/components/brand/logo";
+import { PilotLinkForm } from "@/components/platform/pilot-form";
+import { Badge, Card } from "@/components/ui/primitives";
+import { PLANS } from "@/lib/plans";
+import { formatDate } from "@/lib/utils";
+import { getSessionUser } from "@/server/auth/session";
+import { canManagePilots, listPromos } from "@/server/services/billing";
+import { revokePilotLinkAction } from "./actions";
+
+export const metadata: Metadata = { title: "Pilot links", robots: { index: false } };
+
+/** Grove Connect staff only (PLATFORM_ADMIN_EMAILS): special sign-up links for pilot churches. */
+export default async function PlatformPage() {
+  const user = await getSessionUser();
+  if (!canManagePilots(user)) notFound();
+  const promos = await listPromos();
+
+  return (
+    <main className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
+      <KoinLogo />
+      <h1 className="mt-8 text-[28px] font-semibold tracking-tight">Pilot links</h1>
+      <p className="mt-1.5 text-[15px] text-sand-600">
+        Each link gives one church a paid plan free for a set time. Send each pilot church its own link; when they sign up (or apply it to an existing church), the free period starts.
+      </p>
+
+      <Card className="mt-8 p-5 sm:p-6">
+        <h2 className="mb-4 font-semibold">New link</h2>
+        <PilotLinkForm plans={PLANS.filter((p) => p.code !== "free").map((p) => ({ code: p.code, name: p.name }))} />
+      </Card>
+
+      <ul className="mt-8 flex flex-col gap-3">
+        {promos.map((p) => {
+          const live = !p.revokedAt && (!p.expiresAt || p.expiresAt > new Date()) && p.redemptionCount < p.maxRedemptions;
+          return (
+            <li key={p.code}>
+              <Card className="p-5">
+                <div className="flex flex-wrap items-center gap-3">
+                  <h3 className="font-semibold">{p.label}</h3>
+                  <Badge tone={live ? "emerald" : "neutral"}>{p.revokedAt ? "Switched off" : live ? "Ready to use" : p.redemptionCount >= p.maxRedemptions ? "Used" : "Expired"}</Badge>
+                  <span className="text-[13px] text-sand-500">
+                    {PLANS.find((x) => x.code === p.planCode)?.name} · {p.freeMonths} months free · used {p.redemptionCount} of {p.maxRedemptions}
+                    {p.expiresAt && ` · link expires ${formatDate(p.expiresAt)}`}
+                  </span>
+                </div>
+                <div className="mt-3">
+                  <CopyValue value={p.link} label="Pilot link" />
+                </div>
+                {p.churches.length > 0 && (
+                  <ul className="mt-3 text-[13px] text-sand-600">
+                    {p.churches.map((c) => (
+                      <li key={c.slug}>
+                        {c.church} joined {formatDate(c.at)} · free until {formatDate(c.freeUntil)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {live && (
+                  <div className="mt-3">
+                    <ActionForm action={revokePilotLinkAction} values={{ code: p.code }} submit="Switch off" submitVariant="ghost" />
+                  </div>
+                )}
+              </Card>
+            </li>
+          );
+        })}
+      </ul>
+    </main>
+  );
+}

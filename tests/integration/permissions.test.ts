@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { loadOrgContext, effectivePermissions } from "@/server/authz/context";
 import { ForbiddenError } from "@/server/errors";
 import * as admin from "@/server/services/admin";
+import * as billing from "@/server/services/billing";
 import * as care from "@/server/services/care";
 import * as fu from "@/server/services/followup";
 import * as groups from "@/server/services/groups";
@@ -88,7 +89,7 @@ describe("built-in roles", () => {
     const pastor = await C.member("pastor");
     await expect(care.listCases(pastor)).resolves.toBeTruthy();
     await expect(admin.listTeam(pastor)).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(admin.billingOverview(pastor)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(billing.billingOverview(pastor)).rejects.toBeInstanceOf(ForbiddenError);
   });
 });
 

@@ -31,7 +31,9 @@ export async function syncReferenceData(db: PostgresJsDatabase<any>) {
       set: {
         name: sql`excluded.name`,
         description: sql`excluded.description`,
-        priceMonthlyCents: sql`excluded.price_monthly_cents`,
+        currency: sql`excluded.currency`,
+        priceMonthlyMinor: sql`excluded.price_monthly_minor`,
+        priceYearlyMinor: sql`excluded.price_yearly_minor`,
         limits: sql`excluded.limits`,
         sortOrder: sql`excluded.sort_order`,
       },

@@ -168,7 +168,10 @@ export const subscriptionPlans = pgTable("subscription_plans", {
   code: text("code").primaryKey(),
   name: text("name").notNull(),
   description: text("description").notNull(),
-  priceMonthlyCents: integer("price_monthly_cents"),
+  currency: text("currency").notNull().default("NGN"),
+  /** Prices in minor units (kobo), VAT included. */
+  priceMonthlyMinor: integer("price_monthly_minor").notNull().default(0),
+  priceYearlyMinor: integer("price_yearly_minor").notNull().default(0),
   /** Feature limits; `null` means unlimited. */
   limits: jsonb("limits").$type<PlanLimits>().notNull(),
   sortOrder: integer("sort_order").notNull().default(0),
@@ -887,8 +890,85 @@ export const subscriptions = pgTable("subscriptions", {
     .references(() => subscriptionPlans.code),
   status: subscriptionStatus("status").notNull().default("trialing"),
   currentPeriodEnd: ts("current_period_end"),
+  /** How the current plan came about: free, paid (Paystack), pilot (promo link) or manual (set by Grove Connect). */
+  source: text("source").$type<"free" | "paid" | "pilot" | "manual">().notNull().default("free"),
+  interval: text("interval").$type<"month" | "year">(),
+  /** What was paid for the current period (minor units), used to credit unused days on a plan change. */
+  pricePaidMinor: integer("price_paid_minor"),
+  /** Don't renew; drop to Free when the period ends. */
+  cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+  /** Reusable Paystack card authorization (encrypted), for automatic renewals. */
+  encryptedAuthorization: text("encrypted_authorization"),
+  card: jsonb("card").$type<{ brand: string; last4: string; expMonth: string; expYear: string; bank?: string | null }>(),
+  billingEmail: text("billing_email"),
+  promoCode: text("promo_code"),
+  /** When a renewal first failed or a free period ran out without payment; the plan drops to Free 7 days later. */
+  pastDueSince: ts("past_due_since"),
+  /** Last renewal reminder sent for the current period: "month" | "week" | "day". */
+  reminderStage: text("reminder_stage"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
+});
+
+export const paymentStatus = pgEnum("payment_status", ["pending", "success", "failed", "abandoned"]);
+
+/** Every attempt to pay for KOIN (checkout or automatic renewal). */
+export const payments = pgTable(
+  "payments",
+  {
+    id: id(),
+    organizationId: orgId(),
+    /** Our reference, also Paystack's transaction reference. */
+    reference: text("reference").notNull().unique(),
+    kind: text("kind").$type<"checkout" | "renewal">().notNull(),
+    planCode: text("plan_code")
+      .notNull()
+      .references(() => subscriptionPlans.code),
+    interval: text("interval").$type<"month" | "year">().notNull(),
+    amountMinor: integer("amount_minor").notNull(),
+    currency: text("currency").notNull().default("NGN"),
+    status: paymentStatus("status").notNull().default("pending"),
+    channel: text("channel"),
+    failureReason: text("failure_reason"),
+    paidAt: ts("paid_at"),
+    periodEnd: ts("period_end"),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("payments_org_created_idx").on(t.organizationId, t.createdAt)],
+);
+
+/** Special sign-up links (pilot churches, partners): a plan free for a number of months. Global, managed by Grove Connect. */
+export const promoCodes = pgTable("promo_codes", {
+  code: text("code").primaryKey(),
+  /** Who it's for, e.g. "Hope Chapel, Ikeja". */
+  label: text("label").notNull(),
+  planCode: text("plan_code")
+    .notNull()
+    .references(() => subscriptionPlans.code),
+  freeMonths: integer("free_months").notNull().default(12),
+  maxRedemptions: integer("max_redemptions").notNull().default(1),
+  redemptionCount: integer("redemption_count").notNull().default(0),
+  expiresAt: ts("expires_at"),
+  revokedAt: ts("revoked_at"),
+  createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+});
+
+export const promoRedemptions = pgTable("promo_redemptions", {
+  id: id(),
+  /** One promotion per church. */
+  organizationId: uuid("organization_id")
+    .notNull()
+    .unique()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  code: text("code")
+    .notNull()
+    .references(() => promoCodes.code),
+  redeemedById: uuid("redeemed_by_id").references(() => users.id, { onDelete: "set null" }),
+  freeUntil: ts("free_until").notNull(),
+  createdAt: createdAt(),
 });
 
 /* ─────────────────────────── Sunday services ─────────────────────────── */
@@ -1130,4 +1210,6 @@ export const TENANT_TABLES = [
   "funds",
   "donations",
   "broadcasts",
+  "payments",
+  "promo_redemptions",
 ] as const;

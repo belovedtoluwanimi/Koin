@@ -118,6 +118,8 @@ Sign in as different roles to see the same church through different permissions.
 | `RESEND_API_KEY`, `EMAIL_FROM` | – | Transactional email through Resend (needs a verified domain you own). `EMAIL_FROM` overrides the sender for any provider. |
 | `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | – | Enables the WhatsApp webhook (replies and delivery ticks). Callback URL: `/api/webhooks/whatsapp`. |
 | `WHATSAPP_APP_SECRET` | – | Meta app secret; when set, webhook signatures (`X-Hub-Signature-256`) are required. |
+| `PAYSTACK_SECRET_KEY` | – | Turns on online payments (card, transfer, USSD). Paystack webhook URL: `/api/webhooks/paystack`. |
+| `PLATFORM_ADMIN_EMAILS` | – | Grove Connect staff who can create pilot links at `/platform`. |
 
 Each church enters its own WhatsApp credentials in **Administration → Integrations**. They are stored encrypted in the database, never in environment variables.
 
@@ -289,7 +291,11 @@ tests/                     integration (Vitest) and e2e (Playwright)
 
 ## Known limitations
 
-- **Payments** aren't processed. Plan limits are enforced, but upgrades are manual through Grove Connect.
+- **Payments** use Paystack and are charged in naira only. Prices and how they were worked out are in [docs/pricing.md](docs/pricing.md).
+  - Cards are saved for automatic renewal. Transfer and USSD payers get reminder emails instead.
+  - Renewals run in the daily cron.
+  - Pilot links (one free year) are created at `/platform`.
+  - KOIN doesn't issue VAT invoices yet.
 - **WhatsApp** needs each church's Meta Business credentials. Business-initiated messages outside the 24-hour window need Meta-approved templates, which KOIN doesn't manage yet.
 - **SMS** has no provider yet.
 - **Email** needs `RESEND_API_KEY`. Without it nothing is emailed: invitation links are shown in the UI, and in development verification and reset links appear in the server log.
