@@ -68,11 +68,12 @@ export async function recordServiceAttendanceAction(slug: string, id: string, _:
   const res = await act(async () => {
     const ctx = await requireOrg(slug, "people.edit");
     const date = str(fd, "date") || new Date().toISOString().slice(0, 10);
-    await ctx.run(async (tx) => {
-      await people.recordAttendance(ctx, { personIds: [id], date, kind: "service" }, tx);
-      await recordActivity(tx, ctx, { personId: id, type: "attendance", summary: "Attended a service", permission: "people.view", occurredAt: new Date(`${date}T10:00:00Z`) });
+    const added = await ctx.run(async (tx) => {
+      const n = await people.recordAttendance(ctx, { personIds: [id], date, kind: "service" }, tx);
+      if (n) await recordActivity(tx, ctx, { personId: id, type: "attendance", summary: "Attended a service", permission: "people.view", occurredAt: new Date(`${date}T10:00:00Z`) });
+      return n;
     });
-    return "Attendance recorded.";
+    return added ? "Attendance recorded." : "Already recorded for that day.";
   });
   revalidatePath(`/w/${slug}/people/${id}`);
   return res;
