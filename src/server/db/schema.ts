@@ -13,6 +13,7 @@
  */
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   customType,
   date,
@@ -94,6 +95,10 @@ export const integrationProvider = pgEnum("integration_provider", ["whatsapp", "
 export const integrationStatus = pgEnum("integration_status", ["connected", "disconnected", "error"]);
 export const automationTrigger = pgEnum("automation_trigger", ["visitor_created", "prayer_created", "care_created"]);
 export const jobStatus = pgEnum("job_status", ["pending", "running", "done", "failed"]);
+export const householdRole = pgEnum("household_role", ["head", "spouse", "child", "other"]);
+export const eventRegistrationStatus = pgEnum("event_registration_status", ["registered", "attended", "cancelled"]);
+export const donationMethod = pgEnum("donation_method", ["cash", "transfer", "card", "other"]);
+export const broadcastStatus = pgEnum("broadcast_status", ["draft", "sending", "sent"]);
 
 /* ─────────────────────────── Global tables ─────────────────────────── */
 
@@ -339,6 +344,9 @@ export const people = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     deletedAt: ts("deleted_at"),
+    weddingAnniversary: date("wedding_anniversary"),
+    /** "single" | "married" | "widowed" | "divorced" | "separated". */
+    maritalStatus: text("marital_status"),
   },
   (t) => [
     index("people_org_name_idx").on(t.organizationId, t.lastName, t.firstName),
@@ -365,10 +373,16 @@ export const attendance = pgTable(
     date: date("date").notNull(),
     recordedById: uuid("recorded_by_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
+    /** Set for Sunday roll-call (kind = service). */
+    occurrenceId: uuid("occurrence_id").references(() => serviceOccurrences.id, { onDelete: "cascade" }),
+    /** Set when attendance comes from an event registration (kind = event). */
+    eventId: uuid("event_id").references(() => events.id, { onDelete: "cascade" }),
   },
   (t) => [
     index("attendance_person_idx").on(t.organizationId, t.personId, t.date),
     index("attendance_group_idx").on(t.groupId, t.date),
+    uniqueIndex("attendance_occurrence_person_uq").on(t.occurrenceId, t.personId),
+    uniqueIndex("attendance_event_person_uq").on(t.eventId, t.personId),
   ],
 );
 
@@ -759,11 +773,13 @@ export const messages = pgTable(
     sentAt: ts("sent_at"),
     sentById: uuid("sent_by_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
+    broadcastId: uuid("broadcast_id").references(() => broadcasts.id, { onDelete: "set null" }),
   },
   (t) => [
     index("messages_org_created_idx").on(t.organizationId, t.createdAt),
     index("messages_person_idx").on(t.personId, t.createdAt),
     index("messages_status_idx").on(t.status, t.scheduledFor),
+    index("messages_broadcast_idx").on(t.broadcastId),
   ],
 );
 
@@ -875,6 +891,201 @@ export const subscriptions = pgTable("subscriptions", {
   updatedAt: updatedAt(),
 });
 
+/* ─────────────────────────── Sunday services ─────────────────────────── */
+
+export const services = pgTable(
+  "services",
+  {
+    id: id(),
+    organizationId: orgId(),
+    name: text("name").notNull(),
+    /** 0 = Sunday … 6 = Saturday. */
+    weekday: integer("weekday").notNull().default(0),
+    /** Local start time, "HH:MM". */
+    time: text("time"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("services_org_idx").on(t.organizationId, t.weekday, t.time)],
+);
+
+export const serviceOccurrences = pgTable(
+  "service_occurrences",
+  {
+    id: id(),
+    organizationId: orgId(),
+    serviceId: uuid("service_id")
+      .notNull()
+      .references(() => services.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    /** Ushers' headcount tally (anonymous). First-timers are included in the totals. */
+    men: integer("men").notNull().default(0),
+    women: integer("women").notNull().default(0),
+    children: integer("children").notNull().default(0),
+    firstTimers: integer("first_timers").notNull().default(0),
+    notes: text("notes"),
+    recordedById: uuid("recorded_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("service_occurrences_service_date_uq").on(t.serviceId, t.date),
+    index("service_occurrences_org_date_idx").on(t.organizationId, t.date),
+  ],
+);
+
+/* ───────────────────────────── Households ───────────────────────────── */
+
+export const households = pgTable(
+  "households",
+  {
+    id: id(),
+    organizationId: orgId(),
+    name: text("name").notNull(),
+    address: text("address"),
+    primaryContactId: uuid("primary_contact_id").references(() => people.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("households_org_name_idx").on(t.organizationId, t.name)],
+);
+
+export const householdMembers = pgTable(
+  "household_members",
+  {
+    organizationId: orgId(),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    role: householdRole("role").notNull().default("other"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.householdId, t.personId] }),
+    // A person belongs to at most one household.
+    uniqueIndex("household_members_person_uq").on(t.personId),
+  ],
+);
+
+/* ────────────────────────────── Events ────────────────────────────── */
+
+export const events = pgTable(
+  "events",
+  {
+    id: id(),
+    organizationId: orgId(),
+    title: text("title").notNull(),
+    description: text("description"),
+    startsAt: ts("starts_at").notNull(),
+    endsAt: ts("ends_at"),
+    location: text("location"),
+    /** Maximum places (registrants + their guests); null = unlimited. */
+    capacity: integer("capacity"),
+    isPublic: boolean("is_public").notNull().default(false),
+    registrationOpen: boolean("registration_open").notNull().default(true),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts("deleted_at"),
+  },
+  (t) => [index("events_org_starts_idx").on(t.organizationId, t.startsAt)],
+);
+
+export const eventRegistrations = pgTable(
+  "event_registrations",
+  {
+    id: id(),
+    organizationId: orgId(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    status: eventRegistrationStatus("status").notNull().default("registered"),
+    /** Extra people coming with the registrant. */
+    guests: integer("guests").notNull().default(0),
+    source: followUpSource("source").notNull().default("manual"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("event_registrations_event_person_uq").on(t.eventId, t.personId),
+    index("event_registrations_person_idx").on(t.personId),
+  ],
+);
+
+/* ────────────────────────────── Giving ────────────────────────────── */
+
+export const funds = pgTable(
+  "funds",
+  {
+    id: id(),
+    organizationId: orgId(),
+    name: text("name").notNull(),
+    description: text("description"),
+    isActive: boolean("is_active").notNull().default(true),
+    position: integer("position").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("funds_org_name_uq").on(t.organizationId, t.name)],
+);
+
+export const donations = pgTable(
+  "donations",
+  {
+    id: id(),
+    organizationId: orgId(),
+    /** Null for anonymous gifts and Sunday offering batches. */
+    personId: uuid("person_id").references(() => people.id, { onDelete: "set null" }),
+    fundId: uuid("fund_id")
+      .notNull()
+      .references(() => funds.id, { onDelete: "restrict" }),
+    /** Amount in the currency's minor unit (kobo for NGN). */
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+    currency: text("currency").notNull().default("NGN"),
+    method: donationMethod("method").notNull().default("cash"),
+    reference: text("reference"),
+    receivedAt: date("received_at").notNull(),
+    recordedById: uuid("recorded_by_id").references(() => users.id, { onDelete: "set null" }),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("donations_org_received_idx").on(t.organizationId, t.receivedAt),
+    index("donations_person_idx").on(t.personId, t.receivedAt),
+    index("donations_fund_idx").on(t.fundId),
+  ],
+);
+
+/* ──────────────────────────── Broadcasts ──────────────────────────── */
+
+/** A one-to-many message. Individual deliveries are `messages` rows carrying `broadcast_id`. */
+export const broadcasts = pgTable(
+  "broadcasts",
+  {
+    id: id(),
+    organizationId: orgId(),
+    channel: messageChannel("channel").notNull(),
+    name: text("name").notNull(),
+    body: text("body").notNull(),
+    subject: text("subject"),
+    templateId: uuid("template_id").references(() => messageTemplates.id, { onDelete: "set null" }),
+    /** Audience definition (statuses, tags, groups…), interpreted by the messaging service. */
+    audience: jsonb("audience").$type<Record<string, unknown>>().notNull().default({}),
+    status: broadcastStatus("status").notNull().default("draft"),
+    totalCount: integer("total_count").notNull().default(0),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    sentAt: ts("sent_at"),
+  },
+  (t) => [index("broadcasts_org_created_idx").on(t.organizationId, t.createdAt)],
+);
+
 /** Tables protected by tenant RLS. Kept in one place so the RLS migration and tests agree. */
 export const TENANT_TABLES = [
   "organization_settings",
@@ -910,4 +1121,13 @@ export const TENANT_TABLES = [
   "activities",
   "audit_logs",
   "subscriptions",
+  "services",
+  "service_occurrences",
+  "households",
+  "household_members",
+  "events",
+  "event_registrations",
+  "funds",
+  "donations",
+  "broadcasts",
 ] as const;

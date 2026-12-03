@@ -22,6 +22,20 @@
       "when": 1796161007012,
       "tag": "0002_user_theme",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796327260238,
+      "tag": "0003_features",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796327266532,
+      "tag": "0004_features_rls",
+      "breakpoints": true
     }
   ]
 }
