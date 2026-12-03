@@ -55,14 +55,14 @@ test.describe("permissions are enforced server-side", () => {
     await ctx2.close();
   });
 
-  test("mutating API calls require a same-origin request (CSRF)", async ({ page }) => {
+  test("mutating API calls require a same-origin request (CSRF)", async ({ page, baseURL }) => {
     await login(page, "admin@gracecity.demo");
     const api = page.context().request;
     const cross = await api.post("/api/v1/orgs/grace-city/people", { data: { firstName: "Csrf" }, headers: { Origin: "https://evil.example" } });
     expect(cross.status()).toBe(403);
     const same = await api.post("/api/v1/orgs/grace-city/people", {
       data: { firstName: "Api", lastName: "Created", organizationId: "00000000-0000-0000-0000-000000000000" },
-      headers: { Origin: "http://localhost:3100" },
+      headers: { Origin: new URL(baseURL!).origin },
     });
     expect(same.status()).toBe(201);
   });
