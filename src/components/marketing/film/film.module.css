@@ -1,0 +1,472 @@
+/*
+ * The KOIN story film. The stage is a 1600×900 design space scaled to its
+ * container: overlay text uses `em`, where 1em = 10 design px (100cqw / 160).
+ */
+
+.stage {
+  --f-bg: #f3efe5;
+  --f-bg2: #fbfaf6;
+  --f-dot: #0e5a46;
+  --f-dot2: #3f8a68;
+  --f-dot3: #8fa892;
+  --f-dim: #b4ad9c;
+  --f-new: #a39c8b;
+  --f-ada: #c27a12;
+  --f-line: rgb(14 90 70 / 0.26);
+  --f-light: #d29b3c;
+  --f-mark: #0e5a46;
+  --f-circle: #1c6f51;
+  --f-text: #0f1412;
+  --f-muted: #5d584c;
+  --f-accent: #0e5a46;
+  --f-card: #ffffff;
+  --f-card-border: rgb(15 20 18 / 0.07);
+  --f-shadow: 0 2.4em 5em -2.4em rgb(15 20 18 / 0.28), 0 0.2em 0.6em rgb(15 20 18 / 0.05);
+  --f-chat: #f4efe4;
+  --f-bubble: #dcf3dc;
+  --f-badge: #ecf4f0;
+  --f-badge-text: #0b4a3a;
+  --f-track: #e8e4da;
+  --f-vignette: rgb(214 205 186 / 0.55);
+  --f-scrim: rgb(246 243 236 / 0.94);
+
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  container-type: inline-size;
+  background: radial-gradient(120% 95% at 50% 32%, var(--f-bg2), var(--f-bg) 72%);
+  color: var(--f-text);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+:global(html.dark) .stage:not([data-theme="light"]),
+.stage[data-theme="dark"] {
+  --f-bg: #090d0c;
+  --f-bg2: #10251d;
+  --f-dot: #a9cdb9;
+  --f-dot2: #74ad8f;
+  --f-dot3: #4f6e5d;
+  --f-dim: #444c47;
+  --f-new: #737b76;
+  --f-ada: #ebb65f;
+  --f-line: rgb(169 205 185 / 0.3);
+  --f-light: #ebb65f;
+  --f-mark: #eceee9;
+  --f-circle: #a9cdb9;
+  --f-text: #eceee9;
+  --f-muted: #a9b0ab;
+  --f-accent: #5fb18c;
+  --f-card: #141a17;
+  --f-card-border: rgb(236 238 233 / 0.09);
+  --f-shadow: 0 2.4em 5em -2em rgb(0 0 0 / 0.7), 0 0 0 0.1em rgb(255 255 255 / 0.02) inset;
+  --f-chat: #111815;
+  --f-bubble: #154a37;
+  --f-badge: #143a2d;
+  --f-badge-text: #9fe0c2;
+  --f-track: #26312b;
+  --f-vignette: rgb(0 0 0 / 0.6);
+  --f-scrim: rgb(9 13 12 / 0.92);
+}
+
+.world {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 42%;
+}
+.svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.koinonia {
+  font-family: var(--font-serif), Georgia, serif;
+  font-style: italic;
+  font-size: 250px;
+  fill: var(--f-dot);
+}
+.vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 75% 75% at 50% 45%, transparent 60%, var(--f-vignette) 100%),
+    linear-gradient(to bottom, transparent 66%, var(--f-scrim) 100%);
+  z-index: 1;
+}
+.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-size: calc(100cqw / 160);
+  font-family: var(--font-sans);
+  z-index: 2;
+}
+
+/* ── Cards ─────────────────────────────────────── */
+.card {
+  position: absolute;
+  padding: 2.2em 2.4em;
+  border-radius: 1.8em;
+  background: var(--f-card);
+  border: 0.1em solid var(--f-card-border);
+  box-shadow: var(--f-shadow);
+  color: var(--f-text);
+  will-change: transform, opacity;
+}
+.chat {
+  background: var(--f-chat);
+  padding: 1.6em 1.8em 2em;
+}
+.chatHead {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  font-size: 1em;
+  padding-bottom: 1.2em;
+  border-bottom: 0.1em solid var(--f-card-border);
+}
+.chatHead .avatar {
+  font-size: 1.7em;
+}
+.bubble {
+  font-size: 1.55em;
+  line-height: 1.42;
+  margin-top: 0.9em;
+  margin-left: auto;
+  max-width: 86%;
+  padding: 0.65em 0.9em;
+  border-radius: 0.9em 0.9em 0.25em 0.9em;
+  background: var(--f-bubble);
+  box-shadow: 0 0.06em 0.12em rgb(0 0 0 / 0.08);
+}
+.bubbleThem {
+  margin-left: 0;
+  border-radius: 0.9em 0.9em 0.9em 0.25em;
+  background: var(--f-card);
+}
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 1.6em;
+}
+.kicker {
+  font-size: 1.2em;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--f-muted);
+}
+.title {
+  font-size: 2.2em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  margin-top: 0.15em;
+}
+.muted {
+  font-size: 1.45em;
+  line-height: 1.35;
+  color: var(--f-muted);
+  margin-top: 0.2em;
+}
+.row .muted {
+  font-size: 1em;
+  margin: 0;
+}
+.quote {
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 2.7em;
+  line-height: 1.12;
+  margin-top: 0.4em;
+}
+.field {
+  margin-top: 1.8em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+}
+.label {
+  font-size: 1.2em;
+  color: var(--f-muted);
+}
+.input {
+  display: flex;
+  align-items: center;
+  font-size: 2em;
+  height: 1.8em;
+  padding: 0 0.5em;
+  border-radius: 0.3em;
+  border: 0.06em solid var(--f-card-border);
+  background: color-mix(in srgb, var(--f-text) 3%, transparent);
+}
+.caret {
+  display: inline-block;
+  width: 0.06em;
+  height: 1.05em;
+  margin-left: 0.05em;
+  background: var(--f-accent);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  margin-top: 1em;
+  font-size: 1.55em;
+  line-height: 1.3;
+}
+.check {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.25em;
+  height: 1.25em;
+  border-radius: 999px;
+  border: 0.08em solid var(--f-accent);
+  background: color-mix(in srgb, var(--f-accent) calc(var(--on, 0) * 100%), transparent);
+  color: #fff;
+}
+.check svg {
+  width: 0.85em;
+  height: 0.85em;
+}
+.qr {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.25em;
+  width: 6em;
+  height: 6em;
+  padding: 0.7em;
+  border-radius: 0.8em;
+  border: 0.1em solid var(--f-card-border);
+  flex-shrink: 0;
+}
+.qr span {
+  background: var(--f-text);
+  border-radius: 0.12em;
+}
+.avatars {
+  display: flex;
+}
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.2em;
+  height: 2.2em;
+  border-radius: 999px;
+  font-size: 1em;
+  font-weight: 600;
+  color: hsl(var(--h, 160) 40% 22%);
+  background: hsl(var(--h, 160) 45% 84%);
+  box-shadow: 0 0 0 0.12em var(--f-card);
+}
+.avatars .avatar + .avatar {
+  margin-left: -0.45em;
+}
+.avatars .avatar:first-child {
+  color: #fff;
+  background: var(--f-ada);
+}
+.avatarLg {
+  font-size: 1.9em;
+}
+:global(html.dark) .stage:not([data-theme="light"]) .avatar,
+.stage[data-theme="dark"] .avatar {
+  color: hsl(var(--h, 160) 45% 88%);
+  background: hsl(var(--h, 160) 22% 26%);
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.82em;
+  font-weight: 600;
+  padding: 0.4em 0.85em;
+  border-radius: 999px;
+  background: var(--f-badge);
+  color: var(--f-badge-text);
+  white-space: nowrap;
+}
+.row > .badge {
+  font-size: 0.85em;
+}
+.progress {
+  height: 0.6em;
+  border-radius: 999px;
+  margin-top: 1.8em;
+  background: var(--f-track);
+  overflow: hidden;
+}
+.progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--f-accent);
+}
+.attention {
+  display: flex;
+  align-items: center;
+  gap: 1.3em;
+  margin-top: 1.2em;
+}
+.bar {
+  width: 0.5em;
+  align-self: stretch;
+  min-height: 5em;
+  border-radius: 999px;
+  background: var(--f-ada);
+}
+.private {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: 0.85em;
+  color: var(--f-muted);
+}
+.private svg {
+  width: 1em;
+  height: 1em;
+}
+.button {
+  font-size: 0.85em;
+  font-weight: 600;
+  padding: 0.55em 1.1em;
+  border-radius: 0.5em;
+  background: var(--f-accent);
+  color: #fff;
+}
+:global(html.dark) .stage:not([data-theme="light"]) .button,
+.stage[data-theme="dark"] .button {
+  color: #06150f;
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--f-text);
+}
+
+/* Labels for the three who slip away */
+.pill {
+  position: absolute;
+  transform: translate(2em, -50%);
+  font-size: 1.7em;
+  white-space: nowrap;
+  padding: 0.45em 0.95em;
+  border-radius: 999px;
+  background: var(--f-card);
+  border: 0.06em solid var(--f-card-border);
+  color: var(--f-muted);
+  box-shadow: var(--f-shadow);
+}
+.pillLeft {
+  transform: translate(calc(-100% - 2em), -50%);
+}
+
+.wordmark {
+  position: absolute;
+  left: 50%;
+  top: 56.5%;
+  text-align: center;
+  color: var(--f-text);
+}
+.wordmark span {
+  display: block;
+  font-size: 5.6em;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  margin-right: -0.22em;
+  line-height: 1;
+}
+.wordmark small {
+  display: block;
+  margin-top: 0.9em;
+  font-size: 1.5em;
+  letter-spacing: 0.06em;
+  color: var(--f-muted);
+}
+
+/* ── Captions (in frame) ───────────────────────── */
+.caption {
+  position: absolute;
+  left: 10em;
+  right: 10em;
+  bottom: 6.4em;
+  color: var(--f-text);
+}
+.chapter {
+  font-size: 1.35em;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--f-accent);
+  margin-bottom: 1.1em;
+}
+.chapter span {
+  opacity: 0.55;
+  margin-right: 0.5em;
+}
+.headline {
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 5.4em;
+  line-height: 1.02;
+  letter-spacing: -0.01em;
+  max-width: 21em;
+}
+.headline span {
+  display: inline-block;
+  white-space: pre;
+}
+.body {
+  font-size: 2.2em;
+  line-height: 1.38;
+  max-width: 38em;
+  margin-top: 0.55em;
+  color: var(--f-muted);
+}
+.captionEnd {
+  left: 0;
+  right: 0;
+  bottom: 7em;
+  text-align: center;
+}
+.captionEnd .headline,
+.captionEnd .body {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.captions .caption {
+  transition: transform 300ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.lifted .caption {
+  transform: translate3d(0, -5.2em, 0);
+}
+
+@container (max-width: 639px) {
+  .caption {
+    display: none;
+  }
+  .vignette {
+    background: radial-gradient(ellipse 75% 75% at 50% 45%, transparent 60%, var(--f-vignette) 100%);
+  }
+}
+
+.ended {
+  display: none;
+}
+
+/* Caption bar under the picture on narrow screens */
+.captionBar {
+  padding: 14px 16px 16px;
+  min-height: 132px;
+}
+.chapterBar {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-emerald-700);
+  margin-bottom: 6px;
+}
