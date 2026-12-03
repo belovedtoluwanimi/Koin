@@ -15,6 +15,7 @@ import {
   people,
   prayerRequests,
 } from "@/server/db/schema";
+import { sundayAbsentees } from "./attendance";
 import { careVisibility } from "./care";
 import { groupVisibility } from "./groups";
 import { prayerVisibility } from "./prayer";
@@ -242,6 +243,23 @@ export async function getAttention(ctx: Ctx): Promise<AttentionItem[]> {
           href: "/people?view=attention",
           count: absent.length,
           people: absent.slice(0, 4).map((p) => ({ id: p.id, name: name(p) })),
+        });
+      }
+    }
+
+    if (ctx.can("people.view") && (ctx.can("attendance.view") || ctx.can("attendance.record"))) {
+      // Regulars who've missed the last few Sundays at roll-call.
+      const { people: missed, threshold } = await sundayAbsentees(ctx, tx, 50);
+      if (missed.length) {
+        items.push({
+          key: "attendance.absent",
+          module: "people",
+          tone: "gentle",
+          title: `${missed.length}${missed.length === 50 ? "+" : ""} regular${missed.length === 1 ? " has" : "s have"} missed the last ${threshold} Sundays`,
+          detail: "Usually marked present at roll-call, but not lately. A friendly call may be welcome.",
+          href: "/attendance?view=absent",
+          count: missed.length,
+          people: missed.slice(0, 4).map((p) => ({ id: p.id, name: name(p) })),
         });
       }
     }
