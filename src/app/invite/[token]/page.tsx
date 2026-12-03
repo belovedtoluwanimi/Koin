@@ -3,14 +3,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { KoinLogo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
-import { getSessionUser } from "@/server/auth/session";
+import { destroyCurrentSession, getSessionUser } from "@/server/auth/session";
 import { acceptInvitation, findInvitation } from "@/server/services/admin";
 import { publicMessage } from "@/server/errors";
 
 export const metadata: Metadata = { title: "Join your team", robots: { index: false } };
 
-export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
+export default async function InvitePage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ error?: string }> }) {
   const { token } = await params;
+  const { error } = await searchParams;
   const invite = await findInvitation(token);
   const user = await getSessionUser();
 
@@ -27,10 +28,21 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
     redirect(`/w/${slug}`);
   }
 
+  async function switchAccount() {
+    "use server";
+    await destroyCurrentSession();
+    redirect(`/login?next=/invite/${token}`);
+  }
+
   return (
     <div className="flex min-h-dvh flex-col bg-ivory px-5 py-8 sm:px-10">
       <KoinLogo />
       <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center py-10">
+        {error && (
+          <p role="alert" className="mb-6 rounded-md bg-danger-soft px-4 py-3 text-sm text-danger">
+            {error.slice(0, 300)}
+          </p>
+        )}
         {!invite ? (
           <>
             <h1 className="text-[28px] font-semibold tracking-tight">This invitation isn&apos;t valid</h1>
@@ -51,9 +63,16 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
                   </Button>
                 </form>
               ) : (
-                <p className="rounded-md bg-warning-soft px-4 py-3 text-sm text-warning">
-                  You&apos;re signed in as {user.email}. Sign out and sign in as {invite.email} to accept.
-                </p>
+                <div className="flex flex-col gap-3">
+                  <p className="rounded-md bg-warning-soft px-4 py-3 text-sm text-warning">
+                    You&apos;re signed in as {user.email}. Sign in as {invite.email} to accept.
+                  </p>
+                  <form action={switchAccount}>
+                    <Button type="submit" size="lg" variant="secondary" className="w-full">
+                      Sign out and switch account
+                    </Button>
+                  </form>
+                </div>
               )
             ) : (
               <div className="flex flex-col gap-3">

@@ -1,6 +1,7 @@
 "use server";
 
 import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { THEME_COOKIE } from "@/lib/theme";
@@ -156,6 +157,8 @@ export async function updateProfileAction(_: ActionState, fd: FormData): Promise
     if (!user) throw new UnauthorizedError();
     const name = z.string().trim().min(2, "Enter your name").max(80).parse(str(fd, "name"));
     await db().update(users).set({ name }).where(eq(users.id, user.id));
+    // Your name shows in the sidebar, greetings and team lists across every workspace.
+    revalidatePath("/", "layout");
     return "Profile updated.";
   });
 }
