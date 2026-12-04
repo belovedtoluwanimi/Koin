@@ -1,4 +1,5 @@
 import "server-only";
+import type { Tx } from "@/server/db";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Ctx } from "@/server/authz/context";
@@ -20,13 +21,14 @@ export function sniffImageType(buf: Buffer): "image/png" | "image/jpeg" | "image
 }
 
 /** Stores an uploaded image (e.g. church logo) for this organization. Returns the file id. */
-export async function uploadImage(ctx: Ctx, file: File | null, opts: { isPublic: boolean; purpose: string }) {
+export async function uploadImage(ctx: Ctx, file: File | null, opts: { isPublic: boolean; purpose: string; maxBytes?: number; tx?: Tx }) {
   if (!file || file.size === 0) throw new ValidationError("Choose an image to upload.");
-  if (file.size > MAX_IMAGE_BYTES) throw new ValidationError("That image is larger than 512 KB. Try a smaller version.");
+  const max = opts.maxBytes ?? MAX_IMAGE_BYTES;
+  if (file.size > max) throw new ValidationError(`That image is larger than ${max >= 1024 * 1024 ? `${Math.round(max / (1024 * 1024))} MB` : `${Math.round(max / 1024)} KB`}. Try a smaller version.`);
   const data = Buffer.from(await file.arrayBuffer());
   const contentType = sniffImageType(data);
   if (!contentType) throw new ValidationError("Upload a PNG, JPEG or WebP image.");
-  return ctx.run(async (tx) => {
+  const exec = async (tx: Tx) => {
     await assertWithinLimit(tx, ctx.orgId, "storageMb", Math.ceil(data.length / (1024 * 1024)));
     const [row] = await tx
       .insert(files)
@@ -34,7 +36,8 @@ export async function uploadImage(ctx: Ctx, file: File | null, opts: { isPublic:
       .returning({ id: files.id });
     await audit(tx, ctx, { action: "file.uploaded", summary: `Uploaded ${opts.purpose}`, resourceType: "file", resourceId: row!.id });
     return row!.id;
-  });
+  };
+  return opts.tx ? exec(opts.tx) : ctx.run(exec);
 }
 
 /**

@@ -90,6 +90,13 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    module: "announcements",
+    label: "Announcements",
+    permissions: [
+      { key: "announcements.manage", label: "Post announcements", description: "Post announcements to the team and send them to members on WhatsApp." },
+    ],
+  },
+  {
     module: "attendance",
     label: "Attendance",
     permissions: [
@@ -178,7 +185,7 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; description: st
       "prayer.view", "prayer.create", "prayer.assign", "prayer.manage",
       "discipleship.view", "discipleship.create", "discipleship.manage",
       "groups.view", "groups.create", "groups.manage", "groups.sunday_school", "groups.house_fellowship",
-      "messages.view", "messages.send",
+      "messages.view", "messages.send", "announcements.manage",
       "reports.view",
       "attendance.view", "attendance.record",
       "events.view", "events.manage",

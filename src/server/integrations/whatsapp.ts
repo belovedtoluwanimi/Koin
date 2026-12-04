@@ -62,10 +62,14 @@ export class WhatsAppCloudProvider implements MessageProvider {
   }
 
   /** `to` must already be international digits (see toWhatsAppNumber). */
-  async send({ to, body }: { to: string; body: string }): Promise<DeliveryResult> {
+  async send({ to, body, imageUrl }: { to: string; body: string; imageUrl?: string | null }): Promise<DeliveryResult> {
     const recipient = to.replace(/\D/g, "");
     try {
-      const r = await this.post({ to: recipient, type: "text", text: { body, preview_url: true } });
+      // A picture with a caption (captions are limited to 1024 characters); otherwise plain text.
+      const r =
+        imageUrl && body.length <= 1024
+          ? await this.post({ to: recipient, type: "image", image: { link: imageUrl, caption: body } })
+          : await this.post({ to: recipient, type: "text", text: { body, preview_url: true } });
       if (r.ok) return { ok: true, status: "sent", providerMessageId: r.json.messages?.[0]?.id };
       if (OUTSIDE_WINDOW.has(r.json.error?.code ?? 0) && this.config.templateName) {
         return this.sendTemplate(recipient, this.config.templateName, this.config.templateLanguage ?? "en", [body]);

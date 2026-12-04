@@ -5,7 +5,8 @@ export type DeliveryResult =
 
 export interface MessageProvider {
   readonly channel: "whatsapp" | "email" | "sms";
-  send(input: { to: string; body: string; subject?: string | null }): Promise<DeliveryResult>;
+  /** imageUrl: a public image sent with the message (WhatsApp sends it as a picture with the body as caption). */
+  send(input: { to: string; body: string; subject?: string | null; imageUrl?: string | null }): Promise<DeliveryResult>;
 }
 
 export type WhatsAppConfig = {

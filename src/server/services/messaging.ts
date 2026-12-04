@@ -47,7 +47,7 @@ export const sendInput = z.object({
  * If the channel has no connected provider the message is stored as
  * `not_sent` with the reason — KOIN never pretends a message went out.
  */
-export async function sendMessage(ctx: Ctx, raw: z.input<typeof sendInput>, existingTx?: Tx, extra: { broadcastId?: string } = {}) {
+export async function sendMessage(ctx: Ctx, raw: z.input<typeof sendInput>, existingTx?: Tx, extra: { broadcastId?: string; mediaUrl?: string | null } = {}) {
   ctx.require("messages.send");
   const input = sendInput.parse(raw);
   const exec = async (tx: Tx) => {
@@ -89,6 +89,7 @@ export async function sendMessage(ctx: Ctx, raw: z.input<typeof sendInput>, exis
         scheduledFor: scheduled ? input.scheduledFor : null,
         sentById: ctx.userId,
         broadcastId: extra.broadcastId,
+        mediaUrl: extra.mediaUrl ?? null,
       })
       .returning();
     if (resolution.provider) {
@@ -123,7 +124,7 @@ export async function deliverMessage(orgId: string, messageId: string) {
       await tx.update(messages).set({ status: "not_sent", statusReason: resolution.reason }).where(eq(messages.id, msg.id));
       return;
     }
-    const result = await resolution.provider.send({ to: msg.toAddress, body: msg.body, subject: msg.subject });
+    const result = await resolution.provider.send({ to: msg.toAddress, body: msg.body, subject: msg.subject, imageUrl: msg.mediaUrl });
     await tx
       .update(messages)
       .set(

@@ -794,6 +794,8 @@ export const messages = pgTable(
     sentById: uuid("sent_by_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     broadcastId: uuid("broadcast_id").references(() => broadcasts.id, { onDelete: "set null" }),
+    /** Public image sent with the message (WhatsApp image + caption). */
+    mediaUrl: text("media_url"),
   },
   (t) => [
     index("messages_org_created_idx").on(t.organizationId, t.createdAt),
@@ -1183,6 +1185,48 @@ export const broadcasts = pgTable(
   (t) => [index("broadcasts_org_created_idx").on(t.organizationId, t.createdAt)],
 );
 
+/* ─────────────────────────── Announcements ─────────────────────────── */
+
+export const announcements = pgTable(
+  "announcements",
+  {
+    id: id(),
+    organizationId: orgId(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    imageFileId: uuid("image_file_id").references(() => files.id, { onDelete: "set null" }),
+    linkUrl: text("link_url"),
+    linkLabel: text("link_label"),
+    /** Who on the KOIN team sees it in the app: everyone | leaders | none (members-only WhatsApp announcement). */
+    teamAudience: text("team_audience").notNull().default("everyone"),
+    important: boolean("important").notNull().default(false),
+    pinned: boolean("pinned").notNull().default(false),
+    /** Members' WhatsApp send, when there was one. Also makes the public announcement page available. */
+    broadcastId: uuid("broadcast_id").references(() => broadcasts.id, { onDelete: "set null" }),
+    isPublic: boolean("is_public").notNull().default(false),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    deletedAt: ts("deleted_at"),
+  },
+  (t) => [index("announcements_org_created_idx").on(t.organizationId, t.createdAt)],
+);
+
+export const announcementReads = pgTable(
+  "announcement_reads",
+  {
+    organizationId: orgId(),
+    announcementId: uuid("announcement_id")
+      .notNull()
+      .references(() => announcements.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    readAt: ts("read_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.announcementId, t.userId] }), index("announcement_reads_user_idx").on(t.userId)],
+);
+
 /** Tables protected by tenant RLS. Kept in one place so the RLS migration and tests agree. */
 export const TENANT_TABLES = [
   "organization_settings",
@@ -1227,6 +1271,8 @@ export const TENANT_TABLES = [
   "funds",
   "donations",
   "broadcasts",
+  "announcements",
+  "announcement_reads",
   "payments",
   "promo_redemptions",
 ] as const;

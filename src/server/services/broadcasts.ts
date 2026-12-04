@@ -87,11 +87,11 @@ export async function previewBroadcast(ctx: Ctx, raw: { channel: "whatsapp" | "e
  * the broadcast becomes a tap-through list: each tap opens WhatsApp on the
  * user's phone with that person's message ready, and records it.
  */
-export async function createBroadcast(ctx: Ctx, raw: z.input<typeof broadcastInput>) {
+export async function createBroadcast(ctx: Ctx, raw: z.input<typeof broadcastInput>, opts: { imageUrl?: string | null; tx?: Tx } = {}) {
   ctx.require("messages.manage");
   ctx.require("messages.send");
   const input = broadcastInput.parse(raw);
-  return ctx.run(async (tx) => {
+  const exec = async (tx: Tx) => {
     const org = await orgOf(tx, ctx.orgId);
     const { reachable, tooMany } = await resolveAudience(tx, ctx.orgId, input.audience, input.channel, org);
     if (tooMany) throw new ValidationError(`That audience is larger than ${MAX_RECIPIENTS} people. Narrow it with a status, group or tag.`);
@@ -116,7 +116,7 @@ export async function createBroadcast(ctx: Ctx, raw: z.input<typeof broadcastInp
       .returning({ id: broadcasts.id });
     if (automatic) {
       for (const p of reachable) {
-        await sendMessage(ctx, { personId: p.id, channel: input.channel, body: input.body, subject: input.subject ?? (input.channel === "email" ? input.name : null), templateId: input.templateId }, tx, { broadcastId: b!.id });
+        await sendMessage(ctx, { personId: p.id, channel: input.channel, body: input.body, subject: input.subject ?? (input.channel === "email" ? input.name : null), templateId: input.templateId }, tx, { broadcastId: b!.id, mediaUrl: opts.imageUrl });
       }
     }
     await audit(tx, ctx, {
@@ -126,7 +126,8 @@ export async function createBroadcast(ctx: Ctx, raw: z.input<typeof broadcastInp
       resourceId: b!.id,
     });
     return { id: b!.id, automatic, count: reachable.length };
-  });
+  };
+  return opts.tx ? exec(opts.tx) : ctx.run(exec);
 }
 
 export async function listBroadcasts(ctx: Ctx) {

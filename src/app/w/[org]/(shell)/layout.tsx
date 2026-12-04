@@ -4,18 +4,19 @@ import { Shell } from "@/components/shell/shell";
 import { WorkspaceProvider } from "@/components/shell/workspace-context";
 import { fileUrl } from "@/lib/files";
 import { listMyOrganizations, requireOrgPage } from "@/server/authz/context";
+import { unreadAnnouncements } from "@/server/services/announcements";
 import { unreadCount } from "@/server/services/notifications";
 
 export default async function WorkspaceLayout({ children, params }: { children: React.ReactNode; params: Promise<{ org: string }> }) {
   const { org: slug } = await params;
   const ctx = await requireOrgPage(slug);
   if (!ctx.org.onboarded && ctx.can("organization.manage")) redirect(`/w/${slug}/setup`);
-  const [orgs, unread] = await Promise.all([listMyOrganizations(ctx.user.id), unreadCount(ctx)]);
+  const [orgs, unread, news] = await Promise.all([listMyOrganizations(ctx.user.id), unreadCount(ctx), unreadAnnouncements(ctx)]);
   const toOrg = (o: { slug: string; name: string; logoFileId: string | null }) => ({ slug: o.slug, name: o.name, logoUrl: fileUrl(o.logoFileId) });
 
   return (
     <WorkspaceProvider
-      value={{ slug: ctx.org.slug, name: ctx.org.name, permissions: [...ctx.permissions], userName: ctx.user.name, userId: ctx.user.id, timezone: ctx.org.timezone }}
+      value={{ slug: ctx.org.slug, name: ctx.org.name, permissions: [...ctx.permissions], userName: ctx.user.name, userId: ctx.user.id, timezone: ctx.org.timezone, badges: { "/announcements": news } }}
     >
       <Shell
         org={toOrg(ctx.org)}

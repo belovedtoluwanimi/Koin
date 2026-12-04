@@ -40,7 +40,7 @@ const canonicalHost = (() => {
 const nextConfig: NextConfig = {
   experimental: {
     // Logos are compressed in the browser first; this leaves headroom for multipart overhead.
-    serverActions: { bodySizeLimit: "2mb" },
+    serverActions: { bodySizeLimit: "4mb" },
   },
   async redirects() {
     if (!canonicalHost) return [];

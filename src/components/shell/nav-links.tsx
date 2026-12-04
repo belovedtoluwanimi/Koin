@@ -36,6 +36,11 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         >
           <Icon className={cn("size-[18px]", active ? "text-emerald-600" : "text-sand-400 group-hover:text-sand-600")} strokeWidth={1.8} />
           {i.label}
+          {!!ws.badges?.[i.href] && (
+            <span className="ml-auto rounded-full bg-emerald-600 px-1.5 py-px text-[11px] font-semibold text-white" aria-label={`${ws.badges[i.href]} unread`}>
+              {ws.badges[i.href]}
+            </span>
+          )}
         </Link>
       </li>
     );

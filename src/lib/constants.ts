@@ -11,6 +11,7 @@ export const NOTIFICATION_TYPES = [
   { key: "group.update", label: "Group updates" },
   { key: "discipleship.reminder", label: "Discipleship reminders" },
   { key: "celebrations.today", label: "Birthdays & anniversaries today" },
+  { key: "announcement", label: "Church announcements" },
   { key: "system", label: "System updates" },
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number]["key"];

@@ -11,6 +11,7 @@ export type NavItem = {
 
 export const MAIN_NAV: NavItem[] = [
   { href: "", label: "Overview", icon: "home", mobile: true },
+  { href: "/announcements", label: "Announcements", icon: "megaphone" },
   { href: "/people", label: "People", icon: "users", any: ["people.view"], mobile: true },
   { href: "/follow-up", label: "Follow-Up", icon: "route", any: ["followup.view"], mobile: true },
   { href: "/care", label: "Care", icon: "heart", any: ["care.view", "care.view_all"] },
