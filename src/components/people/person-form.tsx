@@ -72,7 +72,7 @@ export function PersonForm({
             </Select>
           )}
         </Field>
-        <Field label="Assigned leader" optional>
+        <Field label="Follow-up person" optional hint="Leave empty and KOIN assigns someone from the follow-up team.">
           {(p) => (
             <Select {...p} name="assignedLeaderId" defaultValue={defaults.assignedLeaderId ?? ""}>
               <option value="">No one yet</option>

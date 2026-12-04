@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import type { ActionState } from "@/components/ui/form";
 import { act, bool, list, str } from "@/server/action";
 import { requireOrg } from "@/server/authz/context";
+import { ValidationError } from "@/server/errors";
 import * as groups from "@/server/services/groups";
 
 const refresh = (slug: string, id?: string) => {
@@ -20,6 +21,7 @@ export async function saveGroupAction(slug: string, id: string | null, _: Action
       name: str(fd, "name"),
       description: str(fd, "description") || null,
       category: str(fd, "category") || null,
+      kind: (str(fd, "kind") || "small_group") as groups.GroupKind,
       leaderId: str(fd, "leaderId") || null,
       assistantLeaderId: str(fd, "assistantLeaderId") || null,
       meetingDay: str(fd, "meetingDay") || null,
@@ -61,5 +63,22 @@ export async function attendanceAction(slug: string, id: string, _: ActionState,
     return `Attendance saved — ${n} present.`;
   });
   refresh(slug, id);
+  return res;
+}
+
+/** Placement page and profile: put people in a Sunday school class or house fellowship (or take them out). */
+export async function placeAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug);
+    const kind = str(fd, "kind");
+    if (kind !== "sunday_school" && kind !== "house_fellowship") throw new ValidationError("Choose Sunday school or house fellowship.");
+    const groupId = str(fd, "groupId") || null;
+    const n = await groups.placeMany(ctx, list(fd, "personId"), kind, groupId);
+    const what = kind === "sunday_school" ? "Sunday school class" : "house fellowship";
+    return groupId ? `Placed ${n} ${n === 1 ? "person" : "people"}.` : `Taken out of their ${what}.`;
+  });
+  revalidatePath(`/w/${slug}/groups`, "layout");
+  revalidatePath(`/w/${slug}/people`, "layout");
+  revalidatePath(`/w/${slug}`, "layout");
   return res;
 }

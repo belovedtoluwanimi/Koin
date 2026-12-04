@@ -5,7 +5,7 @@ test.describe("permissions are enforced server-side", () => {
   test("Follow-Up Leader: follow-up yes; care, admin and export no", async ({ page }) => {
     await login(page, "john@gracecity.demo");
     await page.goto("/w/grace-city/follow-up");
-    await expect(page.getByRole("heading", { name: "Follow-Up" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Follow-Up", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Care" })).toHaveCount(0);
     await page.goto("/w/grace-city/care");
     await expect(page.getByText("You don't have access to care")).toBeVisible();

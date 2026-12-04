@@ -107,7 +107,17 @@ export const PERSON_STATUSES = ["visitor", "regular", "member", "inactive"] as c
 export const CONTACT_METHODS = ["whatsapp", "call", "sms", "email", "visit", "in_person"] as const;
 export const FOLLOW_UP_SOURCES = ["manual", "public_form", "qr", "event", "website", "whatsapp", "import"] as const;
 
+/** Group kinds, in the order they're shown. */
+export const GROUP_KIND_INFO = {
+  sunday_school: { label: "Sunday school class", plural: "Sunday school", overseer: "Sunday School Superintendent", leader: "Teacher" },
+  house_fellowship: { label: "House fellowship", plural: "House fellowships", overseer: "House Fellowship Coordinator", leader: "Leader" },
+  small_group: { label: "Small group", plural: "Other groups", overseer: "", leader: "Leader" },
+} as const;
+
 export const LABELS: Record<string, string> = {
+  sunday_school: "Sunday school class",
+  house_fellowship: "House fellowship",
+  small_group: "Small group",
   // statuses
   open: "Open",
   assigned: "Assigned",

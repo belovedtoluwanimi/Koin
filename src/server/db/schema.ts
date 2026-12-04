@@ -414,6 +414,8 @@ export const groups = pgTable(
     name: text("name").notNull(),
     description: text("description"),
     category: text("category"),
+    /** sunday_school | house_fellowship | small_group. A person belongs to at most one Sunday school class and one house fellowship. */
+    kind: text("kind").notNull().default("small_group"),
     leaderId: uuid("leader_id").references(() => users.id, { onDelete: "set null" }),
     assistantLeaderId: uuid("assistant_leader_id").references(() => users.id, { onDelete: "set null" }),
     meetingDay: text("meeting_day"),
@@ -425,7 +427,7 @@ export const groups = pgTable(
     updatedAt: updatedAt(),
     deletedAt: ts("deleted_at"),
   },
-  (t) => [index("groups_org_idx").on(t.organizationId, t.name), index("groups_leader_idx").on(t.leaderId)],
+  (t) => [index("groups_org_idx").on(t.organizationId, t.name), index("groups_leader_idx").on(t.leaderId), index("groups_org_kind_idx").on(t.organizationId, t.kind)],
 );
 
 export const groupMembers = pgTable(

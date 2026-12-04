@@ -14,6 +14,7 @@ type GroupDefaults = Partial<{
   name: string;
   description: string | null;
   category: string | null;
+  kind: string;
   leaderId: string | null;
   assistantLeaderId: string | null;
   meetingDay: string | null;
@@ -22,19 +23,60 @@ type GroupDefaults = Partial<{
   isActive: boolean;
 }>;
 
-function GroupForm({ slug, id, team, defaults = {}, canChangeLeaders }: { slug: string; id: string | null; team: Team; defaults?: GroupDefaults; canChangeLeaders: boolean }) {
+type KindOption = { value: string; label: string };
+
+function GroupForm({
+  slug,
+  id,
+  team,
+  defaults = {},
+  canChangeLeaders,
+  kinds,
+}: {
+  slug: string;
+  id: string | null;
+  team: Team;
+  defaults?: GroupDefaults;
+  canChangeLeaders: boolean;
+  kinds: KindOption[];
+}) {
   const [state, action] = useActionState(saveGroupAction.bind(null, slug, id), undefined);
+  const [kind, setKind] = useState(defaults.kind ?? kinds[0]?.value ?? "small_group");
+  const leaderWord = kind === "sunday_school" ? "Teacher" : "Leader";
   return (
     <form action={action} className="flex flex-col gap-4">
       <FormMessage state={state} />
-      <Field label="Group name" error={state?.fieldErrors?.name}>
-        {(p) => <Input {...p} name="name" defaultValue={defaults.name} required />}
+      {kinds.length > 1 ? (
+        <Field label="Type" hint="Everyone can be in one Sunday school class and one house fellowship.">
+          {(p) => (
+            <Select {...p} name="kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+              {kinds.map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      ) : (
+        <input type="hidden" name="kind" value={kind} />
+      )}
+      <Field label={kind === "sunday_school" ? "Class name" : kind === "house_fellowship" ? "Fellowship name" : "Group name"} error={state?.fieldErrors?.name}>
+        {(p) => (
+          <Input
+            {...p}
+            name="name"
+            defaultValue={defaults.name}
+            required
+            placeholder={kind === "sunday_school" ? "Young Adults class" : kind === "house_fellowship" ? "Lekki Phase 1 House Fellowship" : undefined}
+          />
+        )}
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Category" optional>
           {(p) => <Input {...p} name="category" defaultValue={defaults.category ?? ""} placeholder="Home Cell" />}
         </Field>
-        <Field label="Location" optional>
+        <Field label={kind === "house_fellowship" ? "Area / address" : "Location"} optional hint={kind === "house_fellowship" ? "Used to suggest this fellowship to people who live nearby." : undefined}>
           {(p) => <Input {...p} name="location" defaultValue={defaults.location ?? ""} />}
         </Field>
         <Field label="Meets on" optional>
@@ -52,7 +94,7 @@ function GroupForm({ slug, id, team, defaults = {}, canChangeLeaders }: { slug: 
         </Field>
         {canChangeLeaders ? (
           <>
-            <Field label="Leader" optional>
+            <Field label={leaderWord} optional>
               {(p) => (
                 <Select {...p} name="leaderId" defaultValue={defaults.leaderId ?? ""}>
                   <option value="">—</option>
@@ -64,7 +106,7 @@ function GroupForm({ slug, id, team, defaults = {}, canChangeLeaders }: { slug: 
                 </Select>
               )}
             </Field>
-            <Field label="Assistant leader" optional>
+            <Field label={`Assistant ${leaderWord.toLowerCase()}`} optional>
               {(p) => (
                 <Select {...p} name="assistantLeaderId" defaultValue={defaults.assistantLeaderId ?? ""}>
                   <option value="">—</option>
@@ -93,22 +135,22 @@ function GroupForm({ slug, id, team, defaults = {}, canChangeLeaders }: { slug: 
   );
 }
 
-export function NewGroupButton({ slug, team, canChangeLeaders }: { slug: string; team: Team; canChangeLeaders: boolean }) {
+export function NewGroupButton({ slug, team, canChangeLeaders, kinds, label = "New group" }: { slug: string; team: Team; canChangeLeaders: boolean; kinds: KindOption[]; label?: string }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
         <Button>
-          <Plus /> New group
+          <Plus /> {label}
         </Button>
       </DialogTrigger>
       <DialogContent title="Start a group">
-        <GroupForm slug={slug} id={null} team={team} canChangeLeaders={canChangeLeaders} />
+        <GroupForm slug={slug} id={null} team={team} canChangeLeaders={canChangeLeaders} kinds={kinds} />
       </DialogContent>
     </Dialog>
   );
 }
 
-export function EditGroupButton(props: { slug: string; id: string; team: Team; defaults: GroupDefaults; canChangeLeaders: boolean }) {
+export function EditGroupButton(props: { slug: string; id: string; team: Team; defaults: GroupDefaults; canChangeLeaders: boolean; kinds: KindOption[] }) {
   return (
     <Dialog>
       <DialogTrigger asChild>

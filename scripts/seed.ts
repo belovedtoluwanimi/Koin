@@ -360,6 +360,9 @@ async function seedGrace(hash: string) {
     grace: await makeUser("Grace Owusu", "grace@gracecity.demo", hash),
     kunle: await makeUser("Kunle Coker", "kunle@gracecity.demo", hash),
     bisi: await makeUser("Bisi Lawal", "bisi@gracecity.demo", hash),
+    femi: await makeUser("Femi Adeyemi", "femi@gracecity.demo", hash),
+    ada: await makeUser("Ada Nwosu", "ada@gracecity.demo", hash),
+    nkechi: await makeUser("Nkechi Obi", "nkechi@gracecity.demo", hash),
   };
 
   await runAsSystem(async (tx) => {
@@ -396,10 +399,13 @@ async function seedGrace(hash: string) {
     await addMember(tx, orgId, team.grace, R.group_leader, "Young Adults Leader");
     await addMember(tx, orgId, team.kunle, R.group_leader, "Home Cell Leader");
     await addMember(tx, orgId, team.bisi, R.finance, "Finance Officer");
+    await addMember(tx, orgId, team.femi, R.sunday_school_superintendent, "Sunday School Superintendent");
+    await addMember(tx, orgId, team.ada, R.followup_team, "Follow-Up Team");
+    await addMember(tx, orgId, team.nkechi, R.house_fellowship_coordinator, "House Fellowship Coordinator");
   });
 
   const staff = Object.values(team);
-  const followers = [team.john, team.tolu];
+  const followers = [team.john, team.tolu, team.ada];
 
   return runAsSystem(async (tx) => {
     // ── People ──────────────────────────────────────────────
@@ -526,6 +532,7 @@ async function seedGrace(hash: string) {
 
     // ── Groups ─────────────────────────────────────────────
     const groupIds: string[] = [];
+    const fellowshipPool = [...regulars].sort(() => rand() - 0.5);
     for (const [i, name] of GROUP_NAMES.entries()) {
       const leader = name.startsWith("Young Adults") ? team.grace : name.endsWith("Cell") ? team.kunle : pick(staff);
       const [g] = await tx
@@ -534,16 +541,18 @@ async function seedGrace(hash: string) {
           organizationId: orgId,
           name,
           category: name.includes("Cell") ? "Home Cell" : name.includes("Team") || name.includes("Choir") ? "Serving" : "Community",
+          kind: name.includes("Cell") ? "house_fellowship" : "small_group",
           leaderId: leader,
           meetingDay: pick(["Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]),
           meetingTime: pick(["6:00 PM", "6:30 PM", "7:00 PM", "10:00 AM"]),
-          location: pick(CITIES),
+          location: name.includes("Cell") ? name.replace(/ (Home )?Cell$/, "") : pick(CITIES),
           description: `A place to belong, grow and serve together.`,
           isActive: i < 40,
         })
         .returning({ id: s.groups.id });
       groupIds.push(g!.id);
-      const members = Array.from({ length: int(8, 22) }, () => pick(regulars));
+      // One house fellowship per person: cells take from a shared pool so nobody is in two.
+      const members = name.includes("Cell") ? fellowshipPool.splice(0, int(8, 16)) : Array.from({ length: int(8, 22) }, () => pick(regulars));
       const uniq = [...new Map(members.map((m) => [m.id, m])).values()];
       await tx.insert(s.groupMembers).values(uniq.map((m) => ({ organizationId: orgId, groupId: g!.id, personId: m.id, joinedAt: daysAgo(int(40, 400)) }))).onConflictDoNothing();
       const meetings = [7, 14, 21, 28].map((n) => dateStr(daysAgo(n - 2)));
@@ -552,6 +561,30 @@ async function seedGrace(hash: string) {
       if (rows.length) await tx.insert(s.attendance).values(rows);
     }
     await tx.insert(s.groupMembers).values({ organizationId: orgId, groupId: groupIds[0]!, personId: sarah.id }).onConflictDoNothing();
+
+    // ── Sunday school: classes with teachers; most members placed, some left for the Placement page ──
+    const classes = [
+      ["Adult Bible Class", team.samuel],
+      ["Young Adults Class", team.grace],
+      ["Couples Class", team.david],
+      ["Teens Class", team.tolu],
+      ["New Believers Class", team.femi],
+    ] as const;
+    const classIds: string[] = [];
+    for (const [cname, teacher] of classes) {
+      const [c] = await tx
+        .insert(s.groups)
+        .values({ organizationId: orgId, name: cname, kind: "sunday_school", category: "Sunday School", leaderId: teacher, meetingDay: "Sunday", meetingTime: "9:15 AM", location: "Main campus" })
+        .returning({ id: s.groups.id });
+      classIds.push(c!.id);
+    }
+    const toPlace = regulars.filter(() => chance(0.8));
+    if (toPlace.length) {
+      await tx
+        .insert(s.groupMembers)
+        .values(toPlace.map((m, i) => ({ organizationId: orgId, groupId: classIds[i % classIds.length]!, personId: m.id, joinedAt: daysAgo(int(20, 300)) })))
+        .onConflictDoNothing();
+    }
 
     // ── Discipleship: 8 pathways (Foundations + 7) ────────────
     const pathways = await tx.select().from(s.discipleshipPathways).where(eq(s.discipleshipPathways.organizationId, orgId));

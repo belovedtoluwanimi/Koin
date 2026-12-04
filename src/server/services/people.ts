@@ -207,7 +207,7 @@ export async function getPersonProfile(ctx: Ctx, id: string) {
       ? await tx.select({ id: users.id, name: users.name }).from(users).where(eq(users.id, person.assignedLeaderId))
       : [];
     const personGroups = await tx
-      .select({ id: groups.id, name: groups.name })
+      .select({ id: groups.id, name: groups.name, kind: groups.kind })
       .from(groupMembers)
       .innerJoin(groups, eq(groups.id, groupMembers.groupId))
       .where(and(eq(groupMembers.personId, id), eq(groupMembers.organizationId, ctx.orgId), isNull(groups.deletedAt)));

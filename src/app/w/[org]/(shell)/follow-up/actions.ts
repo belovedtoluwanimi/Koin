@@ -103,3 +103,13 @@ export async function createTaskAction(slug: string, personId: string, _: Action
   refresh(slug, personId);
   return res;
 }
+
+export async function assignAllUnassignedAction(slug: string): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "followup.assign");
+    const n = await fu.assignAllUnassigned(ctx);
+    return n ? `Assigned ${n} ${n === 1 ? "person" : "people"} to the follow-up team.` : "Everyone already has a follow-up person.";
+  });
+  refresh(slug);
+  return res;
+}

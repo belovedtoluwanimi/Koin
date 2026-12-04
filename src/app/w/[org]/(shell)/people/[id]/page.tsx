@@ -29,6 +29,8 @@ import { listMessages, listTemplates } from "@/server/services/messaging";
 import { getOrganizationProfile } from "@/server/services/organizations";
 import { displayName, getPersonProfile, listAssignableTeam } from "@/server/services/people";
 import { listPrayer } from "@/server/services/prayer";
+import { placementOptions, suggestFellowship } from "@/server/services/groups";
+import { PlaceSelect } from "@/components/groups/placement";
 import { runInTenant } from "@/server/db";
 import { integrations } from "@/server/db/schema";
 import { and, eq } from "drizzle-orm";
@@ -73,6 +75,7 @@ export default async function PersonPage({ params }: { params: Promise<{ org: st
     }),
   ]);
   const fu = followUp?.followUp;
+  const placeOptions = await placementOptions(ctx);
   const pendingTasks = followUp?.tasks.filter((t) => t.status === "pending") ?? [];
   const doneTasks = followUp?.tasks.filter((t) => t.status === "completed").slice(0, 3) ?? [];
   const waNumber = toWhatsAppNumber(person.phone, ctx.org.country, ctx.org.timezone);
@@ -80,26 +83,60 @@ export default async function PersonPage({ params }: { params: Promise<{ org: st
   const overview: [string, React.ReactNode][] = [
     ["First visited", formatDate(person.firstVisitAt)],
     ["Joined", person.joinedAt ? formatDate(person.joinedAt) : <span className="text-sand-400">Not yet</span>],
+    ...(["sunday_school", "house_fellowship"] as const).map((kind): [string, React.ReactNode] => {
+      const current = groups.find((g) => g.kind === kind);
+      const opts = placeOptions[kind];
+      if (opts) {
+        return [
+          kind === "sunday_school" ? "Sunday school" : "House fellowship",
+          <PlaceSelect
+            key={kind}
+            slug={org}
+            personId={id}
+            kind={kind}
+            value={current?.id ?? null}
+            options={opts}
+            suggestion={kind === "house_fellowship" ? suggestFellowship(person.city, opts)?.name : null}
+          />,
+        ];
+      }
+      return [
+        kind === "sunday_school" ? "Sunday school" : "House fellowship",
+        current ? (
+          ctx.canAny("groups.view", "groups.manage") ? (
+            <Link className="hover:underline" href={`${base}/groups/${current.id}`}>
+              {current.name}
+            </Link>
+          ) : (
+            current.name
+          )
+        ) : (
+          <span className="text-amber-700">Not placed yet</span>
+        ),
+      ];
+    }),
     [
-      "Group",
-      groups.length ? (
-        groups.map((g, i) => (
-          <span key={g.id}>
-            {i > 0 && ", "}
-            {ctx.canAny("groups.view", "groups.manage") ? (
-              <Link className="hover:underline" href={`${base}/groups/${g.id}`}>
-                {g.name}
-              </Link>
-            ) : (
-              g.name
-            )}
-          </span>
-        ))
+      "Other groups",
+      groups.filter((g) => g.kind === "small_group").length ? (
+        groups
+          .filter((g) => g.kind === "small_group")
+          .map((g, i) => (
+            <span key={g.id}>
+              {i > 0 && ", "}
+              {ctx.canAny("groups.view", "groups.manage") ? (
+                <Link className="hover:underline" href={`${base}/groups/${g.id}`}>
+                  {g.name}
+                </Link>
+              ) : (
+                g.name
+              )}
+            </span>
+          ))
       ) : (
-        <span className="text-sand-400">Not in a group yet</span>
+        <span className="text-sand-400">None</span>
       ),
     ],
-    ["Assigned leader", leader?.name ?? <span className="text-sand-400">No one yet</span>],
+    ["Follow-up person", leader?.name ?? <span className="text-sand-400">No one yet</span>],
     ["Last seen", lastSeen ? `${formatDate(lastSeen)}` : <span className="text-sand-400">No attendance recorded</span>],
   ];
   if (sundays) overview.push(["Sundays (last 13 weeks)", sundays.length ? `${sundays.length} · last ${formatDate(sundays[0]!.date, { short: true })}` : <span className="text-sand-400">None recorded</span>]);

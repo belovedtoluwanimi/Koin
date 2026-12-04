@@ -300,6 +300,46 @@ export async function getAttention(ctx: Ctx): Promise<AttentionItem[]> {
       }
     }
 
+    // Members and regulars not yet in a Sunday school class / house fellowship (for those who place people).
+    if (ctx.can("people.view")) {
+      for (const [kind, perm, what] of [
+        ["sunday_school", "groups.sunday_school", "a Sunday school class"],
+        ["house_fellowship", "groups.house_fellowship", "a house fellowship"],
+      ] as const) {
+        if (!ctx.can("groups.manage") && !ctx.can(perm)) continue;
+        const unplaced = await tx
+          .select({ id: people.id, firstName: people.firstName, lastName: people.lastName })
+          .from(people)
+          .where(
+            and(
+              eq(people.organizationId, ctx.orgId),
+              isNull(people.deletedAt),
+              inArray(people.status, ["member", "regular"]),
+              notExists(
+                tx
+                  .select({ one: sql`1` })
+                  .from(groupMembers)
+                  .innerJoin(groups, eq(groups.id, groupMembers.groupId))
+                  .where(and(eq(groupMembers.personId, people.id), eq(groups.kind, kind), isNull(groups.deletedAt))),
+              ),
+            ),
+          )
+          .limit(500);
+        if (unplaced.length) {
+          items.push({
+            key: `placement.${kind}`,
+            module: "groups",
+            tone: "gentle",
+            title: `${unplaced.length}${unplaced.length === 500 ? "+" : ""} member${unplaced.length === 1 ? " isn't" : "s aren't"} in ${what} yet`,
+            detail: "Every member should belong somewhere. Place them in one click.",
+            href: `/groups/placement?missing=${kind}`,
+            count: unplaced.length,
+            people: unplaced.slice(0, 4).map((p) => ({ id: p.id, name: name(p) })),
+          });
+        }
+      }
+    }
+
     const order = { urgent: 0, soon: 1, gentle: 2 };
     return items.sort((a, b) => order[a.tone] - order[b.tone]);
   });

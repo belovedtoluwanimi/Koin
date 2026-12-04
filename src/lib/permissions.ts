@@ -76,6 +76,8 @@ export const PERMISSION_GROUPS = [
       { key: "groups.view", label: "View own groups", description: "See groups they lead or assist." },
       { key: "groups.create", label: "Create groups", description: "Start new groups." },
       { key: "groups.manage", label: "Manage all groups", description: "See and manage every group." },
+      { key: "groups.sunday_school", label: "Oversee Sunday school", description: "Manage every Sunday school class, its teachers, and who is in which class." },
+      { key: "groups.house_fellowship", label: "Oversee house fellowships", description: "Manage every house fellowship, its leaders, and who is in which fellowship." },
     ],
   },
   {
@@ -152,7 +154,12 @@ export type SystemRoleKey =
   | "prayer_team"
   | "discipleship_leader"
   | "group_leader"
-  | "finance";
+  | "finance"
+  | "followup_team"
+  | "sunday_school_superintendent"
+  | "sunday_school_teacher"
+  | "house_fellowship_coordinator"
+  | "house_fellowship_leader";
 
 /** Built-in roles created for every new church. Owners always hold every permission. */
 export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; description: string; permissions: PermissionKey[] }> = {
@@ -170,7 +177,7 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; description: st
       "care.view", "care.view_all", "care.create", "care.assign", "care.edit", "care.private_notes",
       "prayer.view", "prayer.create", "prayer.assign", "prayer.manage",
       "discipleship.view", "discipleship.create", "discipleship.manage",
-      "groups.view", "groups.create", "groups.manage",
+      "groups.view", "groups.create", "groups.manage", "groups.sunday_school", "groups.house_fellowship",
       "messages.view", "messages.send",
       "reports.view",
       "attendance.view", "attendance.record",
@@ -179,7 +186,7 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; description: st
   },
   followup_leader: {
     name: "Follow-Up Leader",
-    description: "Welcomes visitors and makes sure every new person is contacted.",
+    description: "Leads the follow-up team: sees every visitor and new member, and assigns them to follow-up team members.",
     permissions: [
       "people.view", "people.create", "people.edit",
       "followup.view", "followup.create", "followup.assign", "followup.edit", "followup.complete",
@@ -206,6 +213,31 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; description: st
   group_leader: {
     name: "Group Leader",
     description: "Leads a small group: members, attendance and communication.",
+    permissions: ["groups.view", "messages.send"],
+  },
+  followup_team: {
+    name: "Follow-Up Team",
+    description: "Works under the Follow-Up Leader: calls, visits and welcomes the visitors and new members assigned to them.",
+    permissions: ["people.view", "followup.view", "followup.edit", "followup.complete", "messages.view", "messages.send", "attendance.view"],
+  },
+  sunday_school_superintendent: {
+    name: "Sunday School Superintendent",
+    description: "Leads Sunday school: sets up classes, appoints teachers and places every member in a class.",
+    permissions: ["people.view", "groups.view", "groups.create", "groups.sunday_school", "attendance.view", "attendance.record", "messages.send"],
+  },
+  sunday_school_teacher: {
+    name: "Sunday School Teacher",
+    description: "Teaches a Sunday school class: its members, attendance and messages.",
+    permissions: ["groups.view", "messages.send"],
+  },
+  house_fellowship_coordinator: {
+    name: "House Fellowship Coordinator",
+    description: "Leads house fellowships: sets up fellowships by area, appoints leaders and places every member in one.",
+    permissions: ["people.view", "groups.view", "groups.create", "groups.house_fellowship", "attendance.view", "attendance.record", "messages.send"],
+  },
+  house_fellowship_leader: {
+    name: "House Fellowship Leader",
+    description: "Leads a house fellowship: its members, attendance and messages.",
     permissions: ["groups.view", "messages.send"],
   },
   finance: {

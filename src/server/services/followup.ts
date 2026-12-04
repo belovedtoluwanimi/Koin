@@ -235,6 +235,24 @@ export async function startFollowUp(
     });
   }
   await runAutomations(ctx, tx, "visitor_created", { personId: person.id, followUpId: fu!.id, wantsContact: opts.wantsContact ?? true });
+  // No one left without a follow-up person: if neither the form nor an automation assigned someone,
+  // give them to the follow-up team member with the fewest active journeys.
+  const [now] = await tx.select({ id: followUps.assignedToId }).from(followUps).where(eq(followUps.id, fu!.id));
+  let assignedTo = now?.id ?? null;
+  if (!assignedTo) {
+    assignedTo = await pickFollowUpWorker(tx, ctx.orgId);
+    if (assignedTo) {
+      await tx.update(followUps).set({ assignedToId: assignedTo }).where(eq(followUps.id, fu!.id));
+      await notify(tx, ctx.orgId, {
+        userId: assignedTo,
+        type: "followup.assigned",
+        title: `${displayName(person)} is yours to follow up`,
+        body: "Assigned automatically. Your follow-up leader can reassign them.",
+        href: `/people/${person.id}`,
+      });
+    }
+  }
+  if (assignedTo) await attachFollowUpPerson(tx, ctx.orgId, person.id, assignedTo);
   // Someone filled in a public form (connect card, event registration): tell the people who organise follow-up.
   // Whoever was assigned (by the form or an automation) already heard about it.
   if (ctx.userId === null) {
@@ -270,6 +288,21 @@ export async function addPerson(ctx: Ctx, raw: PersonInput) {
     const visit = person.firstVisitAt;
     if (isVisitor && visit && visit >= recentFrom && visit <= today && ctx.can("followup.create") && (await listStages(ctx, tx)).length > 0) {
       await startFollowUp(ctx, tx, person, { visitDate: visit, assignedToId: person.assignedLeaderId });
+    } else if (person.status === "member" && !person.assignedLeaderId) {
+      // A new member gets a follow-up person to welcome them in, just like a visitor.
+      const userId = await pickFollowUpWorker(tx, ctx.orgId);
+      if (userId) {
+        await attachFollowUpPerson(tx, ctx.orgId, person.id, userId);
+        if (userId !== ctx.userId) {
+          await notify(tx, ctx.orgId, {
+            userId,
+            type: "followup.assigned",
+            title: `Welcome ${displayName(person)}, a new member`,
+            body: "You're their follow-up person. Reach out this week and help them settle in.",
+            href: `/people/${person.id}`,
+          });
+        }
+      }
     }
     return person;
   });
@@ -290,6 +323,47 @@ async function membersWithRoleKey(tx: Tx, orgId: string, roleKey: string) {
       ),
     )
     .orderBy(asc(organizationMemberships.joinedAt));
+}
+
+/**
+ * The follow-up person to give a new visitor or new member to: Follow-Up Team members first,
+ * then Follow-Up Leaders, then anyone who can assign follow-up, choosing whoever has the
+ * fewest active journeys (longest-serving first on a tie).
+ */
+export async function pickFollowUpWorker(tx: Tx, orgId: string): Promise<string | null> {
+  // Load = people they're walking with now: active journeys, plus anyone given to them in the last 60 days (e.g. new members).
+  const load = async (userId: string) => {
+    const [r] = await tx.execute<{ n: number }>(sql`
+      select count(*)::int as n from (
+        select person_id from ${followUps} where organization_id = ${orgId} and status = 'active' and assigned_to_id = ${userId}
+        union
+        select id from ${people} where organization_id = ${orgId} and assigned_leader_id = ${userId} and deleted_at is null and created_at > now() - interval '60 days'
+      ) x`);
+    return Number(r?.n ?? 0);
+  };
+  for (const pool of [
+    async () => (await membersWithRoleKey(tx, orgId, "followup_team")).map((r) => r.userId),
+    async () => (await membersWithRoleKey(tx, orgId, "followup_leader")).map((r) => r.userId),
+    () => followUpLeaders(tx, orgId),
+  ]) {
+    const ids = await pool();
+    if (ids.length === 0) continue;
+    let best: { id: string; n: number } | null = null;
+    for (const id of ids) {
+      const n = await load(id);
+      if (!best || n < best.n) best = { id, n };
+    }
+    return best!.id;
+  }
+  return null;
+}
+
+/** Records the follow-up person on the profile ("Follow-up person") when none is set yet. */
+export async function attachFollowUpPerson(tx: Tx, orgId: string, personId: string, userId: string) {
+  await tx
+    .update(people)
+    .set({ assignedLeaderId: userId })
+    .where(and(eq(people.id, personId), eq(people.organizationId, orgId), isNull(people.assignedLeaderId)));
 }
 
 /** Users who can coordinate follow-up (hold followup.assign, or are owners). */
@@ -342,9 +416,18 @@ export async function runStep(
   switch (step.type) {
     case "assign_round_robin": {
       if (fu.assignedToId) return;
-      let candidates = step.roleKey ? await membersWithRoleKey(tx, ctx.orgId, step.roleKey) : [];
-      if (candidates.length === 0) candidates = (await followUpLeaders(tx, ctx.orgId)).map((userId) => ({ userId }));
-      if (candidates.length === 0) return;
+      // Leaders delegate: when the church has a Follow-Up Team, new people go to the least-busy team member.
+      if (!step.roleKey || step.roleKey === "followup_leader" || step.roleKey === "followup_team") {
+        const worker = await pickFollowUpWorker(tx, ctx.orgId);
+        if (worker) await tx.update(followUps).set({ assignedToId: worker }).where(eq(followUps.id, fu.id));
+        return;
+      }
+      const candidates = await membersWithRoleKey(tx, ctx.orgId, step.roleKey);
+      if (candidates.length === 0) {
+        const worker = await pickFollowUpWorker(tx, ctx.orgId);
+        if (worker) await tx.update(followUps).set({ assignedToId: worker }).where(eq(followUps.id, fu.id));
+        return;
+      }
       const pick = candidates[automation.cursor % candidates.length]!;
       await tx.update(automations).set({ cursor: automation.cursor + 1 }).where(eq(automations.id, automation.id));
       automation.cursor += 1;
@@ -423,7 +506,7 @@ export async function listJourney(ctx: Ctx, opts: { mine?: boolean; q?: string }
           eq(followUps.organizationId, ctx.orgId),
           eq(followUps.status, "active"),
           isNull(people.deletedAt),
-          opts.mine && ctx.userId ? eq(followUps.assignedToId, ctx.userId) : undefined,
+          (opts.mine || !ctx.can("followup.assign")) && ctx.userId ? eq(followUps.assignedToId, ctx.userId) : undefined,
           opts.q ? sql`lower(${people.firstName} || ' ' || ${people.lastName}) like ${`%${opts.q.toLowerCase().slice(0, 80)}%`}` : undefined,
         ),
       )
@@ -817,5 +900,64 @@ export async function followUpStats(ctx: Ctx, since: Date) {
       .from(followUpTasks)
       .where(and(eq(followUpTasks.organizationId, ctx.orgId), eq(followUpTasks.status, "pending"), lt(followUpTasks.dueAt, new Date())));
     return { visitors: visitors?.n ?? 0, completed: completed?.n ?? 0, overdue: overdue?.n ?? 0 };
+  });
+}
+
+/* ─────────────────────────── The follow-up team ─────────────────────────── */
+
+/** Follow-Up Leaders and their team, with how many active journeys each is carrying. For leaders (followup.assign). */
+export async function followUpTeam(ctx: Ctx) {
+  ctx.require("followup.assign");
+  return ctx.run(async (tx) => {
+    const rows = await tx
+      .select({
+        userId: users.id,
+        name: users.name,
+        roleKey: roles.systemKey,
+        roleName: roles.name,
+        active: sql<number>`(select count(*)::int from ${followUps} f where f.assigned_to_id = ${q(users.id)} and f.organization_id = ${ctx.orgId} and f.status = 'active')`,
+      })
+      .from(organizationMemberships)
+      .innerJoin(users, eq(users.id, organizationMemberships.userId))
+      .innerJoin(roles, eq(roles.id, organizationMemberships.roleId))
+      .where(
+        and(
+          eq(organizationMemberships.organizationId, ctx.orgId),
+          eq(organizationMemberships.status, "active"),
+          inArray(roles.systemKey, ["followup_leader", "followup_team"]),
+        ),
+      )
+      .orderBy(asc(users.name));
+    const unassigned = await tx.$count(followUps, and(eq(followUps.organizationId, ctx.orgId), eq(followUps.status, "active"), isNull(followUps.assignedToId)));
+    return {
+      leaders: rows.filter((r) => r.roleKey === "followup_leader"),
+      members: rows.filter((r) => r.roleKey === "followup_team"),
+      unassigned,
+    };
+  });
+}
+
+/** Gives every active journey with no one assigned to the least-busy follow-up team member. */
+export async function assignAllUnassigned(ctx: Ctx) {
+  ctx.require("followup.assign");
+  return ctx.run(async (tx) => {
+    const open = await tx
+      .select({ id: followUps.id, personId: followUps.personId, firstName: people.firstName, lastName: people.lastName, preferredName: people.preferredName })
+      .from(followUps)
+      .innerJoin(people, eq(people.id, followUps.personId))
+      .where(and(eq(followUps.organizationId, ctx.orgId), eq(followUps.status, "active"), isNull(followUps.assignedToId), isNull(people.deletedAt)))
+      .limit(500);
+    let n = 0;
+    for (const fu of open) {
+      const userId = await pickFollowUpWorker(tx, ctx.orgId);
+      if (!userId) throw new ValidationError("There's no one on the follow-up team yet. Give someone the Follow-Up Team role in Administration → Team.");
+      await tx.update(followUps).set({ assignedToId: userId }).where(eq(followUps.id, fu.id));
+      await attachFollowUpPerson(tx, ctx.orgId, fu.personId, userId);
+      if (userId !== ctx.userId) {
+        await notify(tx, ctx.orgId, { userId, type: "followup.assigned", title: `${displayName(fu)} is yours to follow up`, href: `/people/${fu.personId}` });
+      }
+      n++;
+    }
+    return n;
   });
 }

@@ -8,7 +8,8 @@ import { Avatar, Card, EmptyState, PageHeader } from "@/components/ui/primitives
 import { label } from "@/lib/constants";
 import { cn, daysFromNow, plural, relative } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
-import { followUpStats, listJourney, listTasks, type TaskScope } from "@/server/services/followup";
+import { FollowUpTeamPanel } from "@/components/followup/team-panel";
+import { followUpStats, followUpTeam, listJourney, listTasks, type TaskScope } from "@/server/services/followup";
 import { listAssignableTeam } from "@/server/services/people";
 
 export const metadata = { title: "Follow-Up" };
@@ -25,7 +26,8 @@ export default async function FollowUpPage({ params, searchParams }: { params: P
   const scope = (["mine", "all", "overdue", "unassigned"].includes(sp.scope ?? "") ? sp.scope : "mine") as TaskScope;
   const mine = sp.mine === "1";
 
-  const [stats, team, journey, tasks] = await Promise.all([
+  const [teamPanel, stats, team, journey, tasks] = await Promise.all([
+    ctx.can("followup.assign") ? followUpTeam(ctx) : null,
     followUpStats(ctx, daysFromNow(-7)),
     listAssignableTeam(ctx),
     view === "journey" ? listJourney(ctx, { mine, q: sp.q }) : null,
@@ -44,6 +46,8 @@ export default async function FollowUpPage({ params, searchParams }: { params: P
         }
         actions={ctx.can("followup.create") ? <AddVisitorButton slug={org} team={team} canAssign={ctx.can("followup.assign")} /> : null}
       />
+
+      {teamPanel && <FollowUpTeamPanel slug={org} {...teamPanel} />}
 
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <FilterTabs

@@ -8,7 +8,8 @@ import { toWhatsAppNumber, whatsAppLink } from "@/lib/phone";
 import { cn, formatDate, plural } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
 import { NotFoundError } from "@/server/errors";
-import { getGroup } from "@/server/services/groups";
+import { label } from "@/lib/constants";
+import { getGroup, kindOptions } from "@/server/services/groups";
 import { listAssignableTeam } from "@/server/services/people";
 
 export default async function GroupPage({ params }: { params: Promise<{ org: string; id: string }> }) {
@@ -33,11 +34,12 @@ export default async function GroupPage({ params }: { params: Promise<{ org: str
       </Link>
       <PageHeader
         title={g.name}
+        eyebrow={label(g.kind)}
         description={[g.category, [g.meetingDay, g.meetingTime].filter(Boolean).join(" "), g.location].filter(Boolean).join(" · ") || undefined}
         actions={
           data.canLead ? (
             <>
-              <EditGroupButton slug={org} id={id} team={team} defaults={g} canChangeLeaders={ctx.can("groups.manage")} />
+              <EditGroupButton slug={org} id={id} team={team} defaults={g} canChangeLeaders={data.canChangeLeaders} kinds={kindOptions(ctx, g.kind)} />
               {profile && <AddMembersButton slug={org} id={id} />}
               {members.length > 0 && <AttendanceButton slug={org} id={id} members={members} />}
             </>
