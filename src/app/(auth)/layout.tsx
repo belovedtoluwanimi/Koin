@@ -17,7 +17,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             Follow-up, care, discipleship and prayer — gathered into one place, so no one who walks through your doors is forgotten.
           </p>
         </div>
-        <p className="relative text-xs text-ivory/45">KOIN · Built by Grove Connect</p>
+        <p className="relative text-xs text-ivory/45">© KOIN · Church connection, made intentional</p>
       </aside>
       <main className="relative flex flex-col bg-ivory px-5 py-8 sm:px-10">
         <ThemeToggle className="absolute top-6 right-5 sm:right-8" />

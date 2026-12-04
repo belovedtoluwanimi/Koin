@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const DESCRIPTION =
-  "KOIN helps your church make sure every person is known, welcomed, followed up, discipled and cared for — one fellowship, one body. Built by Grove Connect.";
+  "KOIN helps your church make sure every person is known, welcomed, followed up, discipled and cared for — one fellowship, one body.";
 
 const SITE = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 const TITLE = "KOIN — Every person known. No one missed.";
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   title: { absolute: TITLE },
   description: DESCRIPTION,
   openGraph: {
-    siteName: "KOIN by Grove Connect",
+    siteName: "KOIN",
     type: "website",
     title: TITLE,
     description: DESCRIPTION,

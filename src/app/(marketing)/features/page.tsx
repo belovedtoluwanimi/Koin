@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = {
   title: "Features",
   description:
-    "KOIN brings follow-up, discipleship, pastoral care, prayer and church communication into one intentional connection platform. Built by Grove Connect.",
+    "KOIN brings follow-up, discipleship, pastoral care, prayer and church communication into one intentional connection platform.",
 };
 
 const SCATTERED = [

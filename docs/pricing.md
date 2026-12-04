@@ -25,7 +25,7 @@ The aim is the **lowest prices that still pay for running KOIN properly**: hosti
 
 - **Paystack, local cards, transfer and USSD:** 1.5% + ₦100. The ₦100 is waived below ₦2,500, and the fee is capped at ₦2,000.
   - This is why yearly plans are good for everyone: one fee a year instead of twelve.
-- **VAT at 7.5%:** prices include VAT, so the VAT share of a price is 7.5/107.5 (≈ 6.98%). If Grove Connect is below the VAT registration threshold, this becomes margin instead. Confirm with an accountant.
+- **VAT at 7.5%:** prices include VAT, so the VAT share of a price is 7.5/107.5 (≈ 6.98%). If KOIN is below the VAT registration threshold, this becomes margin instead. Confirm with an accountant.
 
 | Plan | Price | Paystack fee | VAT inside price | Running cost | **Kept per church** |
 | --- | --- | --- | --- | --- | --- |

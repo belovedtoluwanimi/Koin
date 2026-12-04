@@ -59,5 +59,5 @@ test("the rendered film and its poster are served", async ({ request, page }) =>
   await page.waitForFunction(() => !!window.__film);
   expect(await page.evaluate(() => window.__film!.duration)).toBe(82);
   await page.evaluate(() => window.__film!.seek(81));
-  await expect(page.getByText("by Grove Connect")).toBeVisible();
+  await expect(page.getByText("No one walks alone.").first()).toBeVisible();
 });

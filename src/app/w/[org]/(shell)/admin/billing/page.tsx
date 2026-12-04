@@ -42,7 +42,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
         label: "Needs renewing",
         detail: `Your plan ended on ${end ? formatDate(end) : "—"}. KOIN keeps working until ${sub.pastDueSince ? formatDate(new Date(sub.pastDueSince.getTime() + GRACE_DAYS * 86_400_000)) : "soon"}, then moves to Free. Nothing is deleted.`,
       };
-    if (!end) return { tone: "emerald" as const, label: "Active", detail: "Arranged with Grove Connect. Talk to us about any changes." };
+    if (!end) return { tone: "emerald" as const, label: "Active", detail: "Arranged with the KOIN team. Contact us about any changes." };
     if (pilot) return { tone: "emerald" as const, label: "Pilot", detail: `Free until ${end ? formatDate(end) : "—"} as part of the KOIN pilot. Thank you for helping us build KOIN.` };
     if (sub.cancelAtPeriodEnd) return { tone: "warning" as const, label: "Ending", detail: `Runs until ${end ? formatDate(end) : "—"}, then moves to Free.` };
     if (paid && sub.hasCard) return { tone: "emerald" as const, label: "Active", detail: `Renews automatically on ${end ? formatDate(end) : "—"} for ${formatMoney(sub.pricePaidMinor ?? 0)}.` };
@@ -158,7 +158,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
                     <SwitchToFreeButton slug={org} />
                   )
                 ) : !online ? (
-                  <p className="text-[13px] text-sand-600">Online payment is being switched on. Contact Grove Connect to upgrade.</p>
+                  <p className="text-[13px] text-sand-600">Online payment is being switched on. Contact the KOIN team to upgrade.</p>
                 ) : (
                   <CheckoutButton
                     slug={org}

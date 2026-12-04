@@ -890,7 +890,7 @@ export const subscriptions = pgTable("subscriptions", {
     .references(() => subscriptionPlans.code),
   status: subscriptionStatus("status").notNull().default("trialing"),
   currentPeriodEnd: ts("current_period_end"),
-  /** How the current plan came about: free, paid (Paystack), pilot (promo link) or manual (set by Grove Connect). */
+  /** How the current plan came about: free, paid (Paystack), pilot (promo link) or manual (set by the KOIN team). */
   source: text("source").$type<"free" | "paid" | "pilot" | "manual">().notNull().default("free"),
   interval: text("interval").$type<"month" | "year">(),
   /** What was paid for the current period (minor units), used to credit unused days on a plan change. */
@@ -939,7 +939,7 @@ export const payments = pgTable(
   (t) => [index("payments_org_created_idx").on(t.organizationId, t.createdAt)],
 );
 
-/** Special sign-up links (pilot churches, partners): a plan free for a number of months. Global, managed by Grove Connect. */
+/** Special sign-up links (pilot churches, partners): a plan free for a number of months. Global, managed by the KOIN team. */
 export const promoCodes = pgTable("promo_codes", {
   code: text("code").primaryKey(),
   /** Who it's for, e.g. "Hope Chapel, Ikeja". */

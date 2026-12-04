@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CompanyLine, LegalPage } from "@/components/marketing/legal";
+import { LegalPage } from "@/components/marketing/legal";
 import { COMPANY } from "@/lib/company";
 
-export const metadata: Metadata = { title: "Terms of service", description: "The agreement between your church and Grove Connect for using KOIN." };
+export const metadata: Metadata = { title: "Terms of service", description: "The agreement between your church and KOIN." };
 
 export default function TermsPage() {
   return (
@@ -20,8 +20,11 @@ export default function TermsPage() {
           title: "Who we are",
           body: [
             <>
-              KOIN is provided by <CompanyLine />, a business registered in Nigeria (&ldquo;we&rdquo;, &ldquo;us&rdquo;). &ldquo;Your church&rdquo; means the church or
-              ministry whose workspace you create or join, and &ldquo;you&rdquo; means the person using KOIN on its behalf.
+              KOIN{COMPANY.name !== "KOIN" && ` (${COMPANY.name})`} is an independent company registered in Nigeria
+              {COMPANY.registration && `, ${COMPANY.registration}`}
+              {COMPANY.address && `, at ${COMPANY.address}`} (&ldquo;KOIN&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;).
+              &ldquo;Your church&rdquo; means the church or ministry whose workspace you create or join, and &ldquo;you&rdquo; means the person using KOIN on its
+              behalf.
             </>,
           ],
         },

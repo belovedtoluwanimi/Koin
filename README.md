@@ -1,6 +1,6 @@
 # KOIN — Church Connection, made intentional
 
-**KOIN by Grove Connect** is a multi-tenant SaaS platform that helps churches care for people at scale. It brings visitor follow-up, pastoral care, discipleship, prayer and church communication into one place, built around a single idea:
+**KOIN** is a multi-tenant SaaS platform that helps churches care for people at scale. It brings visitor follow-up, pastoral care, discipleship, prayer and church communication into one place, built around a single idea:
 
 > **Don't just count people. Know people.**
 
@@ -29,7 +29,7 @@
 
 | Area | What works end to end |
 | --- | --- |
-| **Marketing site** | Home, Pricing, Security, About Grove Connect. Static and animated, with real photography (Pexels, see `public/marketing/photos/CREDITS.md`) and real product screenshots in light and dark versions. |
+| **Marketing site** | Home, Pricing, Security, About KOIN. Static and animated, with real photography (Pexels, see `public/marketing/photos/CREDITS.md`) and real product screenshots in light and dark versions. |
 | **Auth** | Sign up, sign in, sign out, email verification, password reset, password change, sliding DB sessions, rate limiting. |
 | **Onboarding** | Steps 1–10: account → church → info → logo → size/type → invite team → ministries → follow-up → discipleship → dashboard. |
 | **Overview** | "What needs my attention?": this week's numbers, an attention engine, your follow-ups, a permission-filtered activity feed. |
@@ -119,7 +119,7 @@ Sign in as different roles to see the same church through different permissions.
 | `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | – | Enables the WhatsApp webhook (replies and delivery ticks). Callback URL: `/api/webhooks/whatsapp`. |
 | `WHATSAPP_APP_SECRET` | – | Meta app secret; when set, webhook signatures (`X-Hub-Signature-256`) are required. |
 | `PAYSTACK_SECRET_KEY` | – | Turns on online payments (card, transfer, USSD). Paystack webhook URL: `/api/webhooks/paystack`. |
-| `PLATFORM_ADMIN_EMAILS` | – | Grove Connect staff who can create pilot links at `/platform`. |
+| `PLATFORM_ADMIN_EMAILS` | – | KOIN team members who can create pilot links at `/platform`. |
 | `NEXT_PUBLIC_COMPANY_*`, `NEXT_PUBLIC_SUPPORT_*` | – | Business name, CAC number, address, support email and phone for the Contact and legal pages (needed for Paystack approval). |
 
 Each church enters its own WhatsApp credentials in **Administration → Integrations**. They are stored encrypted in the database, never in environment variables.
@@ -202,7 +202,7 @@ Integrations sit behind a provider interface (`src/server/integrations`). KOIN n
 | **WhatsApp** (Meta Cloud API) | Implemented. Credentials are verified against Meta when connecting, encrypted at rest and decrypted only server-side. Delivery-status webhook at `/api/webhooks/whatsapp`. Meta only allows free-form text inside the 24-hour customer-service window; outside it Meta rejects the message and KOIN records it as `failed`. |
 | **Email** (Gmail/SMTP or Resend) | Implemented. Gmail via `GMAIL_USER` + `GMAIL_APP_PASSWORD`, any SMTP server via `SMTP_*`, or Resend via `RESEND_API_KEY`. `/api/health` shows which one is active. |
 | **SMS** | Interface only; messages are recorded as Not sent. |
-| **Payments** | Not implemented. Plans and limits are enforced; paid upgrades are arranged with Grove Connect. |
+| **Payments** | Paystack (cards, transfer, USSD), monthly or yearly in naira. See `docs/pricing.md`. |
 
 ---
 
@@ -308,4 +308,4 @@ tests/                     integration (Vitest) and e2e (Playwright)
 
 ---
 
-**KOIN** — Church Connection, made intentional. *Built by Grove Connect.*
+**KOIN** — Church Connection, made intentional. *Designed and built by Grove Connect.*

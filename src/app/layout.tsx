@@ -12,9 +12,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
   title: { default: "KOIN — Church Connection, made intentional", template: "%s · KOIN" },
   description:
-    "KOIN brings follow-up, discipleship, pastoral care, prayer and church communication into one intentional connection platform. Built by Grove Connect.",
+    "KOIN brings follow-up, discipleship, pastoral care, prayer and church communication into one intentional connection platform.",
   applicationName: "KOIN",
-  openGraph: { siteName: "KOIN by Grove Connect", type: "website" },
+  openGraph: { siteName: "KOIN", type: "website" },
 };
 
 export const viewport: Viewport = {

@@ -41,7 +41,7 @@ export function LegalPage({ eyebrow, title, lede, sections }: { eyebrow: string;
   );
 }
 
-/** "Grove Connect (RC 1234567), 12 Allen Avenue, Ikeja" — whatever has been configured. */
+/** "KOIN Technologies Ltd (RC 1234567), 12 Allen Avenue, Ikeja" — whatever has been configured. */
 export function CompanyLine() {
   return (
     <>

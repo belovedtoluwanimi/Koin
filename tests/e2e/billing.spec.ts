@@ -92,6 +92,13 @@ async function signUpWithChurch(page: Page, church: string) {
   return slug;
 }
 
+test("someone not on the KOIN team sees how to get access to pilot links, not a blank page", async ({ page }) => {
+  await login(page, "john@gracecity.demo");
+  await page.goto("/platform");
+  await expect(page.getByTestId("platform-not-allowed")).toContainText("PLATFORM_ADMIN_EMAILS");
+  await expect(page.getByRole("button", { name: "Create link" })).toHaveCount(0);
+});
+
 test("a pilot link gives a new church a free year on the Large church plan, and works only once", async ({ page, browser }) => {
   test.setTimeout(120_000);
   const label = `E2E Pilot ${stamp()}`;

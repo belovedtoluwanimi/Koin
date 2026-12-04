@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Container, Display, Eyebrow, Lede } from "@/components/marketing/section";
 import { COMPANY } from "@/lib/company";
 
-export const metadata: Metadata = { title: "Contact", description: "Talk to the KOIN team at Grove Connect." };
+export const metadata: Metadata = { title: "Contact", description: "Talk to the KOIN team." };
 
 export default function ContactPage() {
   const digits = COMPANY.phone.replace(/\D/g, "");

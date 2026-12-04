@@ -61,7 +61,7 @@ function assertFits(used: Awaited<ReturnType<typeof usage>>, planCode: string) {
 export async function startCheckout(ctx: OrgContext, planCode: string, interval: BillingInterval) {
   ctx.require("billing.manage");
   if (interval !== "month" && interval !== "year") throw new ValidationError("Choose monthly or yearly.");
-  if (!paystack.paystackConfigured()) throw new ValidationError("Online payments aren't switched on yet. Contact Grove Connect to upgrade.");
+  if (!paystack.paystackConfigured()) throw new ValidationError("Online payments aren't switched on yet. Contact the KOIN team to upgrade.");
   const { plan, reference, email } = await ctx.run(async (tx) => {
     const plan = assertFits(await usage(tx, ctx.orgId), planCode);
     const amount = priceFor(plan, interval);
@@ -250,7 +250,7 @@ async function emailChurch(tx: Tx, orgId: string, subject: string, body: (c: { n
   const c = await billingContact(tx, orgId);
   if (!c?.email) return;
   const link = appUrl(`/w/${c.slug}/admin/billing`);
-  await sendEmail({ to: c.email, subject, text: `Hello,\n\n${body({ name: c.name, link })}\n\n— KOIN by Grove Connect` }).catch(() => {});
+  await sendEmail({ to: c.email, subject, text: `Hello,\n\n${body({ name: c.name, link })}\n\n— The KOIN team` }).catch(() => {});
 }
 
 /**
@@ -432,8 +432,8 @@ type PromoCheck = { ok: true; promo: typeof promoCodes.$inferSelect; planName: s
 
 function checkPromo(p: typeof promoCodes.$inferSelect | undefined): PromoCheck {
   if (!p || p.revokedAt) return { ok: false, reason: "This link isn't valid. Please check it with the person who sent it." };
-  if (p.expiresAt && p.expiresAt < new Date()) return { ok: false, reason: "This link has expired. Ask Grove Connect for a new one." };
-  if (p.redemptionCount >= p.maxRedemptions) return { ok: false, reason: "This link has already been used. Ask Grove Connect for a new one." };
+  if (p.expiresAt && p.expiresAt < new Date()) return { ok: false, reason: "This link has expired. Ask the KOIN team for a new one." };
+  if (p.redemptionCount >= p.maxRedemptions) return { ok: false, reason: "This link has already been used. Ask the KOIN team for a new one." };
   return { ok: true, promo: p, planName: planByCode(p.planCode)?.name ?? p.planCode };
 }
 

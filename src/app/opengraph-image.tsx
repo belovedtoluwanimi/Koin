@@ -33,7 +33,7 @@ export default function OpengraphImage() {
           <span style={{ color: "#a9cdb9", fontStyle: "italic" }}>Care for them better.</span>
         </div>
         <div style={{ display: "flex", fontSize: 26, color: "rgba(246,243,236,0.6)", fontFamily: "sans-serif" }}>
-          Church Connection, made intentional · Built by Grove Connect
+          Church Connection, made intentional · No one walks alone
         </div>
       </div>
     ),

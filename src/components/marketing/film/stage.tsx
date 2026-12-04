@@ -360,7 +360,7 @@ export function FilmStage({
           {wordmark > 0.001 && (
             <div className={f.wordmark} style={{ opacity: wordmark, transform: `translate3d(-50%, ${(1 - wordmark) * 1.2}em, 0)` }}>
               <span>KOIN</span>
-              <small>by Grove Connect</small>
+              <small>No one walks alone.</small>
             </div>
           )}
         </div>

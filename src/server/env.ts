@@ -30,7 +30,7 @@ const schema = z.object({
   WHATSAPP_APP_SECRET: z.string().optional(),
   /** Paystack secret key (sk_live_… or sk_test_…). Without it, paid plans can't be bought online. */
   PAYSTACK_SECRET_KEY: z.string().optional(),
-  /** Comma-separated emails of Grove Connect staff who can create pilot links at /platform. */
+  /** Comma-separated emails of KOIN staff who can create pilot links at /platform. */
   PLATFORM_ADMIN_EMAILS: z.string().optional(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });

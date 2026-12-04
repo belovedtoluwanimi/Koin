@@ -101,7 +101,7 @@ export async function sendEmail(msg: EmailMessage): Promise<EmailResult> {
 function textToHtml(text: string): string {
   const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const linked = esc.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" style="color:#0e5a46;font-weight:600">$1</a>');
-  return `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#0f1412;max-width:560px">${linked.replace(/\n/g, "<br>")}<p style="color:#7d7767;font-size:12px;margin-top:24px">KOIN by Grove Connect</p></div>`;
+  return `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#0f1412;max-width:560px">${linked.replace(/\n/g, "<br>")}<p style="color:#7d7767;font-size:12px;margin-top:24px">KOIN · Church connection, made intentional</p></div>`;
 }
 
 export function appUrl(path: string): string {

@@ -5,7 +5,7 @@ import { Photo } from "@/components/marketing/photo";
 import { Container, Display, Eyebrow, Lede } from "@/components/marketing/section";
 import { Button } from "@/components/ui/button";
 
-export const metadata: Metadata = { title: "About Grove Connect", description: "KOIN is built by Grove Connect." };
+export const metadata: Metadata = { title: "About KOIN", description: "KOIN is an independent company helping churches make sure no one walks alone." };
 
 export default function AboutPage() {
   return (
@@ -13,10 +13,11 @@ export default function AboutPage() {
       <Container className="pt-16 pb-20 sm:pt-24">
         <Eyebrow>About</Eyebrow>
         <Display as="h1" className="mt-6 max-w-4xl">
-          KOIN is built by <em className="text-emerald-700">Grove Connect.</em>
+          We exist so <em className="text-emerald-700">no one walks alone.</em>
         </Display>
         <Lede className="mt-6">
-          Grove Connect builds technology for communities of faith — tools that are premium in craft, human in spirit, and trustworthy with what matters most.
+          KOIN is an independent company building church connection software for Africa and beyond: tools that are premium in craft, human in spirit, and trustworthy
+          with what matters most.
         </Lede>
       </Container>
       <Container className="pb-20">
@@ -48,7 +49,7 @@ export default function AboutPage() {
               The KOIN mark is a K whose arms open into an embrace around a single person: a community that always makes room for one more.
             </p>
             <p>
-              We built KOIN because churches don&apos;t lack people or love. They lack a calm, connected way to make sure no one slips through the cracks — from a
+              We started KOIN because churches don&apos;t lack people or love. They lack a calm, connected way to make sure no one slips through the cracks — from a
               first visit to a life of service.
             </p>
           </div>
@@ -67,6 +68,7 @@ export default function AboutPage() {
         ))}
       </Container>
       <Container className="pb-24">
+        <p className="mb-6 text-[14px] text-sand-500">The KOIN platform was designed and built by Grove Connect.</p>
         <div className="flex flex-col items-start gap-6 rounded-xl border border-sand-200 bg-surface p-8 sm:flex-row sm:items-center sm:justify-between sm:p-10">
           <p className="font-serif text-[32px] leading-tight">Help your church care intentionally.</p>
           <Button asChild size="lg" variant="dark">

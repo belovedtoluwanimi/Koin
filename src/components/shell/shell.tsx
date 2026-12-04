@@ -134,7 +134,7 @@ export function Shell({ org, orgs, unread, banner, children }: { org: Org; orgs:
         <div className="border-t border-sand-200 p-3">
           <UserMenu />
           <p className="mt-3 flex items-center gap-1.5 px-1.5 text-[11px] text-sand-400">
-            <KoinMark className="size-3" /> KOIN by Grove Connect
+            <KoinMark className="size-3" /> KOIN · Church connection
           </p>
         </div>
       </aside>

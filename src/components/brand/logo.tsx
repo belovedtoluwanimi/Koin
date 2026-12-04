@@ -33,7 +33,7 @@ export function KoinLogo({
       <KoinMark className={cn(s[0], mark)} />
       <span className="flex flex-col leading-none">
         <span className={cn("font-semibold tracking-[0.16em]", s[1], word)}>KOIN</span>
-        {byline && <span className={cn("mt-1 text-[10px] tracking-wide opacity-60", word)}>by Grove Connect</span>}
+        {byline && <span className={cn("mt-1 text-[10px] tracking-wide opacity-60", word)}>church connection</span>}
       </span>
     </span>
   );
