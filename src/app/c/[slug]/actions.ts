@@ -35,6 +35,7 @@ async function guard(fd: FormData) {
 
 const source = (fd: FormData) => (str(fd, "src") === "qr" ? ("qr" as const) : ("public_form" as const));
 const text = (max: number) => z.string().trim().max(max);
+const partDate = z.string().refine((v) => v !== "invalid", "Choose a day and month that exist (the year is optional)");
 
 export async function submitConnectCard(_: ActionState, fd: FormData): Promise<ActionState> {
   return act(async () => {
@@ -53,6 +54,12 @@ export async function submitConnectCard(_: ActionState, fd: FormData): Promise<A
         howHeard: text(120),
         prayer: text(2000),
         prayerPrivacy: z.enum(["private", "team", "anonymous"]).catch("private"),
+        dateOfBirth: partDate,
+        gender: z.enum(["female", "male", ""]).catch(""),
+        maritalStatus: z.enum(["single", "married", "engaged", "widowed", "divorced", "separated", ""]).catch(""),
+        weddingAnniversary: partDate,
+        city: text(100),
+        address: text(300),
       })
       .superRefine((v, ctx) => {
         if (!v.phone && !v.email) ctx.addIssue({ code: "custom", path: ["phone"], message: "Leave a phone number or email so we can reach you" });
@@ -65,6 +72,12 @@ export async function submitConnectCard(_: ActionState, fd: FormData): Promise<A
         howHeard: str(fd, "howHeard"),
         prayer: str(fd, "prayer"),
         prayerPrivacy: str(fd, "prayerPrivacy"),
+        dateOfBirth: str(fd, "dateOfBirth"),
+        gender: str(fd, "gender"),
+        maritalStatus: str(fd, "maritalStatus"),
+        weddingAnniversary: str(fd, "weddingAnniversary"),
+        city: str(fd, "city"),
+        address: str(fd, "address"),
       });
     const data = { name: input.firstName, church: org.name };
     if (bot) return { message: "Thank you", data };
@@ -83,6 +96,12 @@ export async function submitConnectCard(_: ActionState, fd: FormData): Promise<A
           wantsGroup: bool(fd, "wantsGroup"),
           whatsappOptIn: bool(fd, "whatsappOptIn"),
           source: source(fd),
+          dateOfBirth: input.dateOfBirth,
+          gender: input.gender,
+          maritalStatus: input.maritalStatus,
+          weddingAnniversary: input.maritalStatus === "married" ? input.weddingAnniversary : "",
+          city: input.city,
+          address: input.address,
         },
         tx,
       );

@@ -82,6 +82,12 @@ export const visitorInput = z.object({
   whatsappOptIn: z.boolean().default(false),
   assignedToId: z.uuid().nullish(),
   notes: z.string().trim().max(2000).nullish(),
+  dateOfBirth: personInput.shape.dateOfBirth,
+  gender: personInput.shape.gender,
+  maritalStatus: personInput.shape.maritalStatus,
+  weddingAnniversary: personInput.shape.weddingAnniversary,
+  address: personInput.shape.address,
+  city: personInput.shape.city,
 });
 export type VisitorInput = z.input<typeof visitorInput>;
 
@@ -129,9 +135,27 @@ export async function createVisitor(ctx: Ctx, raw: VisitorInput, existingTx?: Tx
           whatsappOptIn: input.whatsappOptIn,
           notes: input.notes ?? "",
           tags: input.wantsGroup ? ["wants-group"] : [],
+          dateOfBirth: input.dateOfBirth ?? "",
+          gender: input.gender ?? "",
+          maritalStatus: input.maritalStatus ?? "",
+          weddingAnniversary: input.weddingAnniversary ?? "",
+          address: input.address ?? "",
+          city: input.city ?? "",
         },
         tx,
       ));
+
+    // Someone we already know filled in a card again: add details we didn't have, never overwrite what the team recorded.
+    if (match) {
+      const fill: Partial<typeof people.$inferInsert> = {};
+      if (!match.dateOfBirth && input.dateOfBirth) fill.dateOfBirth = input.dateOfBirth;
+      if (!match.gender && input.gender) fill.gender = input.gender;
+      if (!match.maritalStatus && input.maritalStatus) fill.maritalStatus = input.maritalStatus;
+      if (!match.weddingAnniversary && input.weddingAnniversary) fill.weddingAnniversary = input.weddingAnniversary;
+      if (!match.address && input.address) fill.address = input.address;
+      if (!match.city && input.city) fill.city = input.city;
+      if (Object.keys(fill).length) await tx.update(people).set(fill).where(eq(people.id, match.id));
+    }
 
     const r = await startFollowUp(ctx, tx, person, { ...input, visitDate, returning: !!match });
     return { personId: person.id, ...r };

@@ -1,4 +1,5 @@
 import "server-only";
+import { hasRealYear, UNKNOWN_YEAR } from "@/lib/dates";
 import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Ctx } from "@/server/authz/context";
@@ -407,7 +408,8 @@ export async function previewImport(ctx: Ctx, csv: string) {
       email: col(r, "email"),
       phone: col(r, "phone"),
       status: (col(r, "status").toLowerCase() || "regular") as PersonInput["status"],
-      dateOfBirth: col(r, "date_of_birth"),
+      // "--MM-DD" (no year), as the export writes it.
+      dateOfBirth: col(r, "date_of_birth").replace(/^--(\d{2}-\d{2})$/, `${UNKNOWN_YEAR}-$1`),
       city: col(r, "city"),
       // The export's extra columns, so an exported file re-imports cleanly.
       firstVisitAt: col(r, "first_visit", "first_visit_at"),
@@ -518,7 +520,7 @@ export async function exportPeopleCsv(ctx: Ctx, ip?: string): Promise<string> {
     );
     const header = ["first_name", "last_name", "email", "phone", "status", "date_of_birth", "city", "first_visit", "joined", "tags"];
     const lines = rows.map((r) =>
-      [r.firstName, r.lastName, r.email, r.phone, r.status, r.dateOfBirth, r.city, r.firstVisitAt, r.joinedAt, r.tags.join(";")]
+      [r.firstName, r.lastName, r.email, r.phone, r.status, r.dateOfBirth && !hasRealYear(r.dateOfBirth) ? `--${r.dateOfBirth.slice(5)}` : r.dateOfBirth, r.city, r.firstVisitAt, r.joinedAt, r.tags.join(";")]
         .map(csvCell)
         .join(","),
     );

@@ -3,7 +3,9 @@ import { Heart } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { submitConnectCard, submitPrayerRequest } from "@/app/c/[slug]/actions";
+import { DateParts } from "@/components/ui/date-parts";
 import { Checkbox, Field, FormMessage, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
+import { MARITAL_STATUSES } from "@/lib/constants";
 
 const HOW_HEARD = ["A friend or family member", "Social media", "Walked past", "Google search", "Online service", "An event", "Other"];
 
@@ -83,6 +85,7 @@ export function ConnectCard({ slug, church, src }: { slug: string; church: strin
           </Select>
         )}
       </Field>
+      <AboutYou fe={fe} />
       <fieldset className="flex flex-col gap-2 rounded-lg border border-sand-200 bg-sand-50 p-4">
         <legend className="sr-only">Preferences</legend>
         <Checkbox name="wantsContact" defaultChecked label="I'd like someone to contact me" />
@@ -107,6 +110,52 @@ export function ConnectCard({ slug, church, src }: { slug: string; church: strin
         Send my connect card
       </SubmitButton>
     </form>
+  );
+}
+
+/** Optional details that help the church care for a visitor (birthdays, anniversaries, where they live). */
+function AboutYou({ fe }: { fe?: Record<string, string[] | undefined> }) {
+  const [marital, setMarital] = useState("");
+  return (
+    <section className="flex flex-col gap-5 rounded-lg border border-sand-200 p-4 sm:p-5" aria-labelledby="about-you">
+      <div>
+        <h2 id="about-you" className="text-[15px] font-semibold">
+          A little about you <span className="font-normal text-sand-400">optional</span>
+        </h2>
+        <p className="mt-0.5 text-[13px] text-sand-500">So we can celebrate with you and connect you with people nearby. Skip anything you&apos;d rather not share.</p>
+      </div>
+      <DateParts name="dateOfBirth" label="Birthday" size="lg" error={fe?.dateOfBirth} hint="Day and month are enough. The year is optional." />
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label="Gender" optional>
+          {(p) => (
+            <Select {...p} name="gender" defaultValue="" className="h-12 text-base">
+              <option value="">Prefer not to say</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+            </Select>
+          )}
+        </Field>
+        <Field label="Marital status" optional>
+          {(p) => (
+            <Select {...p} name="maritalStatus" value={marital} onChange={(e) => setMarital(e.target.value)} className="h-12 text-base">
+              <option value="">Prefer not to say</option>
+              {MARITAL_STATUSES.map((m) => (
+                <option key={m} value={m}>
+                  {m[0]!.toUpperCase() + m.slice(1)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      </div>
+      {marital === "married" && <DateParts name="weddingAnniversary" label="Wedding anniversary" size="lg" error={fe?.weddingAnniversary} />}
+      <Field label="Area you live in" optional hint="For example Lekki, Ikeja or Wuse 2." error={fe?.city}>
+        {(p) => <Input {...p} name="city" autoComplete="address-level2" maxLength={100} className="h-12 text-base" />}
+      </Field>
+      <Field label="Home address" optional error={fe?.address}>
+        {(p) => <Input {...p} name="address" autoComplete="street-address" maxLength={300} className="h-12 text-base" />}
+      </Field>
+    </section>
   );
 }
 

@@ -119,3 +119,46 @@ export function formatInZone(
     return new Intl.DateTimeFormat("en-GB", opts).format(d);
   }
 }
+
+/**
+ * Birthdays and anniversaries may be known without the year. Those are stored
+ * with this placeholder year: a leap year (so 29 February works) and far
+ * enough back that it is never mistaken for a real year (anything ≤ 1900 is
+ * treated as "year unknown").
+ */
+export const UNKNOWN_YEAR = "0004";
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export const MONTH_NAMES = MONTHS;
+
+/** True when the date has a real year (not the "year unknown" placeholder). */
+export function hasRealYear(date: string | null | undefined): boolean {
+  return !!date && Number(date.slice(0, 4)) > 1900;
+}
+
+/** Day, month and optional year → "YYYY-MM-DD"; "" when day or month is missing; "invalid" for a date that doesn't exist. */
+export function composeDate(day: string, month: string, year: string): string {
+  const d = Number(day);
+  const m = Number(month);
+  if (!day || !month) return day || month || year ? "invalid" : "";
+  const y = year.trim() ? Number(year) : Number(UNKNOWN_YEAR);
+  if (!Number.isInteger(d) || !Number.isInteger(m) || !Number.isInteger(y) || m < 1 || m > 12 || d < 1) return "invalid";
+  if (year.trim() && (y < 1900 || y > new Date().getUTCFullYear())) return "invalid";
+  const check = new Date(Date.UTC(2000, 0, 1));
+  check.setUTCFullYear(y, m - 1, d);
+  if (check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) return "invalid";
+  return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+/** "YYYY-MM-DD" → { day, month, year } for the day/month/year picker; year is "" when unknown. */
+export function splitDate(date: string | null | undefined): { day: string; month: string; year: string } {
+  const m = date?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return { day: "", month: "", year: "" };
+  return { day: String(Number(m[3])), month: String(Number(m[2])), year: hasRealYear(date) ? m[1]! : "" };
+}
+
+/** "15 March" or "15 March 1990". */
+export function formatDayMonth(date: string | null | undefined, withYear = true): string {
+  const p = splitDate(date);
+  if (!p.day) return "";
+  return `${p.day} ${MONTHS[Number(p.month) - 1]}${withYear && p.year ? ` ${p.year}` : ""}`;
+}

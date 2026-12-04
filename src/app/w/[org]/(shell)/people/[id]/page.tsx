@@ -14,6 +14,7 @@ import { AttendanceButton, EditPersonButton, PersonMenu } from "@/components/peo
 import { Button } from "@/components/ui/button";
 import { Avatar, Badge, Card, CardHeader, Progress } from "@/components/ui/primitives";
 import { label } from "@/lib/constants";
+import { formatDayMonth, hasRealYear } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { cn, formatDate, relative } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
@@ -102,10 +103,12 @@ export default async function PersonPage({ params }: { params: Promise<{ org: st
     ["Last seen", lastSeen ? `${formatDate(lastSeen)}` : <span className="text-sand-400">No attendance recorded</span>],
   ];
   if (sundays) overview.push(["Sundays (last 13 weeks)", sundays.length ? `${sundays.length} · last ${formatDate(sundays[0]!.date, { short: true })}` : <span className="text-sand-400">None recorded</span>]);
-  if (person.dateOfBirth) overview.push(["Birthday", formatDate(person.dateOfBirth).replace(/ \d{4}$/, "")]);
+  if (person.dateOfBirth) overview.push(["Birthday", formatDayMonth(person.dateOfBirth, false)]);
   if (person.maritalStatus) overview.push(["Marital status", label(person.maritalStatus)]);
-  if (person.weddingAnniversary) overview.push(["Wedding anniversary", formatDate(person.weddingAnniversary)]);
+  if (person.weddingAnniversary) overview.push(["Wedding anniversary", formatDayMonth(person.weddingAnniversary)]);
+  if (person.gender) overview.push(["Gender", label(person.gender)]);
   if (person.city) overview.push(["Area", person.city]);
+  if (person.address) overview.push(["Address", person.address]);
 
   return (
     <div className="animate-rise">
@@ -446,5 +449,5 @@ export default async function PersonPage({ params }: { params: Promise<{ org: st
 
 /** Whole years since a YYYY-MM-DD date of birth. */
 function ageOf(dob: string | null): number | null {
-  return dob ? Math.floor((Date.now() - new Date(dob).getTime()) / (365.25 * 86400_000)) : null;
+  return dob && hasRealYear(dob) ? Math.floor((Date.now() - new Date(dob).getTime()) / (365.25 * 86400_000)) : null;
 }

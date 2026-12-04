@@ -1,5 +1,6 @@
 "use client";
 import { useActionState } from "react";
+import { DateParts } from "@/components/ui/date-parts";
 import type { ActionState } from "@/components/ui/form";
 import { Checkbox, Field, FormMessage, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
 import { label, MARITAL_STATUSES, PERSON_STATUSES } from "@/lib/constants";
@@ -96,9 +97,7 @@ export function PersonForm({
             <Field label="Faith decision" optional hint="Helps us invite them into discipleship." error={fe?.faithDecisionAt}>
               {(p) => <Input {...p} name="faithDecisionAt" type="date" defaultValue={defaults.faithDecisionAt ?? ""} />}
             </Field>
-            <Field label="Date of birth" optional error={fe?.dateOfBirth}>
-              {(p) => <Input {...p} name="dateOfBirth" type="date" defaultValue={defaults.dateOfBirth ?? ""} />}
-            </Field>
+            <DateParts name="dateOfBirth" label="Date of birth" defaultValue={defaults.dateOfBirth} error={fe?.dateOfBirth} />
             <Field label="Preferred name" optional>
               {(p) => <Input {...p} name="preferredName" defaultValue={defaults.preferredName ?? ""} />}
             </Field>
@@ -123,9 +122,7 @@ export function PersonForm({
                 </Select>
               )}
             </Field>
-            <Field label="Wedding anniversary" optional error={fe?.weddingAnniversary}>
-              {(p) => <Input {...p} name="weddingAnniversary" type="date" defaultValue={defaults.weddingAnniversary ?? ""} />}
-            </Field>
+            <DateParts name="weddingAnniversary" label="Wedding anniversary" defaultValue={defaults.weddingAnniversary} error={fe?.weddingAnniversary} />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Address" optional>
