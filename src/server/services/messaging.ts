@@ -384,14 +384,13 @@ export async function receiveWhatsApp(input: { phoneNumberId: string; from: stri
         .where(and(eq(messages.organizationId, orgId), eq(messages.personId, person.id), eq(messages.direction, "outbound"), isNotNull(messages.sentById)))
         .orderBy(desc(messages.createdAt))
         .limit(1);
-      const [org] = await tx.select({ slug: organizations.slug }).from(organizations).where(eq(organizations.id, orgId));
       if (last?.sentById) {
         await notify(tx, orgId, {
           userId: last.sentById,
           type: "system",
           title: `${name} replied on WhatsApp`,
           body: input.body.slice(0, 140),
-          href: `/w/${org?.slug}/people/${person.id}`,
+          href: `/people/${person.id}`,
         });
       }
     }

@@ -211,6 +211,22 @@ export async function startFollowUp(
     });
   }
   await runAutomations(ctx, tx, "visitor_created", { personId: person.id, followUpId: fu!.id, wantsContact: opts.wantsContact ?? true });
+  // Someone filled in a public form (connect card, event registration): tell the people who organise follow-up.
+  // Whoever was assigned (by the form or an automation) already heard about it.
+  if (ctx.userId === null) {
+    const [assigned] = await tx.select({ id: followUps.assignedToId }).from(followUps).where(eq(followUps.id, fu!.id));
+    const how = opts.source === "event" ? "registered for an event" : opts.returning ? "visited again" : "filled in your connect card";
+    for (const userId of await followUpLeaders(tx, ctx.orgId)) {
+      if (!userId || userId === assigned?.id || userId === opts.assignedToId) continue;
+      await notify(tx, ctx.orgId, {
+        userId,
+        type: "visitor.new",
+        title: `New visitor: ${displayName(person)}`,
+        body: `${displayName(person)} ${how}.${assigned?.id ? "" : " No one is assigned to follow up yet."}`,
+        href: `/people/${person.id}`,
+      });
+    }
+  }
   return { followUpId: fu!.id, existing: false };
 }
 

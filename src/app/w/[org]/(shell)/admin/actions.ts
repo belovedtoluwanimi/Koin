@@ -275,7 +275,10 @@ export async function openNotificationAction(fd: FormData) {
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) await markNotificationsRead(ctx, id);
   const href = str(fd, "href");
   // Only same-workspace relative paths.
-  const safe = href === "" ? "" : href.startsWith("/") && !href.startsWith("//") ? href : "/notifications";
+  // Notifications from before links were workspace-relative may still carry "/w/<slug>/…".
+  const relative = href.startsWith(`/w/${ctx.org.slug}/`) ? href.slice(`/w/${ctx.org.slug}`.length) : href;
+  const safe =
+    relative === "" ? "" : /^#[a-z0-9-]+$/i.test(relative) ? relative : relative.startsWith("/") && !relative.startsWith("//") ? relative : "/notifications";
   refresh(ctx.org.slug, "");
   redirect(`/w/${ctx.org.slug}${safe}`);
 }

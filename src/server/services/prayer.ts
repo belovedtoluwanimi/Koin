@@ -8,7 +8,7 @@ import { people, prayerAssignments, prayerLogs, prayerRequests, users } from "@/
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 import { recordActivity } from "./activity";
 import { audit } from "./audit";
-import { notify } from "./notifications";
+import { notify, teamWithPermission } from "./notifications";
 import { assertTeamMember, findPersonOrThrow } from "./people";
 
 /**
@@ -153,6 +153,19 @@ export async function createPrayer(ctx: Ctx, raw: z.input<typeof prayerInput>, e
         resourceType: "prayer_request",
         resourceId: r!.id,
       });
+    }
+    // Submitted from the website or a QR code: let the prayer leaders know. Never include the request
+    // itself or who sent it, since the notification may be seen by people the request is private from.
+    if (ctx.userId === null) {
+      for (const userId of await teamWithPermission(tx, ctx.orgId, "prayer.manage")) {
+        await notify(tx, ctx.orgId, {
+          userId,
+          type: "prayer.new",
+          title: r!.urgency === "urgent" ? "New urgent prayer request" : "New prayer request",
+          body: "Submitted through your church's prayer form. Open it to read and assign it.",
+          href: `/prayer?focus=${r!.id}`,
+        });
+      }
     }
     return r!;
   };

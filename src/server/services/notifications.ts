@@ -1,9 +1,10 @@
 import "server-only";
-import { and, count, desc, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { NOTIFICATION_TYPES, type NotificationType } from "@/lib/constants";
 import type { Ctx } from "@/server/authz/context";
 import type { Tx } from "@/server/db";
-import { notificationPreferences, notifications, organizationSettings } from "@/server/db/schema";
+import type { PermissionKey } from "@/lib/permissions";
+import { notificationPreferences, notifications, organizationMemberships, organizationSettings, rolePermissions, roles } from "@/server/db/schema";
 import { enqueueJob } from "./jobs";
 
 type Channels = { inApp: boolean; email: boolean; whatsapp: boolean };
@@ -115,4 +116,22 @@ export async function savePreferences(ctx: Ctx & { userId: string }, prefs: Reco
         });
     }
   });
+}
+
+/** Active team members who hold a permission through their role (owners always count). Used to pick who hears about new public submissions. */
+export async function teamWithPermission(tx: Tx, orgId: string, permission: PermissionKey, limit = 15) {
+  const rows = await tx
+    .selectDistinct({ userId: organizationMemberships.userId })
+    .from(organizationMemberships)
+    .innerJoin(roles, eq(roles.id, organizationMemberships.roleId))
+    .leftJoin(rolePermissions, and(eq(rolePermissions.roleId, roles.id), eq(rolePermissions.permissionKey, permission)))
+    .where(
+      and(
+        eq(organizationMemberships.organizationId, orgId),
+        eq(organizationMemberships.status, "active"),
+        or(eq(roles.isOwner, true), sql`${rolePermissions.permissionKey} is not null`),
+      ),
+    )
+    .limit(limit);
+  return rows.map((r) => r.userId).filter((u): u is string => !!u);
 }

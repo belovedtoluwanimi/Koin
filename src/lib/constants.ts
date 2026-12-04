@@ -1,8 +1,10 @@
 /** Shared product vocabulary and defaults. */
 
 export const NOTIFICATION_TYPES = [
+  { key: "visitor.new", label: "New visitor from the connect card" },
   { key: "followup.assigned", label: "Follow-up assigned to me" },
   { key: "followup.overdue", label: "Follow-up overdue" },
+  { key: "prayer.new", label: "New prayer request from the website" },
   { key: "prayer.assigned", label: "Prayer request assigned to me" },
   { key: "care.assigned", label: "Care case assigned to me" },
   { key: "care.escalated", label: "Care case escalated" },
