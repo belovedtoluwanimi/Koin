@@ -7,6 +7,7 @@ import { Gathering, LightField } from "@/components/marketing/art";
 import { StoryFilmBlock } from "@/components/marketing/film/film-block";
 import { DURATION, FILM_POSTER, FILM_SRC, formatTime } from "@/components/marketing/film/timeline";
 import { Reveal } from "@/components/marketing/motion";
+import { RegisterOrDashboard } from "@/components/marketing/session";
 import m from "@/components/marketing/motion.module.css";
 import { Container, Display, Eyebrow, Lede } from "@/components/marketing/section";
 import { DriftArt } from "@/components/marketing/story/drift-art";
@@ -94,11 +95,7 @@ export default function HomePage() {
                   <Play className="fill-current" /> Watch the story <span className="opacity-60">· {formatTime(DURATION)}</span>
                 </a>
               </Button>
-              <Button asChild size="lg" variant="secondary" className="group">
-                <Link href="/signup">
-                  Register your church <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
-                </Link>
-              </Button>
+              <RegisterOrDashboard size="lg" variant="secondary" className="group" />
             </div>
           </div>
         </Container>
@@ -242,11 +239,7 @@ export default function HomePage() {
             </h2>
             <p className="mx-auto mt-6 max-w-lg text-[17px] text-ivory/65">Set up your church in minutes. Free for church plants getting started.</p>
             <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
-              <Button asChild size="lg" className="group bg-ivory text-ink hover:bg-surface">
-                <Link href="/signup">
-                  Register your church <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
-                </Link>
-              </Button>
+              <RegisterOrDashboard size="lg" className="group bg-ivory text-ink hover:bg-surface" />
               <Button asChild size="lg" variant="ghost" className="text-ivory hover:bg-ivory/10 hover:text-ivory">
                 <Link href="/features">See all features</Link>
               </Button>

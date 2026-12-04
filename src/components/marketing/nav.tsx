@@ -3,6 +3,7 @@ import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { KoinLogo } from "@/components/brand/logo";
+import { useSignedIn } from "@/components/marketing/session";
 import { ThemeSwitcher, ThemeToggle } from "@/components/theme/theme-switcher";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,7 @@ const LINKS = [
 
 export function MarketingNav() {
   const [open, setOpen] = useState(false);
+  const signedIn = useSignedIn();
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -54,12 +56,20 @@ export function MarketingNav() {
         </nav>
         <div className="ml-auto hidden items-center gap-2 md:flex">
           <ThemeToggle />
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/login">Sign in</Link>
-          </Button>
-          <Button asChild variant="dark" size="sm" className="h-9 px-4">
-            <Link href="/signup">Start with KOIN</Link>
-          </Button>
+          {signedIn ? (
+            <Button asChild variant="dark" size="sm" className="h-9 px-4">
+              <Link href="/app">Go to your dashboard</Link>
+            </Button>
+          ) : (
+            <>
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/login">Sign in</Link>
+              </Button>
+              <Button asChild variant="dark" size="sm" className="h-9 px-4">
+                <Link href="/signup">Start with KOIN</Link>
+              </Button>
+            </>
+          )}
         </div>
         <button
           type="button"
@@ -88,12 +98,20 @@ export function MarketingNav() {
             <ThemeSwitcher compact />
           </div>
           <div className="mt-8 flex flex-col gap-3">
-            <Button asChild size="lg" variant="dark">
-              <Link href="/signup">Start with KOIN</Link>
-            </Button>
-            <Button asChild size="lg" variant="secondary">
-              <Link href="/login">Sign in</Link>
-            </Button>
+            {signedIn ? (
+              <Button asChild size="lg" variant="dark">
+                <Link href="/app">Go to your dashboard</Link>
+              </Button>
+            ) : (
+              <>
+                <Button asChild size="lg" variant="dark">
+                  <Link href="/signup">Start with KOIN</Link>
+                </Button>
+                <Button asChild size="lg" variant="secondary">
+                  <Link href="/login">Sign in</Link>
+                </Button>
+              </>
+            )}
           </div>
         </div>
       )}
