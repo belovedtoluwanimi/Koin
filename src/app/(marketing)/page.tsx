@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { KoinMark } from "@/components/brand/logo";
-import { Gathering, LightField } from "@/components/marketing/art";
+import { Gathering } from "@/components/marketing/art";
 import { StoryFilmBlock } from "@/components/marketing/film/film-block";
 import { DURATION, FILM_POSTER, FILM_SRC, formatTime } from "@/components/marketing/film/timeline";
+import { ActivityTicker, HeroStage, LiveActivity, RotatingWord, sheen } from "@/components/marketing/hero";
 import { Reveal } from "@/components/marketing/motion";
 import { RegisterOrDashboard } from "@/components/marketing/session";
 import m from "@/components/marketing/motion.module.css";
@@ -73,11 +74,12 @@ export default function HomePage() {
   return (
     <>
       {/* ── 1 · Hero + the film ─────────────────────────── */}
-      <section className="relative overflow-hidden">
-        <LightField className="-top-48 left-1/2 size-[820px] -translate-x-1/2" />
-        <LightField className="top-[520px] -left-72 size-[560px] [animation-delay:-6s]" />
+      <HeroStage>
+        <LiveActivity />
         <Container className="relative pt-12 text-center sm:pt-20">
-          <p className={cn(m.fadeUp, "text-[11px] font-semibold tracking-[0.16em] text-emerald-700 uppercase sm:text-[12px]")}>Church connection, made intentional</p>
+          <p className={cn(m.fadeUp, "inline-flex items-center gap-2 rounded-full border border-emerald-200/70 bg-surface/70 px-3.5 py-1.5 text-[10px] font-semibold tracking-[0.1em] whitespace-nowrap sm:tracking-[0.16em] text-emerald-700 uppercase backdrop-blur sm:text-[12px]")}>
+            <KoinMark className="size-3.5" /> Church connection, made intentional
+          </p>
           <h1 className="mx-auto mt-6 max-w-4xl font-serif text-[48px] leading-[0.98] tracking-[-0.02em] sm:text-[80px] lg:text-[96px]">
             <Words text="Every person known." />
             <br />
@@ -86,18 +88,21 @@ export default function HomePage() {
             </em>
           </h1>
           <div className={m.fadeUp} style={{ "--delay": "650ms" } as CSSProperties}>
-            <Lede className="mx-auto mt-7 text-[17px] sm:text-[20px]">
-              KOIN helps your church welcome, follow up, disciple and care for every person — so your fellowship grows together as one body.
+            <Lede className="mx-auto mt-7 max-w-2xl text-[17px] sm:text-[20px]">
+              KOIN helps your church make sure every person is{" "}
+              <RotatingWord className="font-serif text-[1.15em] text-emerald-700 italic" />
+              <br className="hidden sm:block" /> so your fellowship grows together as one body.
             </Lede>
             <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
-              <Button asChild size="lg" variant="dark" className="group">
+              <Button asChild size="lg" variant="dark" className={cn(sheen, "group")}>
                 <a href="#story-film">
-                  <Play className="fill-current" /> Watch the story <span className="opacity-60">· {formatTime(DURATION)}</span>
+                  <Play className="fill-current transition-transform group-hover:scale-110" /> Watch the story <span className="opacity-60">· {formatTime(DURATION)}</span>
                 </a>
               </Button>
               <RegisterOrDashboard size="lg" variant="secondary" className="group" />
             </div>
           </div>
+          <ActivityTicker className={cn(m.fadeUp, "-mx-5 mt-10 sm:-mx-8")} />
         </Container>
         <Container className="relative pt-12 pb-20 sm:pt-16 sm:pb-28">
           <div className={cn(m.fadeUp, "mx-auto max-w-[1080px]")} style={{ "--delay": "900ms" } as CSSProperties}>
@@ -115,7 +120,7 @@ export default function HomePage() {
             </p>
           </div>
         </Container>
-      </section>
+      </HeroStage>
 
       {/* ── 2 · The cracks ──────────────────────────────── */}
       <section className="border-t border-sand-200 bg-sand-100/50">
