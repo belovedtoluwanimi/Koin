@@ -13,6 +13,7 @@ import { saveStages } from "@/server/services/followup";
 import { markNotificationsRead, savePreferences } from "@/server/services/notifications";
 import { updateOrganizationProfile, updateOrganizationSettings } from "@/server/services/organizations";
 import { ValidationError } from "@/server/errors";
+import { updateChurchSecurity } from "@/server/services/security";
 
 const slugOf = (fd: FormData) => str(fd, "slug");
 const refresh = (slug: string, path: string) => revalidatePath(`/w/${slug}${path}`, "layout");
@@ -277,4 +278,15 @@ export async function openNotificationAction(fd: FormData) {
   const safe = href === "" ? "" : href.startsWith("/") && !href.startsWith("//") ? href : "/notifications";
   refresh(ctx.org.slug, "");
   redirect(`/w/${ctx.org.slug}${safe}`);
+}
+
+/* ─────────────── Security ─────────────── */
+
+export async function churchSecurityAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const ctx = await requireOrg(slugOf(fd), "users.manage");
+    await updateChurchSecurity(ctx, { requireTwoFactor: str(fd, "requireTwoFactor"), idleTimeoutMinutes: str(fd, "idleTimeoutMinutes") });
+    refresh(ctx.org.slug, "/admin/security");
+    return "Security settings saved.";
+  });
 }

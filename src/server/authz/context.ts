@@ -5,7 +5,7 @@ import { cache } from "react";
 import { ALL_PERMISSIONS, isPermissionKey, type PermissionKey } from "@/lib/permissions";
 import { getSessionUser, type SessionUser } from "@/server/auth/session";
 import { db, runAsUser, runInTenant, type Tx } from "@/server/db";
-import { organizationMemberships, organizations, rolePermissions, roles } from "@/server/db/schema";
+import { organizationMemberships, organizationSettings, organizations, rolePermissions, roles, sessions } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "@/server/errors";
 
 /** The minimal context every service needs. Satisfied by OrgContext and systemCtx(). */
@@ -21,7 +21,17 @@ export type Ctx = {
 export type OrgContext = Ctx & {
   userId: string;
   user: SessionUser;
-  org: { id: string; slug: string; name: string; timezone: string; country: string | null; logoFileId: string | null; onboarded: boolean };
+  org: {
+    id: string;
+    slug: string;
+    name: string;
+    timezone: string;
+    country: string | null;
+    logoFileId: string | null;
+    onboarded: boolean;
+    /** The church's sign-in rules (Administration → Security). */
+    security?: { requireTwoFactor: "off" | "leaders" | "everyone"; idleTimeoutMinutes: number | null };
+  };
   membership: { id: string; roleId: string; roleName: string; isOwner: boolean; title: string | null };
   permissions: ReadonlySet<PermissionKey>;
   can: (permission: PermissionKey) => boolean;
@@ -115,6 +125,10 @@ export async function loadOrgContext(user: SessionUser, slug: string): Promise<O
       .select({ key: rolePermissions.permissionKey })
       .from(rolePermissions)
       .where(eq(rolePermissions.roleId, m.roleId));
+    const [sec] = await tx
+      .select({ requireTwoFactor: organizationSettings.requireTwoFactor, idleTimeoutMinutes: organizationSettings.idleTimeoutMinutes })
+      .from(organizationSettings)
+      .where(eq(organizationSettings.organizationId, org.id));
 
     if (!m.lastActiveAt || Date.now() - m.lastActiveAt.getTime() > 5 * 60 * 1000) {
       await tx
@@ -139,6 +153,10 @@ export async function loadOrgContext(user: SessionUser, slug: string): Promise<O
         country: org.country,
         logoFileId: org.logoFileId,
         onboarded: !!org.onboardingCompletedAt,
+        security: {
+          requireTwoFactor: (["off", "leaders", "everyone"] as const).find((p) => p === sec?.requireTwoFactor) ?? "off",
+          idleTimeoutMinutes: sec?.idleTimeoutMinutes ?? null,
+        },
       },
       { id: m.id, roleId: m.roleId, roleName: m.roleName, isOwner: m.isOwner, title: m.title },
       permissions,
@@ -167,12 +185,54 @@ const getOrgContextCached = cache(async (slug: string) => {
   return loadOrgContext(user, slug);
 });
 
+/** Permissions that make someone a church "leader" for the two-step policy: they can change who sees what, or see money and the audit trail. */
+export const LEADER_PERMISSIONS: PermissionKey[] = [
+  "users.manage",
+  "roles.manage",
+  "permissions.manage",
+  "organization.manage",
+  "integrations.manage",
+  "billing.manage",
+  "audit.view",
+  "giving.manage",
+];
+
+/**
+ * The church's sign-in rules, checked on every page and action:
+ * "idle" — signed out after the church's inactivity limit;
+ * "two_factor" — the church requires two-step verification and this person hasn't set it up.
+ */
+export function securityGate(ctx: OrgContext): "idle" | "two_factor" | null {
+  const sec = ctx.org.security;
+  if (!sec) return null;
+  if (sec.idleTimeoutMinutes && (ctx.user.idleMs ?? 0) > sec.idleTimeoutMinutes * 60 * 1000) return "idle";
+  const leader = isLeader(ctx);
+  const required = sec.requireTwoFactor === "everyone" || (sec.requireTwoFactor === "leaders" && leader);
+  if (required && !ctx.user.twoFactor) return "two_factor";
+  return null;
+}
+
+export function isLeader(ctx: Pick<OrgContext, "membership" | "can">) {
+  return ctx.membership.isOwner || LEADER_PERMISSIONS.some((p) => ctx.can(p));
+}
+
+async function endIdleSession(ctx: OrgContext) {
+  // Pages can't clear cookies; deleting the row is enough — the cookie no longer matches anything.
+  if (ctx.user.sessionId) await db().delete(sessions).where(eq(sessions.id, ctx.user.sessionId));
+}
+
 /** For pages: redirect to login when signed out; 404 when not a member. */
 export async function requireOrgPage(slug: string): Promise<OrgContext> {
   const user = await getSessionUser();
   if (!user) redirect(`/login?next=/w/${encodeURIComponent(slug)}`);
   const ctx = await getOrgContextCached(slug);
   if (!ctx) notFound();
+  const gate = securityGate(ctx);
+  if (gate === "idle") {
+    await endIdleSession(ctx);
+    redirect(`/login?reason=idle&next=/w/${encodeURIComponent(slug)}`);
+  }
+  if (gate === "two_factor") redirect(`/account/security?required=${encodeURIComponent(slug)}`);
   return ctx;
 }
 
@@ -183,6 +243,12 @@ export async function requireOrg(slug: string, permission?: PermissionKey): Prom
   if (typeof slug !== "string") throw new NotFoundError();
   const ctx = await getOrgContextCached(slug);
   if (!ctx) throw new NotFoundError();
+  const gate = securityGate(ctx);
+  if (gate === "idle") {
+    await endIdleSession(ctx);
+    throw new UnauthorizedError("You were signed out after a period of inactivity. Please sign in again.");
+  }
+  if (gate === "two_factor") throw new ForbiddenError(`${ctx.org.name} requires two-step verification. Turn it on in Your account → Security, then try again.`);
   if (permission) ctx.require(permission);
   return ctx;
 }

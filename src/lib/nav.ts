@@ -30,6 +30,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/organization", label: "Church settings", icon: "building", any: ["organization.manage"] },
   { href: "/admin/integrations", label: "Integrations", icon: "plug", any: ["integrations.manage"] },
   { href: "/admin/billing", label: "Billing", icon: "card", any: ["billing.manage"] },
+  { href: "/admin/security", label: "Security", icon: "lock", any: ["users.manage"] },
   { href: "/admin/audit", label: "Audit Log", icon: "scroll", any: ["audit.view"] },
 ];
 

@@ -112,6 +112,15 @@ export const users = pgTable("users", {
   /** Appearance preference: "system" | "light" | "dark". */
   theme: text("theme").notNull().default("system"),
   lastLoginAt: ts("last_login_at"),
+  /** Two-step verification: the authenticator secret, encrypted at rest. Set during setup, active once totpEnabledAt is set. */
+  totpSecret: text("totp_secret"),
+  totpEnabledAt: ts("totp_enabled_at"),
+  /** Last accepted 30-second time step, so a code can't be replayed. */
+  totpLastStep: integer("totp_last_step"),
+  /** SHA-256 hashes of unused one-time backup codes. */
+  backupCodes: jsonb("backup_codes").$type<string[]>().notNull().default([]),
+  /** Hashes of devices this account has signed in from, for new-sign-in alerts. */
+  knownDevices: jsonb("known_devices").$type<string[]>().notNull().default([]),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -128,6 +137,8 @@ export const sessions = pgTable(
     lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
     userAgent: text("user_agent"),
     ipAddress: text("ip_address"),
+    /** Password accepted, waiting for the two-step code. Grants no access until cleared. */
+    twoFactorPending: boolean("two_factor_pending").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [index("sessions_user_idx").on(t.userId)],
@@ -221,6 +232,10 @@ export const organizationSettings = pgTable("organization_settings", {
   absenceThresholdWeeks: integer("absence_threshold_weeks").notNull().default(3),
   discipleshipStallDays: integer("discipleship_stall_days").notNull().default(21),
   publicFormsEnabled: boolean("public_forms_enabled").notNull().default(true),
+  /** Who must use two-step verification: "off", "leaders" (owners and administrators) or "everyone". */
+  requireTwoFactor: text("require_two_factor").notNull().default("off"),
+  /** Sign team members out after this many minutes without activity; null = never. */
+  idleTimeoutMinutes: integer("idle_timeout_minutes"),
   notificationDefaults: jsonb("notification_defaults")
     .$type<Record<string, { inApp: boolean; email: boolean; whatsapp: boolean }>>()
     .notNull()

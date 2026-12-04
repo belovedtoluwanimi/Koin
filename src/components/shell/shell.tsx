@@ -2,7 +2,7 @@
 import { Toaster } from "@/components/ui/toast";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { Dialog as RDialog } from "radix-ui";
-import { Bell, Check, ChevronsUpDown, LogOut, Plus, Settings, UserRound, X } from "lucide-react";
+import { Bell, Check, ChevronsUpDown, LockKeyhole, LogOut, Plus, Settings, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { startTransition, useState, type ReactNode } from "react";
 import { signOutAction } from "@/app/(auth)/actions";
@@ -80,6 +80,11 @@ function UserMenu({ compact }: { compact?: boolean }) {
         <MenuItem asChild>
           <Link href={ws.href("/account#notifications")}>
             <Settings /> Notification settings
+          </Link>
+        </MenuItem>
+        <MenuItem asChild>
+          <Link href="/account/security">
+            <LockKeyhole /> Security
           </Link>
         </MenuItem>
         <MenuSeparator />

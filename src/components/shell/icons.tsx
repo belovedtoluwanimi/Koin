@@ -1,24 +1,4 @@
-import {
-  Building2,
-  CalendarCheck2,
-  CalendarDays,
-  HandCoins,
-  ChartNoAxesColumn,
-  CircleDot,
-  CreditCard,
-  Flame,
-  HeartHandshake,
-  House,
-  MessagesSquare,
-  Plug,
-  Route,
-  ScrollText,
-  ShieldCheck,
-  Sprout,
-  UserRoundCog,
-  UsersRound,
-  type LucideIcon,
-} from "lucide-react";
+import { Building2, CalendarCheck2, CalendarDays, ChartNoAxesColumn, CircleDot, CreditCard, Flame, HandCoins, HeartHandshake, House, LockKeyhole, MessagesSquare, Plug, Route, ScrollText, ShieldCheck, Sprout, UserRoundCog, UsersRound, type LucideIcon } from "lucide-react";
 
 export const NAV_ICONS: Record<string, LucideIcon> = {
   home: House,
@@ -32,6 +12,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   chart: ChartNoAxesColumn,
   team: UserRoundCog,
   shield: ShieldCheck,
+  lock: LockKeyhole,
   building: Building2,
   plug: Plug,
   card: CreditCard,

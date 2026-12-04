@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { PasswordForm, ProfileForm } from "@/components/auth/forms";
 import { PreferencesForm } from "@/components/admin/preferences";
@@ -42,11 +43,14 @@ export default async function AccountPage({ params }: { params: Promise<{ org: s
         <Section id="notifications" title="Notifications" description={`Choose how you hear about work at ${ctx.org.name}.`}>
           <PreferencesForm slug={org} types={NOTIFICATION_TYPES.map((t) => ({ key: t.key, label: t.label }))} prefs={prefs} />
         </Section>
-        <Section title="Sessions" description="Keeping your account safe.">
-          <p className="flex items-start gap-2 text-sm text-sand-600">
-            <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-            Sessions last 30 days and renew while you use KOIN. Signing out, resetting or changing your password ends sessions immediately.
-          </p>
+        <Section id="security" title="Security" description="Two-step verification and the devices you're signed in on.">
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <ShieldCheck className="size-4 shrink-0 text-emerald-600" />
+            {ctx.user.twoFactor ? <Badge tone="emerald">Two-step verification on</Badge> : <Badge tone="neutral">Two-step verification off</Badge>}
+            <Link href="/account/security" className="font-medium text-emerald-700 hover:underline">
+              Manage security →
+            </Link>
+          </div>
         </Section>
       </div>
     </>

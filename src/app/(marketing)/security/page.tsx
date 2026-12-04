@@ -40,6 +40,8 @@ const SECTIONS: { title: string; points: string[] }[] = [
   {
     title: "Accounts and credentials",
     points: [
+      "Two-step verification with any authenticator app (Google Authenticator, Microsoft Authenticator, Authy and others), with one-time backup codes. Churches can require it for their leaders or for everyone.",
+      "Everyone can see the devices they're signed in on and sign any of them out. A new device signing in triggers an email alert, and churches can sign people out automatically after a period of inactivity.",
       "Passwords are hashed with scrypt. Session tokens are random and stored only as hashes; sessions can be revoked and are reset on password change.",
       "Email verification and password reset use single-use, expiring tokens. Sign-in, password reset and public forms are rate-limited.",
       "Integration credentials such as WhatsApp access tokens are encrypted at rest with AES-256-GCM and never sent to the browser.",
@@ -79,6 +81,10 @@ const FAQ: FaqItem[] = [
         <Link href="/privacy" className={linkCls}>Privacy policy</Link>.
       </>
     ),
+  },
+  {
+    q: "Can we require two-step verification for our team?",
+    a: "Yes. In Administration → Security, choose whether owners and administrators, or everyone, must use it. People who haven't set it up are asked to the next time they open KOIN. The same page lets you sign people out automatically after a period of inactivity, which helps on shared computers.",
   },
   {
     q: "What happens if someone on our team leaves?",

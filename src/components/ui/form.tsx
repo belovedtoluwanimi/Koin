@@ -1,8 +1,8 @@
 "use client";
 import { Switch as RSwitch } from "radix-ui";
 import { useFormStatus } from "react-dom";
-import { useEffect, useId, type ComponentProps, type ReactNode } from "react";
-import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
+import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
+import { CircleAlert, CircleCheck, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, type ButtonProps } from "./button";
 
@@ -10,7 +10,28 @@ const control =
   "w-full rounded-md border border-sand-200 bg-surface px-3 text-[15px] text-ink shadow-card placeholder:text-sand-400 transition-colors hover:border-sand-300 focus:border-emerald-500 focus:outline-none focus:ring-3 focus:ring-emerald-500/15 disabled:bg-sand-100 disabled:text-sand-500 aria-[invalid=true]:border-danger sm:text-sm";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
+  if (props.type === "password") return <PasswordInput className={className} {...props} />;
   return <input className={cn(control, "h-11 sm:h-10", className)} {...props} />;
+}
+
+/** Password box with a show/hide button, so people can check what they typed. */
+function PasswordInput({ className, ...props }: ComponentProps<"input">) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className={cn("relative", className?.includes("max-w") && className.match(/max-w-\S+/)?.[0])}>
+      <input {...props} type={visible ? "text" : "password"} className={cn(control, "h-11 pr-11 sm:h-10", className)} />
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        aria-pressed={visible}
+        title={visible ? "Hide password" : "Show password"}
+        className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-md text-sand-500 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-emerald-500"
+      >
+        {visible ? <EyeOff className="size-[18px]" aria-hidden /> : <Eye className="size-[18px]" aria-hidden />}
+        <span className="sr-only">{visible ? "Hide password" : "Show password"}</span>
+      </button>
+    </div>
+  );
 }
 
 export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
