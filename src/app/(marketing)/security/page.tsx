@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { CtaBand, Faq, type FaqItem } from "@/components/marketing/closing";
 import { Container, Display, Eyebrow, Lede } from "@/components/marketing/section";
 
 export const metadata: Metadata = { title: "Security & privacy", description: "How KOIN protects pastoral care, prayer and people data." };
@@ -44,6 +46,56 @@ const SECTIONS: { title: string; points: string[] }[] = [
       "Strict security headers (CSP, frame denial, HSTS) are applied to every page.",
     ],
   },
+  {
+    title: "Where your information lives",
+    points: [
+      "KOIN runs on Vercel and its database on Neon, both in Frankfurt, Germany, in the European Union, with providers that apply strong, audited security controls.",
+      "Everything travels over HTTPS. Card payments are handled entirely by Paystack: KOIN never sees or stores card numbers.",
+      "We follow the Nigeria Data Protection Act 2023. We never sell personal information, use it for advertising, or use your church's records to train AI models.",
+    ],
+  },
+];
+
+const linkCls = "font-medium text-emerald-700 hover:underline";
+
+const FAQ: FaqItem[] = [
+  {
+    q: "Can another church see our people?",
+    a: "No. Each church's records are separated in the database itself, so even a mistake in a screen or a request can't show one church another church's people.",
+  },
+  {
+    q: "Who in our church can read pastoral notes and prayer requests?",
+    a: "Only the people you choose. Private pastoral notes need their own permission, care team members see only the cases assigned to them, and each prayer request can be private, for the prayer team, for the church, or anonymous.",
+  },
+  {
+    q: "Can the KOIN team read our church's records?",
+    a: "We don't look at your church's records. If you ask us to help with something specific, we look only at what's needed to help, and access is limited to named people on the KOIN team.",
+  },
+  {
+    q: "Who owns our information?",
+    a: (
+      <>
+        Your church does. You can export your people directory at any time, and an owner can ask us to delete your church&apos;s workspace completely. See our{" "}
+        <Link href="/privacy" className={linkCls}>Privacy policy</Link>.
+      </>
+    ),
+  },
+  {
+    q: "What happens if someone on our team leaves?",
+    a: "An administrator removes them in Team, and their access ends straight away. The audit log keeps a record of what they did while they had access.",
+  },
+  {
+    q: "Is our information backed up?",
+    a: "Yes. Our database provider keeps backups so information can be restored after an accident. When a church asks us to delete its workspace, the data also leaves the backups within 30 days.",
+  },
+  {
+    q: "How do we report a security concern?",
+    a: (
+      <>
+        Please <Link href="/contact" className={linkCls}>contact us</Link> straight away and choose &ldquo;Technical help&rdquo;. We treat security reports as our first priority.
+      </>
+    ),
+  },
 ];
 
 export default function SecurityPage() {
@@ -73,6 +125,14 @@ export default function SecurityPage() {
           ))}
         </div>
       </Container>
+      <section className="border-t border-sand-200 bg-sand-100/60">
+        <Faq items={FAQ} title={<>Questions about <em className="text-emerald-700">trust and privacy.</em></>} />
+      </section>
+      <CtaBand
+        title={<>Care with confidence. <em className="text-emerald-200">Protected by design.</em></>}
+        body="Give your pastors and volunteers one safe place for the people they care for."
+        secondary={{ href: "/privacy", label: "Read our Privacy policy" }}
+      />
     </>
   );
 }

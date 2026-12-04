@@ -24,12 +24,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
 export const useSignedIn = () => useContext(SignedIn);
 
+/** The dashboard always opens in its own tab, leaving the website open in this one. */
+export const DASHBOARD_LINK = { target: "_blank", rel: "noopener" } as const;
+
 /** "Register your church" for visitors; "Go to your dashboard" for people already signed in. */
 export function RegisterOrDashboard(props: Omit<React.ComponentProps<typeof Button>, "asChild" | "children">) {
   const signedIn = useSignedIn();
   return (
     <Button asChild {...props}>
-      <Link href={signedIn ? "/app" : "/signup"}>
+      <Link href={signedIn ? "/app" : "/signup"} {...(signedIn ? DASHBOARD_LINK : {})}>
         {signedIn ? "Go to your dashboard" : "Register your church"} <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
       </Link>
     </Button>

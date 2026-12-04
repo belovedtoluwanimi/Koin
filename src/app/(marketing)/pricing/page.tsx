@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CtaBand, Faq, type FaqItem } from "@/components/marketing/closing";
 import { Container, Display, Eyebrow, Lede } from "@/components/marketing/section";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/money";
@@ -18,6 +19,61 @@ const INCLUDED = [
   "Roles, custom roles & granular permissions",
   "Public connect & prayer forms with QR codes",
   "Audit log",
+];
+
+const linkCls = "font-medium text-emerald-700 hover:underline";
+
+const FAQ: FaqItem[] = [
+  {
+    q: "Is the Free plan really free?",
+    a: "Yes. Churches of up to 150 people can use KOIN for as long as they like, with every feature included. You don't need a card to sign up, and you only pay if you choose a bigger plan.",
+  },
+  {
+    q: "How do we pay?",
+    a: "In naira, through Paystack, by card, bank transfer or USSD. Prices include VAT. An owner or administrator pays from Administration → Billing inside KOIN.",
+  },
+  {
+    q: "Monthly or yearly: which is better?",
+    a: "Yearly costs the same as ten months, so you get two months free, and your treasurer makes one payment a year instead of twelve. Monthly is there if you'd rather start small.",
+  },
+  {
+    q: "Does our plan renew automatically?",
+    a: "If you pay by card, yes, until you turn renewal off in Billing. If you pay by transfer or USSD, nothing is charged automatically: we email you before your plan ends so you can renew.",
+  },
+  {
+    q: "What happens if we don't renew?",
+    a: "Your church keeps its plan for 7 more days, then moves to the Free plan. Nothing is deleted. You just can't add more than the Free plan allows until you choose a plan again.",
+  },
+  {
+    q: "What if our church grows past our plan?",
+    a: "Everything you already have keeps working. KOIN will let you know when you reach a limit, such as the number of people, and you can upgrade in a minute. When you change plan, any unused days you've paid for are added to the new plan, so you never pay twice for the same time.",
+  },
+  {
+    q: "Can we get a refund?",
+    a: (
+      <>
+        Yes. If you pay for the first time and decide within 14 days that KOIN isn&apos;t right for your church, we refund you in full. The details are in our{" "}
+        <Link href="/refunds" className={linkCls}>Refund policy</Link>.
+      </>
+    ),
+  },
+  {
+    q: "Do WhatsApp messages cost extra?",
+    a: "Not from KOIN. “Open in WhatsApp” is free for everyone. If your church connects its own WhatsApp Business number for automatic sending, Meta bills your church directly for those conversations.",
+  },
+  {
+    q: "We have several branches. Is there one price for all of them?",
+    a: (
+      <>
+        Yes. Networks, parishes and denominations can have one arranged price covering every branch, each with its own private workspace.{" "}
+        <Link href="/contact" className={linkCls}>Talk to us</Link> about it.
+      </>
+    ),
+  },
+  {
+    q: "Do we need to install anything?",
+    a: "No. KOIN works in the browser on any phone, tablet or computer, so your volunteers can use the phones they already have.",
+  },
 ];
 
 const fmt = (minor: number) => (minor === 0 ? "₦0" : formatMoney(minor, "NGN"));
@@ -101,6 +157,12 @@ export default function PricingPage() {
           </ul>
         </Container>
       </section>
+      <Faq items={FAQ} title={<>Plain answers about <em className="text-emerald-700">paying for KOIN.</em></>} />
+      <CtaBand
+        title={<>Start free today. <em className="text-emerald-200">Upgrade when you grow.</em></>}
+        body="Set up your church in minutes. No card needed for the Free plan."
+        secondary={{ href: "/contact", label: "Talk to us" }}
+      />
     </>
   );
 }

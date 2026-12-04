@@ -12,6 +12,6 @@ test("the home page offers the dashboard to people who are signed in, and sign-u
   await expect(nav.getByRole("link", { name: "Go to your dashboard" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Sign in" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Register your church/ })).toHaveCount(0);
-  await page.getByRole("link", { name: /Go to your dashboard/ }).first().click();
-  await expect(page).toHaveURL(/\/w\/[^/]+/);
+  const [tab] = await Promise.all([page.context().waitForEvent("page"), page.getByRole("link", { name: /Go to your dashboard/ }).first().click()]);
+  await expect(tab).toHaveURL(/\/w\/[^/]+/);
 });

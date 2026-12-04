@@ -2,7 +2,7 @@ import "server-only";
 import nodemailer, { type Transporter } from "nodemailer";
 import { env } from "@/server/env";
 
-export type EmailMessage = { to: string; subject: string; text: string; html?: string };
+export type EmailMessage = { to: string; subject: string; text: string; html?: string; replyTo?: string };
 export type EmailResult = { delivered: boolean; providerId?: string; reason?: string };
 export type EmailProviderName = "smtp" | "resend" | "none";
 
@@ -72,7 +72,7 @@ export async function sendEmail(msg: EmailMessage): Promise<EmailResult> {
   }
   if (provider === "smtp") {
     try {
-      const info = await transporter(smtpConfig()!).sendMail({ from: fromAddress(), to: msg.to, subject: msg.subject, text: msg.text, html: msg.html ?? textToHtml(msg.text) });
+      const info = await transporter(smtpConfig()!).sendMail({ from: fromAddress(), to: msg.to, replyTo: msg.replyTo, subject: msg.subject, text: msg.text, html: msg.html ?? textToHtml(msg.text) });
       return { delivered: true, providerId: info.messageId };
     } catch (e) {
       console.error("[koin:email] SMTP send failed:", e instanceof Error ? e.message : e);
@@ -83,7 +83,7 @@ export async function sendEmail(msg: EmailMessage): Promise<EmailResult> {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${env().RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: fromAddress(), to: msg.to, subject: msg.subject, text: msg.text, html: msg.html ?? textToHtml(msg.text) }),
+      body: JSON.stringify({ from: fromAddress(), to: msg.to, reply_to: msg.replyTo, subject: msg.subject, text: msg.text, html: msg.html ?? textToHtml(msg.text) }),
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {

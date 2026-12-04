@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { KoinMark } from "@/components/brand/logo";
+import { CtaBand } from "@/components/marketing/closing";
 import { Photo } from "@/components/marketing/photo";
 import { Container, Display, Eyebrow, Lede } from "@/components/marketing/section";
-import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "About KOIN", description: "KOIN is an independent company helping churches make sure no one walks alone." };
 
@@ -67,15 +66,49 @@ export default function AboutPage() {
           </div>
         ))}
       </Container>
-      <Container className="pb-24">
-        <p className="mb-6 text-[14px] text-sand-500">The KOIN platform was designed and built by Grove Connect.</p>
-        <div className="flex flex-col items-start gap-6 rounded-xl border border-sand-200 bg-surface p-8 sm:flex-row sm:items-center sm:justify-between sm:p-10">
-          <p className="font-serif text-[32px] leading-tight">Help your church care intentionally.</p>
-          <Button asChild size="lg" variant="dark">
-            <Link href="/signup">Start with KOIN</Link>
-          </Button>
-        </div>
+      <section className="border-y border-sand-200 bg-sand-100/60">
+        <Container className="grid gap-12 py-24 lg:grid-cols-2 lg:gap-20">
+          <div>
+            <Eyebrow>Our mission</Eyebrow>
+            <p className="mt-6 font-serif text-[34px] leading-[1.1] sm:text-[42px]">
+              To help every church know, welcome, follow up, disciple and care for <em className="text-emerald-700">every person</em> God sends to it.
+            </p>
+          </div>
+          <div>
+            <Eyebrow>Our vision</Eyebrow>
+            <p className="mt-6 font-serif text-[34px] leading-[1.1] sm:text-[42px]">
+              Churches across Africa and beyond where <em className="text-emerald-700">no one walks alone</em> — from a first visit to a life of service.
+            </p>
+          </div>
+        </Container>
+      </section>
+      <Container className="py-24">
+        <Eyebrow>Who KOIN serves</Eyebrow>
+        <h2 className="mt-5 max-w-3xl font-serif text-[40px] leading-[1.05] sm:text-[52px]">Built for everyone who carries the church&apos;s care.</h2>
+        <ul className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {(
+            [
+              ["Pastors", "See who needs you next, and the care, prayer and growth of the whole church at a glance.", "prayer", "A woman praying", "center"],
+              ["Follow-up teams", "Know exactly whom to call this week, and what was said last time.", "welcome", "Two women smiling as they greet each other", "center"],
+              ["Group leaders", "Take attendance, see your members and notice when someone drifts.", "bible-study", "People doing a Bible study together", "center"],
+              ["Administrators", "One calm, secure place for people, groups, events and giving records.", "women-gathering", "Women in vibrant African attire gathered together", "center 30%"],
+            ] as const
+          ).map(([t, b, photo, alt, pos]) => (
+            <li key={t}>
+              <Photo name={photo} alt={alt} className="h-56" position={pos} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" />
+              <p className="mt-5 font-serif text-[26px] leading-tight">{t}</p>
+              <p className="mt-2 text-[15px] text-sand-600">{b}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 text-[12px] text-sand-400">Photography: Pexels. Illustrative only.</p>
+        <p className="mt-10 text-[14px] text-sand-500">The KOIN platform was designed and built by Grove Connect.</p>
       </Container>
+      <CtaBand
+        title={<>Help your church <em className="text-emerald-200">care intentionally.</em></>}
+        body="Set up your church in minutes. Free for church plants getting started."
+        secondary={{ href: "/contact", label: "Talk to us" }}
+      />
     </>
   );
 }

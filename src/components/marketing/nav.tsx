@@ -3,7 +3,7 @@ import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { KoinLogo } from "@/components/brand/logo";
-import { useSignedIn } from "@/components/marketing/session";
+import { DASHBOARD_LINK, useSignedIn } from "@/components/marketing/session";
 import { ThemeSwitcher, ThemeToggle } from "@/components/theme/theme-switcher";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -58,7 +58,7 @@ export function MarketingNav() {
           <ThemeToggle />
           {signedIn ? (
             <Button asChild variant="dark" size="sm" className="h-9 px-4">
-              <Link href="/app">Go to your dashboard</Link>
+              <Link href="/app" {...DASHBOARD_LINK}>Go to your dashboard</Link>
             </Button>
           ) : (
             <>
@@ -100,7 +100,7 @@ export function MarketingNav() {
           <div className="mt-8 flex flex-col gap-3">
             {signedIn ? (
               <Button asChild size="lg" variant="dark">
-                <Link href="/app">Go to your dashboard</Link>
+                <Link href="/app" {...DASHBOARD_LINK}>Go to your dashboard</Link>
               </Button>
             ) : (
               <>
