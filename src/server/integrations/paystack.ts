@@ -34,6 +34,12 @@ export type PaystackTransaction = {
 
 export const paystackConfigured = () => !!env().PAYSTACK_SECRET_KEY;
 
+/** "live", "test" or "off", from the key's prefix (never the key itself). */
+export function paystackMode(): "live" | "test" | "off" {
+  const key = env().PAYSTACK_SECRET_KEY;
+  return !key ? "off" : key.startsWith("sk_live_") ? "live" : "test";
+}
+
 function secret() {
   const key = env().PAYSTACK_SECRET_KEY;
   if (!key) throw new AppError("Online payments aren't set up yet (PAYSTACK_SECRET_KEY).", 503, "config");

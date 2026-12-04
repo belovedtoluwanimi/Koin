@@ -40,7 +40,7 @@ export async function billingOverview(ctx: OrgContext) {
     const [promo] = await tx.select().from(promoRedemptions).where(eq(promoRedemptions.organizationId, ctx.orgId));
     // The saved card's authorization never leaves the server.
     const subscription = sub ? { ...sub, encryptedAuthorization: undefined, hasCard: !!sub.encryptedAuthorization } : null;
-    return { plan, usage: used, subscription, plans, payments: history, promo: promo ?? null, online: paystack.paystackConfigured() };
+    return { plan, usage: used, subscription, plans, payments: history, promo: promo ?? null, online: paystack.paystackConfigured(), mode: paystack.paystackMode() };
   });
 }
 

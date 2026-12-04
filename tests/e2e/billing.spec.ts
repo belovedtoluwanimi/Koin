@@ -130,6 +130,7 @@ test("a church pays with Paystack, the card renews automatically, and duplicate 
   const slug = await signUpWithChurch(page, `Paying Church ${stamp()}`);
   await page.goto(`/w/${slug}/admin/billing?interval=month`);
   await expect(page.getByTestId("plan-starter")).toContainText("₦4,500");
+  await expect(page.getByTestId("test-mode")).toContainText("no real money");
   await page.getByTestId("plan-starter").getByRole("button", { name: "Choose Starter" }).click();
 
   // Paystack's checkout (mocked) pays and sends the church back.

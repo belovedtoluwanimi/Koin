@@ -120,6 +120,7 @@ Sign in as different roles to see the same church through different permissions.
 | `WHATSAPP_APP_SECRET` | – | Meta app secret; when set, webhook signatures (`X-Hub-Signature-256`) are required. |
 | `PAYSTACK_SECRET_KEY` | – | Turns on online payments (card, transfer, USSD). Paystack webhook URL: `/api/webhooks/paystack`. |
 | `PLATFORM_ADMIN_EMAILS` | – | Grove Connect staff who can create pilot links at `/platform`. |
+| `NEXT_PUBLIC_COMPANY_*`, `NEXT_PUBLIC_SUPPORT_*` | – | Business name, CAC number, address, support email and phone for the Contact and legal pages (needed for Paystack approval). |
 
 Each church enters its own WhatsApp credentials in **Administration → Integrations**. They are stored encrypted in the database, never in environment variables.
 

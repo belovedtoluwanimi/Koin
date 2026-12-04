@@ -22,7 +22,8 @@ function dbRegion(url: string | undefined): string | null {
 /**
  * Health check for uptime monitors and deployment debugging. Reports status
  * categories, the database region and round-trip latency, the app's own
- * region and which email provider is active — never messages or secrets.
+ * region, which email provider is active and whether payments are in test or
+ * live mode — never messages or secrets.
  */
 export async function GET() {
   const headers = { "Cache-Control": "no-store" };
@@ -37,7 +38,18 @@ export async function GET() {
     return NextResponse.json({ status: "error", database: "misconfigured", invalidEnv: fields }, { status: 503, headers });
   }
   const { emailProvider } = await import("@/server/email");
-  const meta = { appRegion, dbRegion: region, email: emailProvider() };
+  const { paystackMode } = await import("@/server/integrations/paystack");
+  const e = env.env();
+  const meta = {
+    appRegion,
+    dbRegion: region,
+    email: emailProvider(),
+    // Configuration flags only — never the values.
+    payments: paystackMode(),
+    pilotAdmins: !!e.PLATFORM_ADMIN_EMAILS,
+    cron: !!e.CRON_SECRET,
+    encryption: !!e.ENCRYPTION_KEY,
+  };
   let latencyMs = 0;
   try {
     const { db } = await import("@/server/db");

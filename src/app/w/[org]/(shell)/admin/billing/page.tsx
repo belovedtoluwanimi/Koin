@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AccessDenied } from "@/components/app/access-denied";
 import { FilterTabs } from "@/components/app/filters";
 import { AutoRenewButton, CheckoutButton, PilotCodeForm, RemoveCardButton, SwitchToFreeButton } from "@/components/admin/billing";
@@ -24,7 +25,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const sp = await searchParams;
   const ctx = await requireOrgPage(org);
   if (!ctx.can("billing.manage")) return <AccessDenied what="billing" />;
-  const { plan, usage, subscription: sub, plans, payments, promo, online } = await billingOverview(ctx);
+  const { plan, usage, subscription: sub, plans, payments, promo, online, mode } = await billingOverview(ctx);
   const interval: BillingInterval = sp.interval === "month" ? "month" : sp.interval === "year" ? "year" : (sub?.interval ?? "month");
   const keys = Object.keys(LIMIT_LABELS) as (keyof PlanLimits)[];
   const notice = sp.payment ? NOTICES[sp.payment] : undefined;
@@ -51,6 +52,11 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   return (
     <>
       <PageHeader eyebrow="Administration" title="Billing" description="Your plan, what you're using, and payments." />
+      {mode === "test" && (
+        <p className="mb-6 rounded-lg border border-warning/20 bg-warning-soft px-4 py-3 text-sm text-warning" data-testid="test-mode">
+          <strong>Test mode:</strong> payments use Paystack&apos;s test system and no real money is taken. Use Paystack&apos;s test card 4084 0840 8408 4081.
+        </p>
+      )}
       {notice && (
         <p role="status" className={cn("mb-6 rounded-lg px-4 py-3 text-sm", notice.tone === "emerald" ? "bg-emerald-50 text-emerald-800" : notice.tone === "warning" ? "bg-warning-soft text-warning" : "bg-danger-soft text-danger")}>
           {notice.text}
@@ -169,7 +175,9 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
       </div>
       <p className="mt-4 text-[13px] text-sand-500">
         Prices are in naira and include VAT. Pay securely with Paystack by card, bank transfer or USSD. Cards are saved for automatic renewal (you can turn it off any time).
-        Changing plan starts the new plan today, and any unused paid days are added on as extra days.
+        Changing plan starts the new plan today, and any unused paid days are added on as extra days. By paying you agree to our{" "}
+        <Link href="/terms" className="text-emerald-700 hover:underline">Terms</Link> and{" "}
+        <Link href="/refunds" className="text-emerald-700 hover:underline">Refund policy</Link>.
       </p>
 
       {payments.length > 0 && (

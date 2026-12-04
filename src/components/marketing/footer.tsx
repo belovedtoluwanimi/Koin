@@ -14,7 +14,7 @@ export function MarketingFooter() {
           {[
             ["Product", [["Overview", "/features"], ["Follow-Up", "/features#follow-up"], ["Care", "/features#care"], ["Prayer", "/features#prayer"], ["Pricing", "/pricing"]]],
             ["Trust", [["Security", "/security"], ["Permissions", "/features#permissions"], ["Multi-church", "/features#multi-church"]]],
-            ["Company", [["About Grove Connect", "/about"], ["Sign in", "/login"], ["Start with KOIN", "/signup"]]],
+            ["Company", [["About Grove Connect", "/about"], ["Contact", "/contact"], ["Terms", "/terms"], ["Privacy", "/privacy"], ["Refund policy", "/refunds"]]],
           ].map(([title, links]) => (
             <div key={title as string}>
               <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-ivory/40">{title as string}</p>
