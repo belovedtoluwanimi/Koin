@@ -1,6 +1,5 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import type { ActionState } from "@/components/ui/form";
 import type { BillingInterval } from "@/lib/plans";
 import { act, str } from "@/server/action";
@@ -9,15 +8,16 @@ import * as billing from "@/server/services/billing";
 
 const refresh = (slug: string) => revalidatePath(`/w/${slug}`, "layout");
 
-/** Sends the church to Paystack's secure checkout for the chosen plan. */
-export async function checkoutAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  let url = "";
-  const res = await act(async () => {
+/**
+ * Starts a payment from KOIN's checkout page. Returns the access code for Paystack's pop-up,
+ * and the full-page checkout URL in case the pop-up can't load.
+ */
+export async function startPaymentAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
     const ctx = await requireOrg(str(fd, "slug"), "billing.manage");
-    url = await billing.startCheckout(ctx, str(fd, "plan"), str(fd, "interval") as BillingInterval);
+    const r = await billing.startCheckout(ctx, str(fd, "plan"), str(fd, "interval") as BillingInterval);
+    return { data: r };
   });
-  if (res?.error) return res;
-  redirect(url);
 }
 
 export async function autoRenewAction(_: ActionState, fd: FormData): Promise<ActionState> {

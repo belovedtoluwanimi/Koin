@@ -65,7 +65,10 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
   return json.data;
 }
 
-/** Starts a hosted checkout. The church is sent to `authorization_url` and comes back to `callbackUrl?reference=…`. */
+/**
+ * Starts a transaction. KOIN opens it in Paystack's pop-up with `access_code`; if the pop-up can't load,
+ * the church is sent to `authorization_url` and comes back to `callbackUrl?reference=…`.
+ */
 export function initializeTransaction(input: {
   email: string;
   amountMinor: number;
@@ -74,7 +77,7 @@ export function initializeTransaction(input: {
   callbackUrl: string;
   metadata: Record<string, unknown>;
 }) {
-  return call<{ authorization_url: string; reference: string }>("POST", "/transaction/initialize", {
+  return call<{ authorization_url: string; reference: string; access_code?: string }>("POST", "/transaction/initialize", {
     email: input.email,
     amount: input.amountMinor,
     currency: input.currency,

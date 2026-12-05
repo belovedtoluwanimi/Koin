@@ -1,11 +1,7 @@
 "use client";
-import { applyPilotAction, autoRenewAction, checkoutAction, removeCardAction, switchToFreeAction } from "@/app/w/[org]/(shell)/admin/billing/actions";
+import { applyPilotAction, autoRenewAction, removeCardAction, switchToFreeAction } from "@/app/w/[org]/(shell)/admin/billing/actions";
 import { Input } from "@/components/ui/form";
 import { ActionForm } from "./kit";
-
-export function CheckoutButton({ slug, code, interval, label, variant }: { slug: string; code: string; interval: string; label: string; variant: "primary" | "secondary" }) {
-  return <ActionForm action={checkoutAction} values={{ slug, plan: code, interval }} submit={label} submitVariant={variant} className="gap-3" />;
-}
 
 export function AutoRenewButton({ slug, renew }: { slug: string; renew: boolean }) {
   return (

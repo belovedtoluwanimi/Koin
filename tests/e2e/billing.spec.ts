@@ -42,7 +42,7 @@ test.beforeAll(async () => {
       if (req.method === "POST" && url.pathname === "/transaction/initialize") {
         const b = JSON.parse(raw);
         txs.set(b.reference, { reference: b.reference, amount: b.amount, currency: b.currency, email: b.email, callback_url: b.callback_url, status: "pending" });
-        return json({ authorization_url: `${MOCK}/checkout/${b.reference}`, reference: b.reference, access_code: "ac" });
+        return json({ authorization_url: `${MOCK}/checkout/${b.reference}`, reference: b.reference, access_code: `ac_${b.reference}` });
       }
       if (req.method === "GET" && url.pathname.startsWith("/transaction/verify/")) {
         const t = txs.get(decodeURIComponent(url.pathname.split("/").pop()!));
@@ -138,11 +138,46 @@ test("a church pays with Paystack, the card renews automatically, and duplicate 
   await page.goto(`/w/${slug}/admin/billing?interval=month`);
   await expect(page.getByTestId("plan-starter")).toContainText("₦4,500");
   await expect(page.getByTestId("test-mode")).toContainText("no real money");
-  await page.getByTestId("plan-starter").getByRole("button", { name: "Choose Starter" }).click();
+  // Paystack's pop-up script, faked: it records the access code and callbacks so the test can act as Paystack.
+  await page.route("https://js.paystack.co/**", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: "window.PaystackPop = function () {}; window.PaystackPop.prototype.resumeTransaction = function (code, cb) { window.__paystack = { code: code, cb: cb }; };",
+    }),
+  );
+  await page.getByTestId("plan-starter").getByRole("link", { name: "Choose Starter" }).click();
 
-  // Paystack's checkout (mocked) pays and sends the church back.
-  await expect(page).toHaveURL(/admin\/billing\?payment=success/);
-  await expect(page.getByRole("status").filter({ hasText: "Payment received" })).toBeVisible();
+  // KOIN's own checkout page.
+  await expect(page).toHaveURL(/admin\/billing\/checkout\?plan=starter&interval=month/);
+  await expect(page.getByRole("heading", { name: "KOIN Starter" })).toBeVisible();
+  await expect(page.getByTestId("total")).toHaveText("₦4,500");
+  await expect(page.getByTestId("what-happens")).toContainText("Starter starts as soon as you pay");
+  await expect(page.getByTestId("test-mode")).toContainText("no real money");
+  const opened = async () => {
+    await page.waitForFunction(() => (window as unknown as { __paystack?: unknown }).__paystack);
+    const code = await page.evaluate(() => (window as unknown as { __paystack: { code: string } }).__paystack.code);
+    return code.replace(/^ac_/, "");
+  };
+
+  // Closing the pop-up charges nothing.
+  await page.getByTestId("pay-button").click();
+  await opened();
+  await expect(page.getByTestId("pay-button")).toContainText("Complete payment in the Paystack window");
+  await page.evaluate(() => (window as unknown as { __paystack: { cb: { onCancel: () => void } } }).__paystack.cb.onCancel());
+  await expect(page.getByText("You closed the payment window, so nothing was charged")).toBeVisible();
+
+  // Paying: Paystack (mocked) confirms and KOIN shows its own success screen.
+  await page.evaluate(() => delete (window as unknown as { __paystack?: unknown }).__paystack);
+  await page.getByTestId("pay-button").click();
+  const reference = await opened();
+  txs.get(reference)!.status = "success";
+  await page.evaluate((r) => (window as unknown as { __paystack: { cb: { onSuccess: (t: unknown) => void } } }).__paystack.cb.onSuccess({ reference: r }), reference);
+  await expect(page).toHaveURL(new RegExp(`/admin/billing/paid\\?reference=${reference}$`));
+  const result = page.getByTestId("payment-result");
+  await expect(result.getByRole("heading", { name: "Payment successful" })).toBeVisible();
+  await expect(result).toContainText("visa ending 4081", { ignoreCase: true });
+  await expect(result).toContainText("Your plan renews automatically");
+  await result.getByRole("link", { name: "Back to billing" }).click();
   await expect(page.getByTestId("current-plan")).toHaveText("Starter plan");
   await expect(page.getByTestId("plan-status")).toContainText("Renews automatically");
   await expect(page.getByText("ending 4081")).toBeVisible();
@@ -176,4 +211,14 @@ test("a church pays with Paystack, the card renews automatically, and duplicate 
   // Turning off renewal keeps the plan until the period ends.
   await page.getByRole("button", { name: "Turn off automatic renewal" }).click();
   await expect(page.getByTestId("plan-status")).toContainText("then moves to Free");
+
+  // If the pop-up can't load (blocked or offline), Paystack's full page is used and the church still lands on KOIN's result screen.
+  await page.unroute("https://js.paystack.co/**");
+  await page.route("https://js.paystack.co/**", (route) => route.abort());
+  await page.goto(`/w/${slug}/admin/billing/checkout?plan=growth&interval=year`);
+  await expect(page.getByTestId("what-happens")).toContainText("unused days of your Starter plan are added on");
+  await page.getByTestId("pay-button").click();
+  await expect(page).toHaveURL(/\/admin\/billing\/paid\?reference=koin_pay_/, { timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Payment successful" })).toBeVisible();
+  await expect(page.getByTestId("payment-result")).toContainText("Growth · yearly");
 });

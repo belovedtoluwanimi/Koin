@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AccessDenied } from "@/components/app/access-denied";
 import { FilterTabs } from "@/components/app/filters";
-import { AutoRenewButton, CheckoutButton, PilotCodeForm, RemoveCardButton, SwitchToFreeButton } from "@/components/admin/billing";
+import { AutoRenewButton, PilotCodeForm, RemoveCardButton, SwitchToFreeButton } from "@/components/admin/billing";
+import { Button } from "@/components/ui/button";
 import { Badge, Card, PageHeader, Progress } from "@/components/ui/primitives";
 import { formatMoney } from "@/lib/money";
 import { LIMIT_LABELS, priceFor, type BillingInterval } from "@/lib/plans";
@@ -160,13 +161,11 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
                 ) : !online ? (
                   <p className="text-[13px] text-sand-600">Online payment is being switched on. Contact the KOIN team to upgrade.</p>
                 ) : (
-                  <CheckoutButton
-                    slug={org}
-                    code={p.code}
-                    interval={interval}
-                    variant={current ? "secondary" : "primary"}
-                    label={renewing ? "Pay for another period" : current && pilot ? "Pay now (starts after pilot)" : current ? `Switch to ${interval === "year" ? "yearly" : "monthly"}` : `Choose ${p.name}`}
-                  />
+                  <Button asChild variant={current ? "secondary" : "primary"} className="w-full">
+                    <Link href={`${base}/checkout?plan=${p.code}&interval=${interval}`}>
+                      {renewing ? "Pay for another period" : current && pilot ? "Pay now (starts after pilot)" : current ? `Switch to ${interval === "year" ? "yearly" : "monthly"}` : `Choose ${p.name}`}
+                    </Link>
+                  </Button>
                 )}
               </div>
             </Card>

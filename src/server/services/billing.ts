@@ -88,7 +88,102 @@ export async function startCheckout(ctx: OrgContext, planCode: string, interval:
     callbackUrl: appUrl(`/w/${ctx.org.slug}/admin/billing/return`),
     metadata: { organizationId: ctx.orgId, planCode: plan.code, interval, church: ctx.org.name },
   });
-  return res.authorization_url;
+  // The access code opens Paystack's pop-up on KOIN's checkout page; the URL is the full-page fallback.
+  return { url: res.authorization_url, accessCode: res.access_code ?? null, reference };
+}
+
+export type CheckoutPreview = {
+  plan: (typeof PLANS)[number];
+  interval: BillingInterval;
+  amountMinor: number;
+  /** Until when the plan would run if paid now. */
+  paidUntil: Date;
+  /** What the church is on now. */
+  current: { planCode: string; planName: string; source: string; interval: BillingInterval | null; end: Date | null };
+  kind: "new" | "renew" | "after_pilot" | "switch";
+  email: string;
+  /** Set when the church can't move to this plan (it uses more than the plan allows). */
+  problem: string | null;
+};
+
+/** Everything KOIN's checkout page shows before the church pays. Nothing is created until they press Pay. */
+export async function checkoutPreview(ctx: OrgContext, planCode: string, interval: BillingInterval): Promise<CheckoutPreview> {
+  ctx.require("billing.manage");
+  const plan = planByCode(planCode);
+  if (!plan || priceFor(plan, interval) <= 0) throw new NotFoundError("We couldn't find that plan.");
+  return ctx.run(async (tx) => {
+    let problem: string | null = null;
+    try {
+      assertFits(await usage(tx, ctx.orgId), planCode);
+    } catch (e) {
+      problem = e instanceof Error ? e.message : "This plan is too small for your church.";
+    }
+    const [sub] = await tx.select().from(subscriptions).where(eq(subscriptions.organizationId, ctx.orgId));
+    const amountMinor = priceFor(plan, interval);
+    const now = new Date();
+    const currentEnd = sub?.status === "past_due" ? null : (sub?.currentPeriodEnd ?? null);
+    const paidUntil = newPeriodEnd(
+      now,
+      { planCode: sub?.planCode ?? "free", source: sub?.source ?? "free", interval: sub?.interval ?? null, currentPeriodEnd: currentEnd, pricePaidMinor: sub?.pricePaidMinor ?? null },
+      { planCode: plan.code, interval, priceMinor: amountMinor },
+    );
+    const live = !!currentEnd && currentEnd > now;
+    const kind: CheckoutPreview["kind"] = !live || !sub || sub.source === "free"
+      ? "new"
+      : sub.source === "pilot" || sub.source === "manual"
+        ? "after_pilot"
+        : sub.planCode === plan.code && sub.interval === interval
+          ? "renew"
+          : "switch";
+    return {
+      plan,
+      interval,
+      amountMinor,
+      paidUntil,
+      current: { planCode: sub?.planCode ?? "free", planName: planByCode(sub?.planCode ?? "free")?.name ?? "Free", source: sub?.source ?? "free", interval: sub?.interval ?? null, end: currentEnd },
+      kind,
+      email: sub?.billingEmail || ctx.user.email,
+      problem,
+    };
+  });
+}
+
+/** A payment as the church sees it after checkout. */
+export async function paymentResult(ctx: OrgContext, reference: string) {
+  ctx.require("billing.manage");
+  const find = () =>
+    ctx.run(async (tx) => {
+      const [pay] = await tx.select().from(payments).where(and(eq(payments.reference, reference), eq(payments.organizationId, ctx.orgId)));
+      if (!pay) return null;
+      const [sub] = await tx.select({ card: subscriptions.card, hasCard: sql<boolean>`${subscriptions.encryptedAuthorization} is not null`, cancelAtPeriodEnd: subscriptions.cancelAtPeriodEnd }).from(subscriptions).where(eq(subscriptions.organizationId, ctx.orgId));
+      return { pay, sub: sub ?? null };
+    });
+  let found = await find();
+  if (!found) return null;
+  // Still waiting: ask Paystack (the webhook may not have arrived yet).
+  if (found.pay.status === "pending") {
+    try {
+      await confirmCheckout(ctx, reference);
+      found = (await find()) ?? found;
+    } catch {
+      // Paystack unreachable: show it as still being confirmed.
+    }
+  }
+  const { pay, sub } = found;
+  return {
+    status: pay.status as "pending" | "success" | "failed" | "abandoned",
+    reference: pay.reference,
+    planCode: pay.planCode,
+    planName: planByCode(pay.planCode)?.name ?? pay.planCode,
+    interval: pay.interval,
+    amountMinor: pay.amountMinor,
+    currency: pay.currency,
+    paidAt: pay.paidAt,
+    periodEnd: pay.periodEnd,
+    channel: pay.channel,
+    failureReason: pay.failureReason,
+    card: sub?.hasCard ? sub.card : null,
+  };
 }
 
 export type ApplyResult = { status: "paid" | "already" | "failed" | "pending" | "unknown"; organizationId?: string; message?: string };
