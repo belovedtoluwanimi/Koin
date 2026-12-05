@@ -6,24 +6,37 @@ import { fileUrl } from "@/lib/files";
 import { listMyOrganizations, requireOrgPage } from "@/server/authz/context";
 import { unreadAnnouncements } from "@/server/services/announcements";
 import { unreadCount } from "@/server/services/notifications";
+import { unreadPlatformAnnouncements } from "@/server/services/platform-announcements";
+import Link from "next/link";
+import { Megaphone } from "lucide-react";
 
 export default async function WorkspaceLayout({ children, params }: { children: React.ReactNode; params: Promise<{ org: string }> }) {
   const { org: slug } = await params;
   const ctx = await requireOrgPage(slug);
   if (!ctx.org.onboarded && ctx.can("organization.manage")) redirect(`/w/${slug}/setup`);
-  const [orgs, unread, news] = await Promise.all([listMyOrganizations(ctx.user.id), unreadCount(ctx), unreadAnnouncements(ctx)]);
+  const [orgs, unread, news, koin] = await Promise.all([listMyOrganizations(ctx.user.id), unreadCount(ctx), unreadAnnouncements(ctx), unreadPlatformAnnouncements(ctx)]);
   const toOrg = (o: { slug: string; name: string; logoFileId: string | null }) => ({ slug: o.slug, name: o.name, logoUrl: fileUrl(o.logoFileId) });
 
   return (
     <WorkspaceProvider
-      value={{ slug: ctx.org.slug, name: ctx.org.name, permissions: [...ctx.permissions], userName: ctx.user.name, userId: ctx.user.id, timezone: ctx.org.timezone, badges: { "/announcements": news } }}
+      value={{ slug: ctx.org.slug, name: ctx.org.name, permissions: [...ctx.permissions], userName: ctx.user.name, userId: ctx.user.id, timezone: ctx.org.timezone, badges: { "/announcements": news + koin.count } }}
     >
       <Shell
         org={toOrg(ctx.org)}
         orgs={orgs.map(toOrg)}
         unread={unread}
         banner={
-          !ctx.user.emailVerified ? (
+          koin.important ? (
+            <div data-testid="koin-banner" className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-amber-200 bg-amber-50 px-4 py-2 text-center text-[13px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+              <Megaphone className="size-4" />
+              <span>
+                <strong>From the KOIN team:</strong> {koin.important.title}
+              </span>
+              <Link href={`/w/${slug}/announcements#koin-${koin.important.id}`} className="font-medium underline underline-offset-2">
+                Read it
+              </Link>
+            </div>
+          ) : !ctx.user.emailVerified ? (
             <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-warning/20 bg-warning-soft px-4 py-2 text-center text-[13px] text-warning">
               <span>Please confirm your email address ({ctx.user.email}).</span>
               <ResendVerification />

@@ -1227,6 +1227,46 @@ export const announcementReads = pgTable(
   (t) => [primaryKey({ columns: [t.announcementId, t.userId] }), index("announcement_reads_user_idx").on(t.userId)],
 );
 
+/**
+ * Announcements from the KOIN team to every church (written in /platform).
+ * Not tenant data, so no RLS: only platform admins write them, and each church
+ * team member reads the ones meant for them.
+ */
+export const platformAnnouncements = pgTable(
+  "platform_announcements",
+  {
+    id: id(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    linkUrl: text("link_url"),
+    linkLabel: text("link_label"),
+    /** "everyone" on every church team, or "leaders" (church owners and pastors). */
+    audience: text("audience").notNull().default("everyone"),
+    important: boolean("important").notNull().default(false),
+    /** Stops showing after this time (for example a maintenance notice). */
+    showUntil: ts("show_until"),
+    emailedCount: integer("emailed_count"),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    deletedAt: ts("deleted_at"),
+  },
+  (t) => [index("platform_announcements_created_idx").on(t.createdAt)],
+);
+
+export const platformAnnouncementReads = pgTable(
+  "platform_announcement_reads",
+  {
+    announcementId: uuid("announcement_id")
+      .notNull()
+      .references(() => platformAnnouncements.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    readAt: ts("read_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.announcementId, t.userId] }), index("platform_announcement_reads_user_idx").on(t.userId)],
+);
+
 /** Tables protected by tenant RLS. Kept in one place so the RLS migration and tests agree. */
 export const TENANT_TABLES = [
   "organization_settings",

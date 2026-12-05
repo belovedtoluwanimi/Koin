@@ -1,12 +1,14 @@
 import { ExternalLink, Megaphone, MessageCircle, Pin, Plus } from "lucide-react";
 import Link from "next/link";
 import { AnnouncementActions } from "@/components/announcements/item-actions";
+import { FromKoin } from "@/components/announcements/from-koin";
 import { RichText } from "@/components/announcements/rich-text";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { cn, formatDate, relative } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
 import { listAnnouncements } from "@/server/services/announcements";
+import { platformAnnouncementsFor } from "@/server/services/platform-announcements";
 
 export const metadata = { title: "Announcements" };
 
@@ -14,7 +16,7 @@ export default async function AnnouncementsPage({ params, searchParams }: { para
   const { org } = await params;
   const { posted } = await searchParams;
   const ctx = await requireOrgPage(org);
-  const { items, manager, team } = await listAnnouncements(ctx);
+  const [{ items, manager, team }, fromKoin] = await Promise.all([listAnnouncements(ctx), platformAnnouncementsFor(ctx)]);
 
   return (
     <div className="animate-rise mx-auto max-w-3xl">
@@ -36,6 +38,7 @@ export default async function AnnouncementsPage({ params, searchParams }: { para
           Announcement posted. Everyone it&apos;s for has been notified.
         </p>
       )}
+      {fromKoin.length > 0 && <FromKoin items={fromKoin} />}
       {items.length === 0 ? (
         <Card>
           <EmptyState
