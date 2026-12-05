@@ -473,7 +473,7 @@ async function seedGrace(hash: string) {
     for (const [i, v] of visitors.entries()) {
       const age = int(0, 40);
       const stageIdx = age < 3 ? int(0, 1) : Math.min(int(1, 6), Math.floor(age / 6) + int(0, 2));
-      const assigned = chance(0.9) ? followers[i % 2]! : null;
+      const assigned = chance(0.9) ? followers[i % followers.length]! : null;
       const contacted = stageIdx >= 2;
       const [f] = await tx
         .insert(s.followUps)
@@ -792,6 +792,9 @@ async function main() {
     ["ruth@gracecity.demo", "Prayer Team"],
     ["samuel@gracecity.demo", "Discipleship Leader"],
     ["grace@gracecity.demo", "Group Leader"],
+    ["femi@gracecity.demo", "Sunday School Superintendent"],
+    ["nkechi@gracecity.demo", "House Fellowship Coordinator"],
+    ["ada@gracecity.demo", "Follow-Up Team"],
     ["bisi@gracecity.demo", "Finance"],
     ["admin@hopechapel.demo", "Owner (second church)"],
   ])

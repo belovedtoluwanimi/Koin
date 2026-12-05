@@ -12,7 +12,7 @@ export function MarketingFooter() {
             <p className="mt-4 text-sm text-ivory/50">Designed and built by Grove Connect.</p>
           </div>
           {[
-            ["Product", [["Overview", "/features"], ["Follow-Up", "/features#follow-up"], ["Care", "/features#care"], ["Prayer", "/features#prayer"], ["Pricing", "/pricing"]]],
+            ["Product", [["Overview", "/features"], ["Follow-Up", "/features#follow-up"], ["Care", "/features#care"], ["Prayer", "/features#prayer"], ["Pricing", "/pricing"], ["Guide", "/guide"]]],
             ["Trust", [["Security", "/security"], ["Permissions", "/features#permissions"], ["Multi-church", "/features#multi-church"]]],
             ["Company", [["About KOIN", "/about"], ["Contact", "/contact"], ["Terms", "/terms"], ["Privacy", "/privacy"], ["Refund policy", "/refunds"]]],
           ].map(([title, links]) => (

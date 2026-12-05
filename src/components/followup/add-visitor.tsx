@@ -58,7 +58,7 @@ function Form({ slug, team, canAssign, onDone }: { slug: string; team: { id: str
         {(p) => <Input {...p} name="howHeard" placeholder="A friend invited them" />}
       </Field>
       {canAssign && (
-        <Field label="Who will follow up?" hint="Leave blank to let your automation assign someone.">
+        <Field label="Who will follow up?" hint="Leave blank and KOIN assigns the follow-up team member with the fewest people.">
           {(p) => (
             <Select {...p} name="assignedToId" defaultValue="">
               <option value="">Assign automatically</option>
