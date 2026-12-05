@@ -103,6 +103,8 @@ export async function previewImportAction(slug: string, _: ActionState, fd: Form
           email: r.data.email ?? "",
           phone: r.data.phone ?? "",
           errors: r.errors,
+          warnings: r.warnings ?? [],
+          groups: (r.groups ?? []).map((g) => g.name),
           duplicateOf: r.duplicateOf ?? null,
         })),
       },

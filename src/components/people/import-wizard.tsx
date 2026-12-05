@@ -13,10 +13,11 @@ type Preview = {
   valid: number;
   invalid: number;
   duplicates: number;
-  rows: { line: number; name: string; email: string; phone: string; errors: string[]; duplicateOf: string | null }[];
+  rows: { line: number; name: string; email: string; phone: string; errors: string[]; warnings: string[]; groups: string[]; duplicateOf: string | null }[];
 };
 
-const SAMPLE = "first_name,last_name,email,phone,status,date_of_birth,city,tags\nSarah,Johnson,sarah@example.com,+2348031234567,member,1994-05-12,Lekki,choir;volunteer";
+/** A sample with every column KOIN reads (public/samples). */
+const SAMPLE_FILE = "/samples/koin-people-import.csv";
 
 export function ImportWizard({ slug }: { slug: string }) {
   // Remounting the wizard is the simplest way to start another import.
@@ -54,13 +55,30 @@ function Wizard({ slug, onAgain }: { slug: string; onAgain: () => void }) {
         <label className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed border-sand-300 bg-sand-50 px-6 py-10 text-center transition-colors hover:border-emerald-400 hover:bg-emerald-50/40">
           <FileUp className="size-6 text-sand-400" />
           <span className="text-sm font-medium">Choose a CSV file</span>
-          <span className="text-xs text-sand-500">Columns: first_name (required), last_name, email, phone, status, date_of_birth, city, first_visit, joined, tags (separated by ;). A KOIN export can be imported as is.</span>
+          <span className="max-w-xl text-xs text-sand-500">
+            Only first_name is required. KOIN also reads last_name, preferred_name, email, phone, whatsapp_opt_in, status, gender, date_of_birth, marital_status, wedding_anniversary,
+            address, city, first_visit, joined, faith_decision, sunday_school_class, house_fellowship, ministries, tags and notes. A KOIN export can be imported as is.
+          </span>
           <input type="file" name="file" accept=".csv,text/csv" required className="mt-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-ink file:px-3 file:py-1.5 file:text-ivory" />
         </label>
-        <details className="text-[13px] text-sand-600">
-          <summary className="cursor-pointer">See an example file</summary>
-          <pre className="mt-2 overflow-x-auto rounded-md bg-sand-100 p-3 text-xs">{SAMPLE}</pre>
-        </details>
+        <div className="rounded-lg border border-sand-200 bg-surface px-4 py-3 text-[13px] text-sand-600">
+          <a href={SAMPLE_FILE} download className="font-medium text-emerald-700 hover:underline">
+            Download a sample file
+          </a>{" "}
+          with every column filled in, and use it as your template.
+          <details className="mt-2">
+            <summary className="cursor-pointer">How to fill each column</summary>
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              <li>Dates as YYYY-MM-DD (2026-03-15). If you don&apos;t know the year of a birthday or anniversary, write --MM-DD (--05-12).</li>
+              <li>status: visitor, regular, member or inactive (regular if empty).</li>
+              <li>gender: female or male. marital_status: single, engaged, married, widowed, divorced or separated.</li>
+              <li>whatsapp_opt_in: yes if they agreed to receive WhatsApp messages.</li>
+              <li>sunday_school_class and house_fellowship: the exact name of a class or fellowship already in Groups.</li>
+              <li>ministries and tags: separate several with ; (Choir;Ushering).</li>
+              <li>Phone numbers can be local (0803…) or international (+234803…).</li>
+            </ul>
+          </details>
+        </div>
         <div>
           <SubmitButton variant="secondary" pendingLabel="Checking…">
             Preview import
@@ -97,8 +115,15 @@ function Wizard({ slug, onAgain }: { slug: string; onAgain: () => void }) {
                       ) : r.duplicateOf ? (
                         <span className="text-warning">Matches {r.duplicateOf} — skipped</span>
                       ) : (
-                        <span className="text-success">Ready</span>
+                        <span className="text-success">
+                          Ready{r.groups.length > 0 && <span className="text-sand-600"> · into {r.groups.join(" and ")}</span>}
+                        </span>
                       )}
+                      {!r.errors.length && !r.duplicateOf && r.warnings.map((w) => (
+                        <span key={w} className="mt-0.5 block text-warning">
+                          {w}
+                        </span>
+                      ))}
                     </td>
                   </tr>
                 ))}

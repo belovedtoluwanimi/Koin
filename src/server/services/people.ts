@@ -345,7 +345,6 @@ export async function recordAttendance(
 
 /* ─────────────────────────── Import / export ─────────────────────────── */
 
-export const IMPORT_COLUMNS = ["first_name", "last_name", "email", "phone", "status", "date_of_birth", "city", "first_visit", "joined", "tags"] as const;
 
 /** Minimal RFC 4180 CSV parser (quoted fields, escaped quotes, CRLF). */
 export function parseCsv(text: string): string[][] {
@@ -384,7 +383,46 @@ export type ImportPreviewRow = {
   data: PersonInput;
   errors: string[];
   duplicateOf?: string;
+  /** Sunday school class and house fellowship named in the file. */
+  groups?: { id: string; name: string }[];
+  /** Things that don't stop the import (for example a class name KOIN doesn't know). */
+  warnings?: string[];
 };
+
+/** Every column the import reads, in the order KOIN's export and sample file write them. */
+export const IMPORT_COLUMNS = [
+  "first_name",
+  "last_name",
+  "preferred_name",
+  "email",
+  "phone",
+  "whatsapp_opt_in",
+  "status",
+  "gender",
+  "date_of_birth",
+  "marital_status",
+  "wedding_anniversary",
+  "address",
+  "city",
+  "first_visit",
+  "joined",
+  "faith_decision",
+  "sunday_school_class",
+  "house_fellowship",
+  "ministries",
+  "tags",
+  "notes",
+] as const;
+
+/** "--MM-DD" means a date with no year (a birthday or anniversary). */
+const importDate = (v: string) => v.replace(/^--(\d{2}-\d{2})$/, `${UNKNOWN_YEAR}-$1`);
+const exportDate = (v: string | null) => (v && !hasRealYear(v) ? `--${v.slice(5)}` : v);
+const list = (v: string) =>
+  v
+    .split(/[;|]/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+const GENDERS: Record<string, string> = { f: "female", female: "female", woman: "female", m: "male", male: "male", man: "male" };
 
 export async function previewImport(ctx: Ctx, csv: string) {
   ctx.require("people.create");
@@ -401,29 +439,59 @@ export async function previewImport(ctx: Ctx, csv: string) {
     return i >= 0 ? (r[i] ?? "").trim().replace(/^'(?=[=+\-@])/, "") : "";
   };
 
+  // Classes and fellowships are matched by name (any capitalisation).
+  const groupRows = await ctx.run((tx) =>
+    tx
+      .select({ id: groups.id, name: groups.name, kind: groups.kind })
+      .from(groups)
+      .where(and(eq(groups.organizationId, ctx.orgId), isNull(groups.deletedAt), inArray(groups.kind, ["sunday_school", "house_fellowship"]))),
+  );
+  const findGroup = (kind: string, name: string) => groupRows.find((g) => g.kind === kind && g.name.trim().toLowerCase() === name.trim().toLowerCase());
+
   const parsed: ImportPreviewRow[] = body.map((r, idx) => {
+    const optIn = col(r, "whatsapp_opt_in", "whatsapp").toLowerCase();
+    const gender = col(r, "gender").toLowerCase();
     const data: PersonInput = {
       firstName: col(r, "first_name"),
       lastName: col(r, "last_name"),
+      preferredName: col(r, "preferred_name"),
       email: col(r, "email"),
       phone: col(r, "phone"),
+      whatsappOptIn: ["yes", "y", "true", "1"].includes(optIn),
       status: (col(r, "status").toLowerCase() || "regular") as PersonInput["status"],
+      gender: GENDERS[gender] ?? gender,
       // "--MM-DD" (no year), as the export writes it.
-      dateOfBirth: col(r, "date_of_birth").replace(/^--(\d{2}-\d{2})$/, `${UNKNOWN_YEAR}-$1`),
-      city: col(r, "city"),
-      // The export's extra columns, so an exported file re-imports cleanly.
+      dateOfBirth: importDate(col(r, "date_of_birth", "birthday")),
+      maritalStatus: col(r, "marital_status").toLowerCase() as PersonInput["maritalStatus"],
+      weddingAnniversary: importDate(col(r, "wedding_anniversary", "anniversary")),
+      address: col(r, "address", "home_address"),
+      city: col(r, "city", "area"),
       firstVisitAt: col(r, "first_visit", "first_visit_at"),
       joinedAt: col(r, "joined", "joined_at"),
-      tags: col(r, "tags")
-        .split(/[;|]/)
-        .map((t) => t.trim())
-        .filter(Boolean),
+      faithDecisionAt: col(r, "faith_decision", "faith_decision_at"),
+      ministries: list(col(r, "ministries")),
+      tags: list(col(r, "tags")),
+      notes: col(r, "notes"),
     };
+    const placed: { id: string; name: string }[] = [];
+    const placeWarnings: string[] = [];
+    for (const [kind, column, what] of [
+      ["sunday_school", "sunday_school_class", "Sunday school class"],
+      ["house_fellowship", "house_fellowship", "house fellowship"],
+    ] as const) {
+      const name = col(r, column);
+      if (!name) continue;
+      const g = findGroup(kind, name);
+      if (g) placed.push({ id: g.id, name: g.name });
+      else placeWarnings.push(`No ${what} called “${name}”, so they won't be placed. Create it in Groups first, or check the spelling.`);
+    }
     const res = personInput.safeParse(data);
     return {
       line: idx + 2,
       data,
       errors: res.success ? [] : res.error.issues.map((i) => `${i.path.join(".") || "row"}: ${i.message}`),
+      groups: placed,
+      warnings: placeWarnings,
     };
   });
 
@@ -471,7 +539,14 @@ export async function commitImport(ctx: Ctx, csv: string) {
   await ctx.run(async (tx) => {
     await assertWithinLimit(tx, ctx.orgId, "people", valid.length);
     const values = valid.map((r) => ({ ...personInput.parse(r.data), organizationId: ctx.orgId, createdById: ctx.userId }));
-    for (let i = 0; i < values.length; i += 500) await tx.insert(people).values(values.slice(i, i + 500));
+    const ids: string[] = [];
+    for (let i = 0; i < values.length; i += 500) {
+      const rows = await tx.insert(people).values(values.slice(i, i + 500)).returning({ id: people.id });
+      ids.push(...rows.map((x) => x.id));
+    }
+    // Place people in the Sunday school class and house fellowship named in the file.
+    const memberships = valid.flatMap((r, i) => (r.groups ?? []).map((g) => ({ organizationId: ctx.orgId, groupId: g.id, personId: ids[i]! })));
+    for (let i = 0; i < memberships.length; i += 500) await tx.insert(groupMembers).values(memberships.slice(i, i + 500)).onConflictDoNothing();
     await audit(tx, ctx, {
       action: "people.imported",
       summary: `Imported ${valid.length} people from CSV (${preview.duplicates} duplicates and ${preview.invalid} invalid rows skipped)`,
@@ -498,29 +573,66 @@ export async function exportPeopleCsv(ctx: Ctx, ip?: string): Promise<string> {
   return ctx.run(async (tx) => {
     const rows = await tx
       .select({
+        id: people.id,
         firstName: people.firstName,
         lastName: people.lastName,
+        preferredName: people.preferredName,
         email: people.email,
         phone: people.phone,
+        whatsappOptIn: people.whatsappOptIn,
         status: people.status,
+        gender: people.gender,
         dateOfBirth: people.dateOfBirth,
+        maritalStatus: people.maritalStatus,
+        weddingAnniversary: people.weddingAnniversary,
+        address: people.address,
         city: people.city,
         firstVisitAt: people.firstVisitAt,
         joinedAt: people.joinedAt,
+        faithDecisionAt: people.faithDecisionAt,
+        ministries: people.ministries,
         tags: people.tags,
       })
       .from(people)
       .where(and(eq(people.organizationId, ctx.orgId), isNull(people.deletedAt)))
       .orderBy(asc(people.lastName), asc(people.firstName));
+    const placements = await tx
+      .select({ personId: groupMembers.personId, name: groups.name, kind: groups.kind })
+      .from(groupMembers)
+      .innerJoin(groups, eq(groups.id, groupMembers.groupId))
+      .where(and(eq(groupMembers.organizationId, ctx.orgId), isNull(groups.deletedAt), inArray(groups.kind, ["sunday_school", "house_fellowship"])));
+    const groupOf = (personId: string, kind: string) => placements.find((g) => g.personId === personId && g.kind === kind)?.name ?? "";
     await audit(
       tx,
       ctx,
       { action: "people.exported", summary: `Exported ${rows.length} people to CSV`, resourceType: "person", metadata: { count: rows.length } },
       ip,
     );
-    const header = ["first_name", "last_name", "email", "phone", "status", "date_of_birth", "city", "first_visit", "joined", "tags"];
+    // Pastoral notes are never exported (the import accepts them, for moving from another system).
+    const header = IMPORT_COLUMNS.filter((c) => c !== "notes");
     const lines = rows.map((r) =>
-      [r.firstName, r.lastName, r.email, r.phone, r.status, r.dateOfBirth && !hasRealYear(r.dateOfBirth) ? `--${r.dateOfBirth.slice(5)}` : r.dateOfBirth, r.city, r.firstVisitAt, r.joinedAt, r.tags.join(";")]
+      [
+        r.firstName,
+        r.lastName,
+        r.preferredName,
+        r.email,
+        r.phone,
+        r.whatsappOptIn ? "yes" : "no",
+        r.status,
+        r.gender,
+        exportDate(r.dateOfBirth),
+        r.maritalStatus,
+        exportDate(r.weddingAnniversary),
+        r.address,
+        r.city,
+        r.firstVisitAt,
+        r.joinedAt,
+        r.faithDecisionAt,
+        groupOf(r.id, "sunday_school"),
+        groupOf(r.id, "house_fellowship"),
+        (r.ministries ?? []).join(";"),
+        r.tags.join(";"),
+      ]
         .map(csvCell)
         .join(","),
     );
