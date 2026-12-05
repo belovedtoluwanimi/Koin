@@ -229,13 +229,15 @@ export async function findPublicOrganization(slug: string) {
         city: organizations.city,
         timezone: organizations.timezone,
         deletedAt: organizations.deletedAt,
+        closing: organizations.deletionScheduledFor,
         formsEnabled: organizationSettings.publicFormsEnabled,
       })
       .from(organizations)
       .innerJoin(organizationSettings, eq(organizationSettings.organizationId, organizations.id))
       .where(and(eq(organizations.slug, slug)))
       .limit(1);
-    if (!org || org.deletedAt) return null;
+    // A church closed for deletion has no public pages.
+    if (!org || org.deletedAt || org.closing) return null;
     return org;
   });
 }

@@ -29,6 +29,8 @@ export type OrgContext = Ctx & {
     country: string | null;
     logoFileId: string | null;
     onboarded: boolean;
+    /** Set while the owner has asked for the church to be deleted: it's closed until then. */
+    deletion?: { scheduledFor: Date; requestedAt: Date | null } | null;
     /** The church's sign-in rules (Administration → Security). */
     security?: { requireTwoFactor: "off" | "leaders" | "everyone"; idleTimeoutMinutes: number | null };
   };
@@ -91,6 +93,8 @@ export async function loadOrgContext(user: SessionUser, slug: string): Promise<O
       country: organizations.country,
       logoFileId: organizations.logoFileId,
       onboardingCompletedAt: organizations.onboardingCompletedAt,
+      deletionScheduledFor: organizations.deletionScheduledFor,
+      deletionRequestedAt: organizations.deletionRequestedAt,
     })
     .from(organizations)
     .where(and(eq(organizations.slug, slug), isNull(organizations.deletedAt)))
@@ -153,6 +157,7 @@ export async function loadOrgContext(user: SessionUser, slug: string): Promise<O
         country: org.country,
         logoFileId: org.logoFileId,
         onboarded: !!org.onboardingCompletedAt,
+        deletion: org.deletionScheduledFor ? { scheduledFor: org.deletionScheduledFor, requestedAt: org.deletionRequestedAt } : null,
         security: {
           requireTwoFactor: (["off", "leaders", "everyone"] as const).find((p) => p === sec?.requireTwoFactor) ?? "off",
           idleTimeoutMinutes: sec?.idleTimeoutMinutes ?? null,
@@ -221,8 +226,11 @@ async function endIdleSession(ctx: OrgContext) {
   if (ctx.user.sessionId) await db().delete(sessions).where(eq(sessions.id, ctx.user.sessionId));
 }
 
+/** Options for the few places still open while a church is closed for deletion (the deletion page and data downloads). */
+type GateOptions = { allowWhileDeleting?: boolean };
+
 /** For pages: redirect to login when signed out; 404 when not a member. */
-export async function requireOrgPage(slug: string): Promise<OrgContext> {
+export async function requireOrgPage(slug: string, opts: GateOptions = {}): Promise<OrgContext> {
   const user = await getSessionUser();
   if (!user) redirect(`/login?next=/w/${encodeURIComponent(slug)}`);
   const ctx = await getOrgContextCached(slug);
@@ -233,11 +241,12 @@ export async function requireOrgPage(slug: string): Promise<OrgContext> {
     redirect(`/login?reason=idle&next=/w/${encodeURIComponent(slug)}`);
   }
   if (gate === "two_factor") redirect(`/account/security?required=${encodeURIComponent(slug)}`);
+  if (ctx.org.deletion && !opts.allowWhileDeleting) redirect(`/w/${encodeURIComponent(slug)}/deleting`);
   return ctx;
 }
 
 /** For server actions and route handlers: throws typed errors instead of redirecting. */
-export async function requireOrg(slug: string, permission?: PermissionKey): Promise<OrgContext> {
+export async function requireOrg(slug: string, permission?: PermissionKey, opts: GateOptions = {}): Promise<OrgContext> {
   const user = await getSessionUser();
   if (!user) throw new UnauthorizedError();
   if (typeof slug !== "string") throw new NotFoundError();
@@ -249,6 +258,9 @@ export async function requireOrg(slug: string, permission?: PermissionKey): Prom
     throw new UnauthorizedError("You were signed out after a period of inactivity. Please sign in again.");
   }
   if (gate === "two_factor") throw new ForbiddenError(`${ctx.org.name} requires two-step verification. Turn it on in Your account → Security, then try again.`);
+  if (ctx.org.deletion && !opts.allowWhileDeleting) {
+    throw new ForbiddenError(`${ctx.org.name} is closed because it's scheduled for deletion on ${ctx.org.deletion.scheduledFor.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}.`);
+  }
   if (permission) ctx.require(permission);
   return ctx;
 }

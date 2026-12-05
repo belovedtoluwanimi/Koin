@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, lte, ne, or, sql } from "drizzle-orm";
 import { addPeriod, newPeriodEnd } from "@/lib/billing";
 import { formatMoney } from "@/lib/money";
 import { planByCode, PLANS, priceFor, type BillingInterval } from "@/lib/plans";
@@ -362,7 +362,12 @@ export async function runBillingCycle(now = new Date()) {
       .where(and(ne(subscriptions.planCode, "free"), lte(subscriptions.currentPeriodEnd, new Date(now.getTime() + 30 * DAY)))),
   );
 
+  // Churches closed for deletion get no reminders or charges.
+  const closed = new Set(
+    (await runAsSystem((tx) => tx.select({ id: organizations.id }).from(organizations).where(or(isNotNull(organizations.deletionScheduledFor), isNotNull(organizations.deletedAt))))).map((o) => o.id),
+  );
   for (const sub of due) {
+    if (closed.has(sub.organizationId)) continue;
     const end = sub.currentPeriodEnd!;
     const plan = planByCode(sub.planCode);
     const daysLeft = Math.ceil((end.getTime() - now.getTime()) / DAY);

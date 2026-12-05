@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AccessDenied } from "@/components/app/access-denied";
 import { AutomationForm, LogoForm, MinistriesForm, OrgProfileForm, SettingsForm, StagesEditor } from "@/components/admin/organization";
 import { PublicLinks } from "@/components/admin/public-links";
 import { Section } from "@/components/admin/section";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/primitives";
 import { DEFAULT_MINISTRIES } from "@/lib/constants";
 import { fileUrl } from "@/lib/files";
@@ -66,6 +68,27 @@ export default async function OrganizationPage({ params }: { params: Promise<{ o
           <PublicLinks baseUrl={env().NEXT_PUBLIC_APP_URL.replace(/\/$/, "")} slug={slug} enabled={settings.publicFormsEnabled} />
         </Section>
       </div>
+
+      <section aria-labelledby="danger-zone" className="mt-8 rounded-lg border border-danger/30 bg-surface p-5 sm:p-6" data-testid="danger-zone">
+        <h2 id="danger-zone" className="font-semibold text-danger">
+          Danger zone
+        </h2>
+        <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="text-[14px] text-sand-600">
+            <p className="font-medium text-ink">Delete this church</p>
+            <p>
+              {ctx.membership.isOwner
+                ? "Closes the workspace for everyone now, and erases all its information after 30 days. You can cancel until then."
+                : "Only the church's owner can delete it."}
+            </p>
+          </div>
+          {ctx.membership.isOwner && (
+            <Button asChild variant="danger">
+              <Link href={`/w/${slug}/admin/delete`}>Delete church…</Link>
+            </Button>
+          )}
+        </div>
+      </section>
     </>
   );
 }

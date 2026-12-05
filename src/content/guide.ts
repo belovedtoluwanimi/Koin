@@ -57,6 +57,7 @@ export const GUIDE: GuideGroup[] = [
           },
         ],
         tips: [
+          "Deleting your church (owners only): Church settings → Danger zone → “Delete church…”. Download your people and giving first. The church closes at once for everyone and is erased after 30 days; until then the owner can cancel and everything comes back. Only want to stop paying? Move to the Free plan instead and keep everything.",
           "Print the connect card QR code and put it on every seat, the welcome desk and the screen at the end of service.",
           "Search anything from any page with Ctrl+K (⌘K on a Mac).",
         ],

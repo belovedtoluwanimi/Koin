@@ -49,7 +49,14 @@ export async function claimDueJobs(limit = 25): Promise<ClaimedJob[]> {
     const due = await tx
       .select({ id: scheduledJobs.id })
       .from(scheduledJobs)
-      .where(and(eq(scheduledJobs.status, "pending"), lte(scheduledJobs.runAt, new Date())))
+      .where(
+        and(
+          eq(scheduledJobs.status, "pending"),
+          lte(scheduledJobs.runAt, new Date()),
+          // A church closed for deletion sends nothing.
+          sql`${scheduledJobs.organizationId} not in (select id from organizations where deletion_scheduled_for is not null or deleted_at is not null)`,
+        ),
+      )
       .orderBy(asc(scheduledJobs.runAt))
       .limit(limit)
       .for("update", { skipLocked: true });

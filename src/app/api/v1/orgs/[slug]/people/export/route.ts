@@ -7,7 +7,7 @@ import { exportPeopleCsv } from "@/server/services/people";
 export async function GET(_: Request, { params }: { params: Promise<{ slug: string }> }) {
   try {
     const { slug } = await params;
-    const ctx = await requireOrg(slug, "people.export");
+    const ctx = await requireOrg(slug, "people.export", { allowWhileDeleting: true });
     const { ip } = await clientInfo();
     const csv = await exportPeopleCsv(ctx, ip);
     return new Response(csv, {

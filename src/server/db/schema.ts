@@ -218,7 +218,14 @@ export const organizations = pgTable("organizations", {
   onboardingCompletedAt: ts("onboarding_completed_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
+  /** Set when the church's data has been erased (the row stays only to keep its payment records). */
   deletedAt: ts("deleted_at"),
+  /** The owner asked to delete the church: it's locked, and erased on this date unless they cancel. */
+  deletionScheduledFor: ts("deletion_scheduled_for"),
+  deletionRequestedAt: ts("deletion_requested_at"),
+  deletionRequestedById: uuid("deletion_requested_by_id").references(() => users.id, { onDelete: "set null" }),
+  deletionReason: text("deletion_reason"),
+  deletionReminderSentAt: ts("deletion_reminder_sent_at"),
 });
 
 /* ─────────────────────── Tenant: access control ─────────────────────── */

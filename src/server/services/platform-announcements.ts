@@ -56,7 +56,7 @@ function recipients(tx: Tx, audience: "everyone" | "leaders") {
     .innerJoin(organizations, eq(organizations.id, organizationMemberships.organizationId))
     .innerJoin(roles, eq(roles.id, organizationMemberships.roleId))
     .innerJoin(users, eq(users.id, organizationMemberships.userId))
-    .where(and(eq(organizationMemberships.status, "active"), isNull(organizations.deletedAt), audience === "leaders" ? leaderRole : undefined));
+    .where(and(eq(organizationMemberships.status, "active"), isNull(organizations.deletedAt), isNull(organizations.deletionScheduledFor), audience === "leaders" ? leaderRole : undefined));
 }
 
 export async function createPlatformAnnouncement(user: SessionUser | null, raw: PlatformAnnouncementInput) {

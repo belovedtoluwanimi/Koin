@@ -52,7 +52,7 @@ export async function processDueJobs(limit = 25) {
 }
 
 export async function runPeriodicChecks() {
-  const orgs = await runAsSystem((tx) => tx.select({ id: organizations.id }).from(organizations).where(isNull(organizations.deletedAt)));
+  const orgs = await runAsSystem((tx) => tx.select({ id: organizations.id }).from(organizations).where(and(isNull(organizations.deletedAt), isNull(organizations.deletionScheduledFor))));
   let overdue = 0;
   let celebrations = 0;
   for (const o of orgs) {

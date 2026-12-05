@@ -7,7 +7,7 @@ import { exportDonationsCsv } from "@/server/services/giving";
 export async function GET(req: Request, { params }: { params: Promise<{ slug: string }> }) {
   try {
     const { slug } = await params;
-    const ctx = await requireOrg(slug, "giving.manage");
+    const ctx = await requireOrg(slug, "giving.manage", { allowWhileDeleting: true });
     const u = new URL(req.url).searchParams;
     const { ip } = await clientInfo();
     const csv = await exportDonationsCsv(
