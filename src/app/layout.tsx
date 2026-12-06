@@ -15,6 +15,8 @@ export const metadata: Metadata = {
     "KOIN brings follow-up, discipleship, pastoral care, prayer and church communication into one intentional connection platform.",
   applicationName: "KOIN",
   openGraph: { siteName: "KOIN", type: "website" },
+  // Google Search Console ownership check (renders <meta name="google-site-verification">).
+  verification: { google: "nzmpayzXf9YFRCRaYJc0JGVxfFvDhjxLkNms66gwqpQ" },
 };
 
 export const viewport: Viewport = {
