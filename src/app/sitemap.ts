@@ -1,10 +1,8 @@
 import type { MetadataRoute } from "next";
+import { PUBLIC_PAGES } from "@/lib/seo";
+import { siteUrl } from "@/lib/site";
 
+/** Only canonical, public pages (src/lib/seo.ts). Workspaces, accounts and sign-in pages are never listed. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
-  return ["", "/pricing", "/security", "/about", "/contact", "/terms", "/privacy", "/refunds", "/signup", "/login"].map((p) => ({
-    url: `${base}${p}`,
-    changeFrequency: "monthly",
-    priority: p === "" ? 1 : 0.6,
-  }));
+  return PUBLIC_PAGES.map((p) => ({ url: siteUrl(p.path), changeFrequency: p.changeFrequency, priority: p.priority }));
 }

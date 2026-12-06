@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Instrument_Serif } from "next/font/google";
 import { ThemeSync } from "@/components/theme/theme-switcher";
 import { KeepInputOnFormError } from "@/components/ui/form";
+import { SITE_URL } from "@/lib/site";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -9,12 +10,14 @@ const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "sw
 const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-instrument-serif", display: "swap" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
+  // Absolute URLs for share images and canonical links come from the one site address (src/lib/site.ts).
+  metadataBase: new URL(SITE_URL),
   title: { default: "KOIN — Church Connection, made intentional", template: "%s · KOIN" },
   description:
     "KOIN brings follow-up, discipleship, pastoral care, prayer and church communication into one intentional connection platform.",
   applicationName: "KOIN",
-  openGraph: { siteName: "KOIN", type: "website" },
+  openGraph: { siteName: "KOIN", type: "website", locale: "en_NG" },
+  twitter: { card: "summary_large_image" },
   // Google Search Console ownership check (renders <meta name="google-site-verification">).
   verification: { google: "nzmpayzXf9YFRCRaYJc0JGVxfFvDhjxLkNms66gwqpQ" },
 };

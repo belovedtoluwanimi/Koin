@@ -1,5 +1,7 @@
 import { ArrowRight, Database, Download, EyeOff, FileClock, Play, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/json-ld";
+import { organizationLd, pageMetadata, softwareLd, websiteLd } from "@/lib/seo";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { KoinMark } from "@/components/brand/logo";
@@ -19,24 +21,19 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const DESCRIPTION =
-  "KOIN helps your church make sure every person is known, welcomed, followed up, discipled and cared for — one fellowship, one body.";
+  "KOIN is a church management and relationship platform that helps your church make sure every person is known, welcomed, followed up, discipled and cared for.";
+const TITLE = "KOIN — Church Management & Relationship Platform";
 
-const SITE = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
-const TITLE = "KOIN — Every person known. No one missed.";
-
-export const metadata: Metadata = {
-  title: { absolute: TITLE },
+export const metadata: Metadata = pageMetadata({
+  path: "/",
+  title: TITLE,
+  absoluteTitle: true,
+  // Link previews keep the brand promise.
+  shareTitle: "KOIN — Every person known. No one missed.",
   description: DESCRIPTION,
-  openGraph: {
-    siteName: "KOIN",
-    type: "website",
-    title: TITLE,
-    description: DESCRIPTION,
-    images: [{ url: new URL(FILM_POSTER, SITE).toString(), width: 1920, height: 1080, alt: "The KOIN mark: a K whose arm embraces one person" }],
-    videos: [{ url: new URL(FILM_SRC, SITE).toString(), secureUrl: new URL(FILM_SRC, SITE).toString(), width: 1920, height: 1080, type: "video/mp4" }],
-  },
-  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [new URL(FILM_POSTER, SITE).toString()] },
-};
+  images: [{ url: FILM_POSTER, width: 1920, height: 1080, alt: "The KOIN mark: a K whose arm embraces one person" }],
+  videos: [{ url: FILM_SRC, width: 1920, height: 1080, type: "video/mp4" }],
+});
 
 function Words({ text, start = 0 }: { text: string; start?: number }) {
   return (
@@ -73,6 +70,7 @@ const CRACKS = [
 export default function HomePage() {
   return (
     <>
+      <JsonLd data={[organizationLd(), websiteLd(), softwareLd()]} />
       {/* ── 1 · Hero + the film ─────────────────────────── */}
       <HeroStage>
         <LiveActivity />

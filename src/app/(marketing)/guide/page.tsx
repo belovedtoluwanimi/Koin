@@ -1,17 +1,22 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/json-ld";
+import { breadcrumbLd, pageMetadata } from "@/lib/seo";
 import { CtaBand } from "@/components/marketing/closing";
 import { GuideVideo } from "@/components/marketing/guide-video";
 import { Container, Display, Eyebrow, Lede } from "@/components/marketing/section";
 import { GUIDE } from "@/content/guide";
 
-export const metadata: Metadata = {
-  title: "Guide: how to use KOIN",
-  description: "Step-by-step instructions and short videos for every role: owners, pastors, follow-up leaders and teams, Sunday school, house fellowships, care, prayer and more.",
-};
+export const metadata: Metadata = pageMetadata({
+  path: "/guide",
+  title: "User guide",
+  description:
+    "How to use KOIN, step by step: short videos and written instructions for every role, from owners and pastors to follow-up teams, Sunday school, house fellowships, care and prayer.",
+});
 
 export default function GuidePage() {
   return (
     <>
+      <JsonLd data={breadcrumbLd([{ name: "User guide", path: "/guide" }])} />
       <Container className="pt-14 pb-10 sm:pt-20">
         <Eyebrow>Guide</Eyebrow>
         <Display as="h1" className="mt-5 max-w-3xl">

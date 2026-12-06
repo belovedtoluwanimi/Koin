@@ -4,7 +4,7 @@ import { KoinLogo } from "@/components/brand/logo";
 import { listMyOrganizations, requireUserPage } from "@/server/authz/context";
 import { CreateChurchForm } from "./form";
 
-export const metadata: Metadata = { title: "Create your church" };
+export const metadata: Metadata = { title: "Create your church", robots: { index: false } };
 
 export default async function OnboardingPage() {
   const user = await requireUserPage("/onboarding");

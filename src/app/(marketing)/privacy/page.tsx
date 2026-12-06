@@ -1,13 +1,22 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/json-ld";
+import { breadcrumbLd, pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { CompanyLine, LegalPage } from "@/components/marketing/legal";
 import { COMPANY } from "@/lib/company";
 
-export const metadata: Metadata = { title: "Privacy policy", description: "What KOIN collects, why, who processes it, and your rights." };
+export const metadata: Metadata = pageMetadata({
+  path: "/privacy",
+  title: "Privacy policy",
+  description:
+    "What KOIN collects, why, who processes it, and your rights.",
+});
 
 export default function PrivacyPage() {
   return (
-    <LegalPage
+    <>
+      <JsonLd data={breadcrumbLd([{ name: "Privacy policy", path: "/privacy" }])} />
+      <LegalPage
       eyebrow="Privacy policy"
       title={
         <>
@@ -79,5 +88,6 @@ export default function PrivacyPage() {
         },
       ]}
     />
+    </>
   );
 }

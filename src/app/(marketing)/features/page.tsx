@@ -1,5 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/json-ld";
+import { breadcrumbLd, pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { KoinMark } from "@/components/brand/logo";
@@ -14,11 +16,12 @@ import { Container, Display, Eyebrow, Lede } from "@/components/marketing/sectio
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/features",
   title: "Features",
   description:
-    "KOIN brings follow-up, discipleship, pastoral care, prayer and church communication into one intentional connection platform.",
-};
+    "Church management features in one place: visitor follow-up, WhatsApp messages, pastoral care, prayer requests, discipleship, Sunday school and house fellowships, attendance, events and giving.",
+});
 
 const SCATTERED = [
   ["Attendance", "in a spreadsheet"],
@@ -42,6 +45,7 @@ const DEMO = [
 ] as const;export default function FeaturesPage() {
   return (
     <>
+      <JsonLd data={breadcrumbLd([{ name: "Features", path: "/features" }])} />
       {/* ── Page header ───────────────────────────────── */}
       <section className="relative overflow-hidden">
         <LightField className="-top-40 right-[-10%] size-[620px]" />

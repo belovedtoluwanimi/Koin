@@ -1,9 +1,16 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/json-ld";
+import { breadcrumbLd, pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { CtaBand, Faq, type FaqItem } from "@/components/marketing/closing";
 import { Container, Display, Eyebrow, Lede } from "@/components/marketing/section";
 
-export const metadata: Metadata = { title: "Security & privacy", description: "How KOIN protects pastoral care, prayer and people data." };
+export const metadata: Metadata = pageMetadata({
+  path: "/security",
+  title: "Security & privacy",
+  description:
+    "How KOIN protects people, pastoral care, prayer and giving records: isolated church data, server-side permissions, two-step verification and audit logs.",
+});
 
 const SECTIONS: { title: string; points: string[] }[] = [
   {
@@ -107,6 +114,7 @@ const FAQ: FaqItem[] = [
 export default function SecurityPage() {
   return (
     <>
+      <JsonLd data={breadcrumbLd([{ name: "Security & privacy", path: "/security" }])} />
       <Container className="pt-16 pb-12 sm:pt-24">
         <Eyebrow>Security & privacy</Eyebrow>
         <Display as="h1" className="mt-6 max-w-4xl">

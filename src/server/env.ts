@@ -10,6 +10,8 @@ const schema = z.object({
   DATABASE_URL: z.string().url(),
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
+  /** Public website address for SEO (src/lib/site.ts reads it directly; validated here so a typo fails loudly). */
+  NEXT_PUBLIC_SITE_URL: z.union([z.literal(""), z.string().url()]).optional(),
   /** 32-byte key (base64) used to encrypt integration credentials at rest. */
   ENCRYPTION_KEY: z.string().min(40).optional(),
   /** Shared secret for the scheduled job endpoint (/api/cron). */

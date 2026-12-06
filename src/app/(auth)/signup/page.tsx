@@ -1,8 +1,16 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { SignupForm } from "@/components/auth/forms";
 
-export const metadata: Metadata = { title: "Start with KOIN" };
+export const metadata: Metadata = {
+  ...pageMetadata({
+    path: "/signup",
+    title: "Get started",
+    description: "Create your church's KOIN account. Start on the free plan and bring follow-up, care, prayer and discipleship into one place.",
+  }),
+  robots: { index: true, follow: true },
+};
 
 export default async function SignupPage({ searchParams }: { searchParams: Promise<{ next?: string; email?: string }> }) {
   const { next, email } = await searchParams;

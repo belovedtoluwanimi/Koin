@@ -1,5 +1,7 @@
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/json-ld";
+import { breadcrumbLd, pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { CtaBand, Faq, type FaqItem } from "@/components/marketing/closing";
 import { Container, Display, Eyebrow, Lede } from "@/components/marketing/section";
@@ -8,7 +10,12 @@ import { formatMoney } from "@/lib/money";
 import { LIMIT_LABELS, PLANS } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Pricing", description: "Simple naira plans for every size of church — from church plants to large congregations." };
+export const metadata: Metadata = pageMetadata({
+  path: "/pricing",
+  title: "Pricing",
+  description:
+    "KOIN pricing in naira: a free plan for church plants, and simple monthly or yearly plans for growing and large churches. Pay by card, bank transfer or USSD.",
+});
 
 const INCLUDED = [
   "Follow-Up Engine with automations",
@@ -82,6 +89,7 @@ const lim = (n: number | null) => (n === null ? "Unlimited" : n.toLocaleString()
 export default function PricingPage() {
   return (
     <>
+      <JsonLd data={breadcrumbLd([{ name: "Pricing", path: "/pricing" }])} />
       <Container className="pt-16 pb-12 sm:pt-24">
         <Eyebrow>Pricing</Eyebrow>
         <Display as="h1" className="mt-6 max-w-3xl">

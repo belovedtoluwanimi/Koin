@@ -1,12 +1,21 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/json-ld";
+import { breadcrumbLd, pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { LegalPage } from "@/components/marketing/legal";
 
-export const metadata: Metadata = { title: "Refund policy", description: "Cancelling, renewals and refunds for KOIN plans." };
+export const metadata: Metadata = pageMetadata({
+  path: "/refunds",
+  title: "Refund policy",
+  description:
+    "Cancelling, renewals and refunds for KOIN plans.",
+});
 
 export default function RefundsPage() {
   return (
-    <LegalPage
+    <>
+      <JsonLd data={breadcrumbLd([{ name: "Refund policy", path: "/refunds" }])} />
+      <LegalPage
       eyebrow="Refund policy"
       title={
         <>
@@ -57,5 +66,6 @@ export default function RefundsPage() {
         },
       ]}
     />
+    </>
   );
 }

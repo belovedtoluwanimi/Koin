@@ -1,13 +1,22 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/json-ld";
+import { breadcrumbLd, pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { LegalPage } from "@/components/marketing/legal";
 import { COMPANY } from "@/lib/company";
 
-export const metadata: Metadata = { title: "Terms of service", description: "The agreement between your church and KOIN." };
+export const metadata: Metadata = pageMetadata({
+  path: "/terms",
+  title: "Terms of service",
+  description:
+    "The agreement between your church and KOIN.",
+});
 
 export default function TermsPage() {
   return (
-    <LegalPage
+    <>
+      <JsonLd data={breadcrumbLd([{ name: "Terms of service", path: "/terms" }])} />
+      <LegalPage
       eyebrow="Terms of service"
       title={
         <>
@@ -105,5 +114,6 @@ export default function TermsPage() {
         },
       ]}
     />
+    </>
   );
 }

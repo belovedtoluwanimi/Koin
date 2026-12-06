@@ -1,14 +1,22 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/json-ld";
+import { breadcrumbLd, pageMetadata } from "@/lib/seo";
 import { KoinMark } from "@/components/brand/logo";
 import { CtaBand } from "@/components/marketing/closing";
 import { Photo } from "@/components/marketing/photo";
 import { Container, Display, Eyebrow, Lede } from "@/components/marketing/section";
 
-export const metadata: Metadata = { title: "About KOIN", description: "KOIN is an independent company helping churches make sure no one walks alone." };
+export const metadata: Metadata = pageMetadata({
+  path: "/about",
+  title: "About",
+  description:
+    "KOIN is an independent company building a church management and relationship platform, so every person in a church is known and no one walks alone.",
+});
 
 export default function AboutPage() {
   return (
     <>
+      <JsonLd data={breadcrumbLd([{ name: "About", path: "/about" }])} />
       <Container className="pt-16 pb-20 sm:pt-24">
         <Eyebrow>About</Eyebrow>
         <Display as="h1" className="mt-6 max-w-4xl">

@@ -1,12 +1,19 @@
 import { Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/seo/json-ld";
+import { breadcrumbLd, pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { CtaBand } from "@/components/marketing/closing";
 import { ContactForm } from "@/components/marketing/contact-form";
 import { Container, Display, Eyebrow, Lede } from "@/components/marketing/section";
 import { COMPANY } from "@/lib/company";
 
-export const metadata: Metadata = { title: "Contact", description: "Talk to the KOIN team about your church, a demo, billing or anything else." };
+export const metadata: Metadata = pageMetadata({
+  path: "/contact",
+  title: "Contact",
+  description:
+    "Talk to the KOIN team about your church, a demo, pricing, billing or anything else.",
+});
 
 export default function ContactPage() {
   const digits = COMPANY.phone.replace(/\D/g, "");
@@ -20,6 +27,7 @@ export default function ContactPage() {
 
   return (
     <>
+      <JsonLd data={breadcrumbLd([{ name: "Contact", path: "/contact" }])} />
       <Container className="pt-16 pb-12 sm:pt-24">
         <Eyebrow>Contact</Eyebrow>
         <Display as="h1" className="mt-6 max-w-3xl">

@@ -1,9 +1,20 @@
 import type { MetadataRoute } from "next";
+import { siteUrl } from "@/lib/site";
 
+/**
+ * Crawling rules. This is not access control: private areas are protected by
+ * sign-in and server-side permissions. Sign-in pages and church forms stay
+ * crawlable so search engines can see their noindex tags.
+ */
 export default function robots(): MetadataRoute.Robots {
-  const base = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
   return {
-    rules: [{ userAgent: "*", allow: ["/", "/pricing", "/security", "/about"], disallow: ["/w/", "/api/", "/app", "/onboarding", "/invite/", "/c/"] }],
-    sitemap: `${base}/sitemap.xml`,
+    rules: [
+      {
+        userAgent: "*",
+        allow: "/",
+        disallow: ["/w/", "/api/", "/app", "/onboarding", "/invite/", "/account/", "/platform", "/film"],
+      },
+    ],
+    sitemap: siteUrl("/sitemap.xml"),
   };
 }

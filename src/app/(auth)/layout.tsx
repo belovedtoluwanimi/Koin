@@ -1,6 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { KoinLogo, KoinMark } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme/theme-switcher";
+
+/** Sign-in, password and invitation pages aren't search results. Sign-up overrides this. */
+export const metadata: Metadata = { robots: { index: false, follow: true } };
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
