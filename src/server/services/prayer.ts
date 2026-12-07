@@ -6,6 +6,7 @@ import { q } from "@/server/db/sql";
 import type { Tx } from "@/server/db";
 import { people, prayerAssignments, prayerLogs, prayerRequests, users } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
+import { fireTrigger } from "./automation-engine";
 import { recordActivity } from "./activity";
 import { audit } from "./audit";
 import { notify, teamWithPermission } from "./notifications";
@@ -154,6 +155,7 @@ export async function createPrayer(ctx: Ctx, raw: z.input<typeof prayerInput>, e
         resourceId: r!.id,
       });
     }
+    if (input.personId) await fireTrigger(ctx, tx, "prayer_created", { personId: input.personId }, `prayer:${r!.id}`);
     // Submitted from the website or a QR code: let the prayer leaders know. Never include the request
     // itself or who sent it, since the notification may be seen by people the request is private from.
     if (ctx.userId === null) {

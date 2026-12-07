@@ -7,7 +7,8 @@ import { appUrl, sendEmail } from "@/server/email";
 import { scanAbsences } from "./absence";
 import { notifyTodaysCelebrations } from "./celebrations";
 import { sendReportReminders } from "./group-reports";
-import { runStep, processEscalations, processOverdueTasks } from "./followup";
+import { fireDailyTriggers, runDelayedStep, runStep } from "./automation-engine";
+import { processEscalations, processOverdueTasks } from "./followup";
 import { claimDueJobs, finishJob } from "./jobs";
 import { deliverMessage } from "./messaging";
 
@@ -34,7 +35,10 @@ export async function processDueJobs(limit = 25) {
             text: `${job.payload.title}\n\n${job.payload.body ?? ""}\n\n${appUrl(`/w/${org.slug}${href}`)}`,
           });
         }
+      } else if (job.kind === "automation_run_step") {
+        await runDelayedStep(job.organizationId, String(job.payload.runId), Number(job.payload.index));
       } else if (job.kind === "automation_step") {
+        // Queued before the automation studio: run the step as it was.
         const ctx = systemCtx(job.organizationId);
         await runInTenant(job.organizationId, null, async (tx) => {
           const [a] = await tx
@@ -69,6 +73,7 @@ export async function runPeriodicChecks() {
     celebrations += await notifyTodaysCelebrations(systemCtx(o.id));
     absences += (await scanAbsences(systemCtx(o.id))).opened;
     reportReminders += await sendReportReminders(systemCtx(o.id));
+    await fireDailyTriggers(systemCtx(o.id));
   }
   return { organizations: orgs.length, overdueNotified: overdue, escalated, celebrationsNotified: celebrations, absenceReviewsOpened: absences, reportReminders };
 }

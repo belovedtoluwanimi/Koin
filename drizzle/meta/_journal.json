@@ -134,6 +134,13 @@
       "when": 1796646031335,
       "tag": "0018_group_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796648027134,
+      "tag": "0019_automation_studio",
+      "breakpoints": true
     }
   ]
 }

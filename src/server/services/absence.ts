@@ -22,6 +22,7 @@ import {
 } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 import { recordActivity } from "./activity";
+import { fireTrigger } from "./automation-engine";
 import { churchCalendar } from "./calendar";
 import { sendMessage } from "./messaging";
 import { notify } from "./notifications";
@@ -169,6 +170,7 @@ export async function scanAbsences(ctx: Ctx) {
         .returning({ id: absenceReviews.id });
       if (!row) continue;
       opened.push({ personId: p.id, name: `${p.firstName} ${p.lastName}`.trim(), userId: who.userId });
+      await fireTrigger(ctx, tx, "absence_review_opened", { personId: p.id, assigneeId: who.userId }, `absence:${row.id}`);
       await recordActivity(tx, ctx, {
         personId: p.id,
         type: "absence.opened",

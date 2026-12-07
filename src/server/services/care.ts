@@ -5,6 +5,7 @@ import type { Ctx } from "@/server/authz/context";
 import type { Tx } from "@/server/db";
 import { careCases, careNotes, people, users } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
+import { fireTrigger } from "./automation-engine";
 import { recordActivity } from "./activity";
 import { audit } from "./audit";
 import { notify } from "./notifications";
@@ -198,6 +199,7 @@ export async function createCase(ctx: Ctx, raw: z.input<typeof caseInput>) {
       resourceType: "care_case",
       resourceId: c!.id,
     });
+    await fireTrigger(ctx, tx, "care_created", { personId: person.id, assigneeId: assignee }, `care:${c!.id}`);
     await audit(tx, ctx, { action: "care.created", summary: `Opened a care case for ${displayName(person)}`, resourceType: "care_case", resourceId: c!.id });
     if (assignee && assignee !== ctx.userId) {
       await notify(tx, ctx.orgId, {

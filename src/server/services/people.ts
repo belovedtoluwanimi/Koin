@@ -253,14 +253,29 @@ export async function createPerson(ctx: Ctx, raw: PersonInput, tx?: Tx) {
       resourceType: "person",
       resourceId: p!.id,
     });
+    if (recentDecision(p!.faithDecisionAt)) await personTriggers(ctx, t, p!.id, { faith: p!.faithDecisionAt });
     return p!;
   };
   return tx ? exec(tx) : ctx.run(exec);
 }
 
+/** A faith decision recorded with a date in the last 30 days (not an old date typed in or imported). */
+function recentDecision(date: string | null | undefined) {
+  return !!date && Date.parse(date) >= Date.now() - 30 * 86_400_000;
+}
+
+/** Faith decisions and new members start the church's automations. Loaded lazily: the engine depends on this module. */
+async function personTriggers(ctx: Ctx, tx: Tx, personId: string, what: { faith?: string | null; member?: boolean }) {
+  const { fireTrigger } = await import("./automation-engine");
+  if (what.faith) await fireTrigger(ctx, tx, "faith_decision", { personId }, `faith:${personId}:${what.faith}`);
+  if (what.member) await fireTrigger(ctx, tx, "became_member", { personId }, `member:${personId}`);
+}
+
 export async function updatePerson(ctx: Ctx, id: string, raw: Partial<PersonInput>) {
   ctx.require("people.edit");
-  const input = personInput.partial().parse(raw);
+  const parsed = personInput.partial().parse(raw);
+  // Only the fields that were sent: zod fills in defaults (status, tags…) for missing ones.
+  const input = Object.fromEntries(Object.entries(parsed).filter(([k]) => k in raw)) as typeof parsed;
   return ctx.run(async (tx) => {
     const before = await findPersonOrThrow(tx, ctx.orgId, id);
     await assertTeamMember(tx, ctx.orgId, input.assignedLeaderId);
@@ -272,6 +287,9 @@ export async function updatePerson(ctx: Ctx, id: string, raw: Partial<PersonInpu
       .set({ ...input, ...(input.phone !== undefined && input.phone !== before.phone ? { phoneFlaggedAt: null } : {}) })
       .where(and(eq(people.id, id), eq(people.organizationId, ctx.orgId)))
       .returning();
+    const faith = input.faithDecisionAt && input.faithDecisionAt !== before.faithDecisionAt && recentDecision(input.faithDecisionAt) ? input.faithDecisionAt : null;
+    const member = input.status === "member" && before.status !== "member";
+    if (faith || member) await personTriggers(ctx, tx, id, { faith, member });
     if (input.status && input.status !== before.status) {
       await recordActivity(tx, ctx, {
         personId: id,

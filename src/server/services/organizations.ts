@@ -113,6 +113,7 @@ export async function createOrganization(
     await tx.insert(automations).values({
       organizationId: orgId,
       name: "Welcome every new visitor",
+      starterKey: "welcome_visitor",
       trigger: "visitor_created",
       steps: [
         { type: "assign_round_robin", roleKey: "followup_leader" },

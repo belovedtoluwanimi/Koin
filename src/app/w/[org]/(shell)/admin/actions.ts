@@ -7,7 +7,6 @@ import { NOTIFICATION_TYPES } from "@/lib/constants";
 import { act, bool, list, str } from "@/server/action";
 import { requireOrg } from "@/server/authz/context";
 import * as admin from "@/server/services/admin";
-import { saveVisitorAutomation } from "@/server/services/automations";
 import { uploadImage } from "@/server/services/files";
 import { milestoneFrom, saveStageScripts, saveStages } from "@/server/services/followup";
 import { markNotificationsRead, savePreferences } from "@/server/services/notifications";
@@ -200,23 +199,6 @@ export async function scriptsAction(_: ActionState, fd: FormData): Promise<Actio
     await saveStageScripts(ctx, ids.map((id, i) => ({ id, script: scripts[i] ?? null })));
     refresh(ctx.org.slug, "/admin/organization");
     return "Call scripts saved.";
-  });
-}
-
-export async function automationAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  return act(async () => {
-    const ctx = await requireOrg(slugOf(fd), "organization.manage");
-    await saveVisitorAutomation(ctx, {
-      isEnabled: bool(fd, "isEnabled"),
-      roleKey: str(fd, "roleKey"),
-      templateKey: str(fd, "templateKey"),
-      taskTitle: str(fd, "taskTitle"),
-      taskMethod: (str(fd, "taskMethod") || "call") as "call",
-      dueInHours: str(fd, "dueInHours") || "48",
-      notify: bool(fd, "notify"),
-    });
-    refresh(ctx.org.slug, "/admin/organization");
-    return "Automation saved.";
   });
 }
 

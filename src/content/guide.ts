@@ -49,7 +49,7 @@ export const GUIDE: GuideGroup[] = [
           { title: "Enter your dashboard", detail: "Press “Enter your dashboard”. The Overview shows what needs attention today." },
           {
             title: "Finish your settings",
-            detail: "Open Administration → Church settings. Check your follow-up journey, the “New visitor automation” (assign a follow-up person, send a welcome message, create a task), and download the QR codes for your connect card and prayer form under “Public forms & QR codes”.",
+            detail: "Open Administration → Church settings. Check your follow-up journey and download the QR codes for your connect card and prayer form under “Public forms & QR codes”. Then open Administration → Automations to check “Welcome every new visitor” (assign a follow-up person, send a welcome message, create a task).",
           },
           {
             title: "Set up your ministries' structure",
@@ -121,7 +121,7 @@ export const GUIDE: GuideGroup[] = [
           { title: "Move people along the journey", detail: "Open a person and use the journey steps on their profile, or complete a task with “Move their journey to the next stage” ticked." },
           { title: "Check your results", detail: "The Team tab shows each team member's journeys, open and overdue tasks, and how their follow-ups went over the last 30 days. Reports shows visitors per week, response rate, return rate and how many became connected." },
         ],
-        tips: ["Meet your team weekly and look at the Team tab together.", "Turn on the welcome message in Church settings → New visitor automation so every visitor hears from you the same day."],
+        tips: ["Meet your team weekly and look at the Team tab together.", "Switch on “Welcome every new visitor” in Administration → Automations so every visitor hears from you the same day."],
       },
       {
         id: "follow-up-team",

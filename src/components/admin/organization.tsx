@@ -2,7 +2,6 @@
 import { ArrowDown, ArrowUp, ImageUp, Plus, Trash2 } from "lucide-react";
 import { useActionState, useState } from "react";
 import {
-  automationAction,
   logoAction,
   ministriesAction,
   profileAction,
@@ -12,8 +11,8 @@ import {
 } from "@/app/w/[org]/(shell)/admin/actions";
 import { KoinMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
-import { Checkbox, Field, FormMessage, Input, Select, SubmitButton, Switch, Textarea, type ActionState } from "@/components/ui/form";
-import { CONTACT_METHODS, label, STAGE_MILESTONE_LABELS, STAGE_MILESTONES, type StageMilestone } from "@/lib/constants";
+import { Field, FormMessage, Input, Select, SubmitButton, Switch, Textarea, type ActionState } from "@/components/ui/form";
+import { STAGE_MILESTONE_LABELS, STAGE_MILESTONES, type StageMilestone } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { ActionForm, Hidden } from "./kit";
 
@@ -372,88 +371,6 @@ export type AutomationConfig = {
   dueInHours: number;
   notify: boolean;
 };
-
-export function AutomationForm({
-  slug,
-  config,
-  templates,
-  roles,
-}: {
-  slug: string;
-  config: AutomationConfig;
-  templates: { key: string; name: string }[];
-  roles: { key: string; name: string }[];
-}) {
-  const [enabled, setEnabled] = useState(config.isEnabled);
-  return (
-    <ActionForm action={automationAction} values={{ slug }} submit="Save automation">
-      {(state) => (
-        <>
-          <label className="flex items-center justify-between gap-4 rounded-md border border-sand-200 px-4 py-3">
-            <span>
-              <span className="block text-sm font-medium">When a new visitor is recorded</span>
-              <span className="block text-[13px] text-sand-500">From a connect card, QR code or your team. Runs instantly.</span>
-            </span>
-            <Switch checked={enabled} onCheckedChange={setEnabled} aria-label="Automation enabled" />
-            <input type="hidden" name="isEnabled" value={enabled ? "on" : ""} />
-          </label>
-          <ol className={cn("flex flex-col gap-4 border-l-2 border-emerald-100 pl-5 transition-opacity", !enabled && "opacity-50")}>
-            <li>
-              <Field label="1. Assign a follow-up officer (taking turns)" hint="Rotates fairly between everyone with this role.">
-                {(p) => (
-                  <Select {...p} name="roleKey" defaultValue={config.roleKey}>
-                    <option value="">Don&apos;t assign automatically</option>
-                    {roles.map((r) => (
-                      <option key={r.key} value={r.key}>
-                        {r.name}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-            </li>
-            <li>
-              <Field label="2. Send a welcome message" hint="Only if they asked to be contacted. Recorded as “Not sent” until WhatsApp is connected.">
-                {(p) => (
-                  <Select {...p} name="templateKey" defaultValue={config.templateKey}>
-                    <option value="">Don&apos;t send a message</option>
-                    {templates.map((t) => (
-                      <option key={t.key} value={t.key}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-            </li>
-            <li className="grid gap-4 sm:grid-cols-[1fr_160px_120px]">
-              <Field label="3. Create a follow-up task" hint="Leave blank to skip.">
-                {(p) => <Input {...p} name="taskTitle" defaultValue={config.taskTitle} maxLength={120} />}
-              </Field>
-              <Field label="Method">
-                {(p) => (
-                  <Select {...p} name="taskMethod" defaultValue={config.taskMethod}>
-                    {CONTACT_METHODS.map((m) => (
-                      <option key={m} value={m}>
-                        {label(m)}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <Field label="Due in (hours)" error={state?.fieldErrors?.dueInHours}>
-                {(p) => <Input {...p} name="dueInHours" type="number" min={1} max={720} defaultValue={config.dueInHours} />}
-              </Field>
-            </li>
-            <li>
-              <Checkbox name="notify" defaultChecked={config.notify} label="4. Notify the assigned officer" description="In-app, plus email if they've turned it on." />
-            </li>
-          </ol>
-        </>
-      )}
-    </ActionForm>
-  );
-}
 
 /** Resizes an image to fit 512×512 and re-encodes it (WebP, falling back to JPEG) under ~450 KB. */
 async function compressImage(file: File): Promise<File> {

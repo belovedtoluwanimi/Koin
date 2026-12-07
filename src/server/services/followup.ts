@@ -5,7 +5,6 @@ import type { Ctx } from "@/server/authz/context";
 import { q } from "@/server/db/sql";
 import type { Tx } from "@/server/db";
 import {
-  automations,
   followUpStages,
   followUpTasks,
   followUps,
@@ -15,14 +14,12 @@ import {
   rolePermissions,
   roles,
   users,
-  type AutomationStep,
 } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 import { STAGE_MILESTONES, TASK_OUTCOMES, outcomeOf, type StageMilestone } from "@/lib/constants";
 import { addDays, zonedToUtc } from "@/lib/dates";
 import { recordActivity } from "./activity";
-import { enqueueJob } from "./jobs";
-import { sendTemplateByKey } from "./messaging";
+import { fireTrigger } from "./automation-engine";
 import { notify } from "./notifications";
 import { churchCalendar } from "./calendar";
 import { assertTeamMember, createPerson, displayName, findPersonOrThrow, personInput, phoneSchema, type PersonInput } from "./people";
@@ -280,7 +277,7 @@ export async function startFollowUp(
       href: `/people/${person.id}`,
     });
   }
-  await runAutomations(ctx, tx, "visitor_created", { personId: person.id, followUpId: fu!.id, wantsContact: opts.wantsContact ?? true });
+  await fireTrigger(ctx, tx, "visitor_created", { personId: person.id, followUpId: fu!.id, wantsContact: opts.wantsContact ?? true }, `follow_up:${fu!.id}`);
   // No one left without a follow-up person: if neither the form nor an automation assigned someone,
   // give them to the follow-up team member with the fewest active journeys.
   const [now] = await tx.select({ id: followUps.assignedToId }).from(followUps).where(eq(followUps.id, fu!.id));
@@ -428,101 +425,6 @@ export async function followUpLeaders(tx: Tx, orgId: string) {
     )
     .limit(10);
   return rows.map((r) => r.userId);
-}
-
-export async function runAutomations(
-  ctx: Ctx,
-  tx: Tx,
-  trigger: "visitor_created",
-  subject: { personId: string; followUpId: string; wantsContact: boolean },
-) {
-  const list = await tx
-    .select()
-    .from(automations)
-    .where(and(eq(automations.organizationId, ctx.orgId), eq(automations.trigger, trigger), eq(automations.isEnabled, true)));
-  for (const a of list) {
-    for (const step of a.steps) await runStep(ctx, tx, a, step, subject);
-  }
-}
-
-export async function runStep(
-  ctx: Ctx,
-  tx: Tx,
-  automation: { id: string; cursor: number },
-  step: AutomationStep,
-  subject: { personId: string; followUpId: string; wantsContact: boolean },
-) {
-  const [fu] = await tx
-    .select()
-    .from(followUps)
-    .where(and(eq(followUps.id, subject.followUpId), eq(followUps.organizationId, ctx.orgId)))
-    .limit(1);
-  if (!fu) return;
-  const sys: Ctx = { ...ctx, can: () => true, require: () => {} };
-  switch (step.type) {
-    case "assign_round_robin": {
-      if (fu.assignedToId) return;
-      // Leaders delegate: when the church has a Follow-Up Team, new people go to the least-busy team member.
-      if (!step.roleKey || step.roleKey === "followup_leader" || step.roleKey === "followup_team") {
-        const worker = await pickFollowUpWorker(tx, ctx.orgId);
-        if (worker) await tx.update(followUps).set({ assignedToId: worker }).where(eq(followUps.id, fu.id));
-        return;
-      }
-      const candidates = await membersWithRoleKey(tx, ctx.orgId, step.roleKey);
-      if (candidates.length === 0) {
-        const worker = await pickFollowUpWorker(tx, ctx.orgId);
-        if (worker) await tx.update(followUps).set({ assignedToId: worker }).where(eq(followUps.id, fu.id));
-        return;
-      }
-      const pick = candidates[automation.cursor % candidates.length]!;
-      await tx.update(automations).set({ cursor: automation.cursor + 1 }).where(eq(automations.id, automation.id));
-      automation.cursor += 1;
-      await tx.update(followUps).set({ assignedToId: pick.userId }).where(eq(followUps.id, fu.id));
-      return;
-    }
-    case "send_template": {
-      if (!subject.wantsContact) return;
-      if (step.delayHours && step.delayHours > 0) {
-        await enqueueJob(
-          tx,
-          ctx.orgId,
-          "automation_step",
-          { automationId: automation.id, step: { ...step, delayHours: 0 }, subject },
-          new Date(Date.now() + step.delayHours * 3600_000),
-          // One delayed welcome per automation, template and journey, however often this runs.
-          { dedupeKey: `automation:${automation.id}:send_template:${step.templateKey}:${subject.followUpId}` },
-        );
-        return;
-      }
-      await sendTemplateByKey(sys, tx, subject.personId, step.templateKey);
-      return;
-    }
-    case "create_task": {
-      await tx.insert(followUpTasks).values({
-        organizationId: ctx.orgId,
-        followUpId: fu.id,
-        personId: fu.personId,
-        title: step.title,
-        method: step.method,
-        assignedToId: fu.assignedToId,
-        dueAt: new Date(Date.now() + step.dueInHours * 3600_000),
-        createdById: ctx.userId,
-      });
-      return;
-    }
-    case "notify_assignee": {
-      if (!fu.assignedToId) return;
-      const person = await findPersonOrThrow(tx, ctx.orgId, fu.personId);
-      await notify(tx, ctx.orgId, {
-        userId: fu.assignedToId,
-        type: "followup.assigned",
-        title: `New visitor: ${displayName(person)}`,
-        body: "You've been assigned to welcome them. A follow-up task is waiting for you.",
-        href: `/people/${person.id}`,
-      });
-      return;
-    }
-  }
 }
 
 /* ─────────────────────────── Journey board ─────────────────────────── */

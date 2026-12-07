@@ -15,6 +15,7 @@ import {
   users,
 } from "@/server/db/schema";
 import { NotFoundError, ValidationError } from "@/server/errors";
+import { fireTrigger } from "./automation-engine";
 import { recordActivity } from "./activity";
 import { assertTeamMember, findPersonOrThrow } from "./people";
 
@@ -216,10 +217,12 @@ export async function toggleStep(ctx: Ctx, participantId: string, stepId: string
       .where(and(eq(discipleshipSteps.id, stepId), eq(discipleshipSteps.pathwayId, part.pathwayId), isNull(discipleshipSteps.archivedAt)));
     if (!step) throw new NotFoundError("We couldn't find that step. It may have been removed from the pathway.");
     if (done) {
-      await tx
+      const added = await tx
         .insert(discipleshipProgress)
         .values({ organizationId: ctx.orgId, participantId: part.id, stepId: step.id, recordedById: ctx.userId })
-        .onConflictDoNothing();
+        .onConflictDoNothing()
+        .returning({ stepId: discipleshipProgress.stepId });
+      if (added.length) await fireTrigger(ctx, tx, "discipleship_step_completed", { personId: part.personId }, `step:${part.id}:${step.id}`);
     } else {
       await tx
         .delete(discipleshipProgress)

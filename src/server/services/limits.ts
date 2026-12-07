@@ -59,7 +59,8 @@ export async function usage(tx: Tx, orgId: string): Promise<Record<keyof PlanLim
           ne(messages.status, "not_sent"),
         ),
       ),
-    tx.select({ n: count() }).from(automations).where(eq(automations.organizationId, orgId)),
+    // Only automations that are switched on count towards the plan.
+    tx.select({ n: count() }).from(automations).where(and(eq(automations.organizationId, orgId), eq(automations.isEnabled, true))),
     tx.select({ n: sql<number>`coalesce(sum(${files.sizeBytes}), 0)::int` }).from(files).where(eq(files.organizationId, orgId)),
   ]);
   return {

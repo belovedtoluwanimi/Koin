@@ -1,17 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccessDenied } from "@/components/app/access-denied";
-import { AutomationForm, LogoForm, MinistriesForm, OrgProfileForm, ScriptsForm, SettingsForm, StagesEditor } from "@/components/admin/organization";
+import { LogoForm, MinistriesForm, OrgProfileForm, ScriptsForm, SettingsForm, StagesEditor } from "@/components/admin/organization";
 import { PublicLinks } from "@/components/admin/public-links";
 import { Section } from "@/components/admin/section";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/primitives";
 import { DEFAULT_MINISTRIES } from "@/lib/constants";
 import { fileUrl } from "@/lib/files";
-import { SYSTEM_ROLES } from "@/lib/permissions";
 import { requireOrgPage } from "@/server/authz/context";
 import { env } from "@/server/env";
-import { getVisitorAutomation } from "@/server/services/automations";
 import { listStages } from "@/server/services/followup";
 import { getOrganizationProfile } from "@/server/services/organizations";
 
@@ -21,10 +19,7 @@ export default async function OrganizationPage({ params }: { params: Promise<{ o
   const { org: slug } = await params;
   const ctx = await requireOrgPage(slug);
   if (!ctx.can("organization.manage")) return <AccessDenied what="church settings" />;
-  const [{ org, settings }, stages, automation] = await Promise.all([getOrganizationProfile(ctx), listStages(ctx), getVisitorAutomation(ctx)]);
-  const roleOptions = Object.entries(SYSTEM_ROLES)
-    .filter(([k]) => k !== "owner")
-    .map(([key, r]) => ({ key, name: r.name }));
+  const [{ org, settings }, stages] = await Promise.all([getOrganizationProfile(ctx), listStages(ctx)]);
 
   return (
     <>
@@ -64,8 +59,10 @@ export default async function OrganizationPage({ params }: { params: Promise<{ o
         <Section id="scripts" title="Call scripts" description="What to say at each stage. Your team sees the script on their call list. {{first_name}} becomes the person's name.">
           <ScriptsForm slug={slug} stages={stages.map((s) => ({ id: s.id, name: s.name, script: s.script, isFinal: s.isFinal }))} />
         </Section>
-        <Section id="automation" title="New visitor automation" description="Make sure every visitor is welcomed — even on your busiest Sunday.">
-          <AutomationForm slug={slug} config={automation.config} templates={automation.templates} roles={roleOptions} />
+        <Section id="automation" title="Automations" description="Welcome visitors, thank people for prayer requests, greet birthdays and more, automatically.">
+          <Button asChild variant="secondary">
+            <Link href={`/w/${slug}/admin/automations`}>Open automations</Link>
+          </Button>
         </Section>
         <Section id="forms" title="Public forms & QR codes" description="Print the QR codes on your bulletin or screens. Responses go straight into your follow-up and prayer inboxes.">
           <PublicLinks baseUrl={env().NEXT_PUBLIC_APP_URL.replace(/\/$/, "")} slug={slug} enabled={settings.publicFormsEnabled} />

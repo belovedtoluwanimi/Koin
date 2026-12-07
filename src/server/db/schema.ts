@@ -93,7 +93,17 @@ export const messageStatus = pgEnum("message_status", [
 ]);
 export const integrationProvider = pgEnum("integration_provider", ["whatsapp", "email", "sms"]);
 export const integrationStatus = pgEnum("integration_status", ["connected", "disconnected", "error"]);
-export const automationTrigger = pgEnum("automation_trigger", ["visitor_created", "prayer_created", "care_created"]);
+export const automationTrigger = pgEnum("automation_trigger", [
+  "visitor_created",
+  "prayer_created",
+  "care_created",
+  "faith_decision",
+  "became_member",
+  "absence_review_opened",
+  "birthday",
+  "discipleship_step_completed",
+  "discipleship_stalled",
+]);
 /** What reaching a follow-up stage means, for reports and attention (independent of the stage's name or position). */
 export const stageMilestone = pgEnum("stage_milestone", ["contacted", "returned", "connected"]);
 /** What happened when someone followed up. The first five mean contact was made. */
@@ -628,7 +638,16 @@ export type AutomationStep =
   | { type: "assign_round_robin"; roleKey?: string }
   | { type: "send_template"; templateKey: string; delayHours?: number }
   | { type: "create_task"; title: string; method: (typeof contactMethod.enumValues)[number]; dueInHours: number }
-  | { type: "notify_assignee" };
+  | { type: "notify_assignee"; message?: string }
+  | { type: "notify_role"; roleKey: string; message?: string }
+  | { type: "add_tag"; tag: string }
+  | { type: "enrol_pathway"; pathwayId: string };
+
+/** Who an automation applies to. Every condition that is set must match. */
+export type AutomationConditions = { statuses?: string[]; tag?: string; groupKind?: string; ageMin?: number; ageMax?: number };
+
+/** One step's result in a run. */
+export type AutomationRunStep = { index: number; type: string; status: "ok" | "failed" | "skipped" | "scheduled"; detail?: string; at: string };
 
 export const automations = pgTable("automations", {
   id: id(),
@@ -637,11 +656,40 @@ export const automations = pgTable("automations", {
   trigger: automationTrigger("trigger").notNull(),
   isEnabled: boolean("is_enabled").notNull().default(true),
   steps: jsonb("steps").$type<AutomationStep[]>().notNull(),
+  conditions: jsonb("conditions").$type<AutomationConditions>().notNull().default({}),
+  /** Set for KOIN's ready-made automations, so each is offered once. */
+  starterKey: text("starter_key"),
   /** Round-robin cursor so assignment rotates fairly. */
   cursor: integer("cursor").notNull().default(0),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+/**
+ * One automation running for one event (a visitor, a prayer request, a
+ * birthday…). `eventKey` identifies the event, so each automation runs once
+ * per event however often the trigger fires.
+ */
+export const automationRuns = pgTable(
+  "automation_runs",
+  {
+    id: id(),
+    organizationId: orgId(),
+    automationId: uuid("automation_id")
+      .notNull()
+      .references(() => automations.id, { onDelete: "cascade" }),
+    trigger: automationTrigger("trigger").notNull(),
+    eventKey: text("event_key").notNull(),
+    personId: uuid("person_id").references(() => people.id, { onDelete: "set null" }),
+    subject: jsonb("subject").$type<Record<string, unknown>>().notNull(),
+    /** "ok", "failed" (at least one step failed) or "running". */
+    status: text("status").notNull().default("running"),
+    log: jsonb("log").$type<AutomationRunStep[]>().notNull().default([]),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("automation_runs_event_uq").on(t.automationId, t.eventKey), index("automation_runs_org_created_idx").on(t.organizationId, t.createdAt)],
+);
 
 export const scheduledJobs = pgTable(
   "scheduled_jobs",
