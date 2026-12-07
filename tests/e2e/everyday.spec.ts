@@ -195,7 +195,7 @@ test("ticking a pathway step confirms on desktop, and completing it celebrates",
   await page.getByRole("dialog").getByRole("combobox").first().fill("Sarah");
   await page.getByRole("listbox").getByRole("option").first().click();
   await page.getByRole("dialog").getByRole("button", { name: "Enrol" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Enrolled 1 person." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Enrolled 1 person." }).first()).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Only step: not completed" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Pathway completed" })).toBeVisible();

@@ -180,6 +180,18 @@ test("WhatsApp Business: connect, test, send automatically with template fallbac
   // Webhook verification handshake.
   const hs = await request.get("/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=e2e-verify-token&hub.challenge=42");
   expect(await hs.text()).toBe("42");
+
+  // Team alerts: a leader saves their own number and gets a test alert (outside the 24h window, so via the template).
+  await page.goto("/w/grace-city/account#notifications");
+  await page.getByLabel("Your WhatsApp number").fill("0803 555 9999");
+  await page.getByRole("button", { name: "Save number" }).click();
+  await expect(page.getByText("Saved. Alerts you switch on below will go to +2348035559999.")).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Follow-up assigned to me: WhatsApp" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Birthdays & anniversaries today: WhatsApp" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Send me a test" }).click();
+  await expect(page.getByText("Test sent. Check WhatsApp on your phone.")).toBeVisible();
+  expect(sent.at(-1)).toMatchObject({ to: "2348035559999", type: "template", template: { name: "church_message" } });
+  expect(JSON.stringify(sent.at(-1))).toContain("Your WhatsApp notifications are working.");
 });
 
 test("broadcast without WhatsApp Business: a tap-through list that opens each person's message and ticks them off", async ({ page }) => {

@@ -142,7 +142,7 @@ test("giving: finance records a gift; a pastor can't see giving", async ({ page,
   await page.getByLabel("Amount").fill("12,345");
   await page.getByLabel("Note").fill("E2E gift");
   await page.getByRole("dialog").getByRole("button", { name: "Record gift" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Gift recorded." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Gift recorded." }).first()).toBeVisible();
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(page.getByText("₦12,345").first()).toBeVisible();

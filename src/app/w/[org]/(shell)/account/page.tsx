@@ -2,20 +2,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { PasswordForm, ProfileForm } from "@/components/auth/forms";
-import { PreferencesForm } from "@/components/admin/preferences";
+import { PreferencesForm, WhatsAppNumberForm } from "@/components/admin/preferences";
 import { Section } from "@/components/admin/section";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { Badge, PageHeader } from "@/components/ui/primitives";
-import { NOTIFICATION_TYPES, NOTIFICATION_TYPES_NOT_SENT } from "@/lib/constants";
+import { NOTIFICATION_TYPES, NOTIFICATION_TYPES_NOT_SENT, WHATSAPP_NOTIFICATION_TYPES } from "@/lib/constants";
 import { requireOrgPage } from "@/server/authz/context";
 import { getPreferences } from "@/server/services/notifications";
+import { teamWhatsAppStatus } from "@/server/services/team-whatsapp";
 
 export const metadata: Metadata = { title: "Your account" };
 
 export default async function AccountPage({ params }: { params: Promise<{ org: string }> }) {
   const { org } = await params;
   const ctx = await requireOrgPage(org);
-  const prefs = await getPreferences(ctx);
+  const [prefs, wa] = await Promise.all([getPreferences(ctx), teamWhatsAppStatus(ctx)]);
   return (
     <>
       <PageHeader title="Your account" description={`Signed in as ${ctx.user.email}.`} />
@@ -41,7 +42,15 @@ export default async function AccountPage({ params }: { params: Promise<{ org: s
           </div>
         </Section>
         <Section id="notifications" title="Notifications" description={`Choose how you hear about work at ${ctx.org.name}.`}>
-          <PreferencesForm slug={org} types={NOTIFICATION_TYPES.filter((t) => !NOTIFICATION_TYPES_NOT_SENT.includes(t.key)).map((t) => ({ key: t.key, label: t.label }))} prefs={prefs} />
+          <div className="flex flex-col gap-6">
+            <WhatsAppNumberForm slug={org} phone={wa.phone} connected={wa.connected} />
+            <PreferencesForm
+              slug={org}
+              types={NOTIFICATION_TYPES.filter((t) => !NOTIFICATION_TYPES_NOT_SENT.includes(t.key)).map((t) => ({ key: t.key, label: t.label }))}
+              prefs={prefs}
+              whatsappTypes={wa.connected && wa.phone ? WHATSAPP_NOTIFICATION_TYPES : []}
+            />
+          </div>
         </Section>
         <Section id="security" title="Security" description="Two-step verification and the devices you're signed in on.">
           <div className="flex flex-wrap items-center gap-3 text-sm">

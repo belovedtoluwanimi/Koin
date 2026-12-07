@@ -1,6 +1,6 @@
 import "server-only";
 import { and, count, desc, eq, isNull, or, sql } from "drizzle-orm";
-import { NOTIFICATION_TYPES, type NotificationType } from "@/lib/constants";
+import { NOTIFICATION_TYPES, WHATSAPP_NOTIFICATION_TYPES, type NotificationType } from "@/lib/constants";
 import type { Ctx } from "@/server/authz/context";
 import type { Tx } from "@/server/db";
 import type { PermissionKey } from "@/lib/permissions";
@@ -33,7 +33,8 @@ async function channelsFor(tx: Tx, orgId: string, userId: string, type: Notifica
 
 /**
  * Notifies a team member, honouring their preferences (falling back to the
- * church's defaults). In-app is written immediately; email is queued.
+ * church's defaults). In-app is written immediately; email and WhatsApp
+ * (team alerts only, see team-whatsapp.ts) are queued.
  */
 export async function notify(
   tx: Tx,
@@ -54,6 +55,9 @@ export async function notify(
   }
   if (ch.email) {
     await enqueueJob(tx, orgId, "notification_email", { userId: n.userId, title: n.title, body: n.body ?? "", href: n.href ?? "" });
+  }
+  if (ch.whatsapp && WHATSAPP_NOTIFICATION_TYPES.includes(n.type)) {
+    await enqueueJob(tx, orgId, "notification_whatsapp", { userId: n.userId, type: n.type, title: n.title, href: n.href ?? "" });
   }
 }
 

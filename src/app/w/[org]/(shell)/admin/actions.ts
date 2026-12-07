@@ -10,6 +10,8 @@ import * as admin from "@/server/services/admin";
 import { uploadImage } from "@/server/services/files";
 import { milestoneFrom, saveStageScripts, saveStages } from "@/server/services/followup";
 import { markNotificationsRead, savePreferences } from "@/server/services/notifications";
+import * as teamWa from "@/server/services/team-whatsapp";
+import { rateLimit } from "@/server/rate-limit";
 import { updateOrganizationProfile, updateOrganizationSettings } from "@/server/services/organizations";
 import { ValidationError } from "@/server/errors";
 import { updateChurchSecurity } from "@/server/services/security";
@@ -255,6 +257,20 @@ export async function preferencesAction(_: ActionState, fd: FormData): Promise<A
     }
     await savePreferences(ctx, prefs);
     return "Notification preferences saved.";
+  });
+}
+
+export async function myWhatsAppAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const ctx = await requireOrg(slugOf(fd));
+    if (str(fd, "intent") === "test") {
+      await rateLimit(`team-wa-test:${ctx.userId}`, 5, 3600);
+      await teamWa.sendMyWhatsAppTest(ctx);
+      return "Test sent. Check WhatsApp on your phone.";
+    }
+    const phone = await teamWa.saveMyWhatsAppNumber(ctx, str(fd, "phone"));
+    refresh(ctx.org.slug, "/account");
+    return phone ? `Saved. Alerts you switch on below will go to ${phone}.` : "WhatsApp number removed.";
   });
 }
 

@@ -11,6 +11,7 @@ import { fireDailyTriggers, runDelayedStep, runStep } from "./automation-engine"
 import { processEscalations, processOverdueTasks } from "./followup";
 import { claimDueJobs, finishJob } from "./jobs";
 import { deliverMessage } from "./messaging";
+import { deliverTeamWhatsApp } from "./team-whatsapp";
 
 /**
  * Processes due background jobs and periodic checks. Invoked by Vercel Cron
@@ -35,6 +36,15 @@ export async function processDueJobs(limit = 25) {
             text: `${job.payload.title}\n\n${job.payload.body ?? ""}\n\n${appUrl(`/w/${org.slug}${href}`)}`,
           });
         }
+      } else if (job.kind === "notification_whatsapp") {
+        // Not retried: a failed or skipped alert is logged, and the in-app/email copy still stands.
+        const why = await deliverTeamWhatsApp(job.organizationId, {
+          userId: String(job.payload.userId),
+          type: String(job.payload.type),
+          title: String(job.payload.title),
+          href: String(job.payload.href ?? ""),
+        });
+        if (why) console.warn("[koin:team-whatsapp]", why);
       } else if (job.kind === "automation_run_step") {
         await runDelayedStep(job.organizationId, String(job.payload.runId), Number(job.payload.index));
       } else if (job.kind === "automation_step") {

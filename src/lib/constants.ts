@@ -18,6 +18,8 @@ export const NOTIFICATION_TYPES = [
   { key: "system", label: "System updates" },
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number]["key"];
+/** Types a team member can also get on WhatsApp: things that need them personally, soon. */
+export const WHATSAPP_NOTIFICATION_TYPES: readonly NotificationType[] = ["visitor.new", "followup.assigned", "followup.overdue", "prayer.assigned", "care.assigned", "care.escalated", "absence.review"];
 /** Types KOIN doesn't send yet: kept for the database, hidden from preferences so no setting promises something that never arrives. */
 export const NOTIFICATION_TYPES_NOT_SENT: readonly NotificationType[] = ["group.update", "discipleship.reminder"];
 
