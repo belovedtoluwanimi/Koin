@@ -96,20 +96,7 @@ export async function getPathway(ctx: Ctx, id: string) {
       .leftJoin(users, eq(users.id, discipleshipParticipants.mentorId))
       .where(and(eq(discipleshipParticipants.pathwayId, id), eq(discipleshipParticipants.organizationId, ctx.orgId), isNull(people.deletedAt)))
       .orderBy(asc(discipleshipParticipants.status), asc(people.firstName));
-    const sessions = await tx
-      .select({
-        id: discipleshipSessions.id,
-        title: discipleshipSessions.title,
-        startsAt: discipleshipSessions.startsAt,
-        location: discipleshipSessions.location,
-        leaderName: users.name,
-      })
-      .from(discipleshipSessions)
-      .leftJoin(users, eq(users.id, discipleshipSessions.leaderId))
-      .where(and(eq(discipleshipSessions.pathwayId, id), gt(discipleshipSessions.startsAt, new Date(Date.now() - 86400_000))))
-      .orderBy(asc(discipleshipSessions.startsAt))
-      .limit(10);
-    return { pathway, steps, participants, sessions, stallDays: days };
+    return { pathway, steps, participants, stallDays: days };
   });
 }
 
@@ -276,24 +263,6 @@ export async function updateParticipant(ctx: Ctx, participantId: string, input: 
     const part = await loadParticipant(tx, ctx.orgId, participantId);
     if (input.mentorId !== undefined) await assertTeamMember(tx, ctx.orgId, input.mentorId);
     await tx.update(discipleshipParticipants).set(input).where(eq(discipleshipParticipants.id, part.id));
-  });
-}
-
-export async function scheduleSession(ctx: Ctx, pathwayId: string, input: { title: string; startsAt: Date; location?: string | null; leaderId?: string | null }) {
-  ctx.require("discipleship.manage");
-  if (!input.title.trim()) throw new ValidationError("Give the class a title.");
-  if (Number.isNaN(input.startsAt.getTime())) throw new ValidationError("Choose a valid date and time.");
-  await ctx.run(async (tx) => {
-    await loadPathway(tx, ctx.orgId, pathwayId);
-    await assertTeamMember(tx, ctx.orgId, input.leaderId);
-    await tx.insert(discipleshipSessions).values({
-      organizationId: ctx.orgId,
-      pathwayId,
-      title: input.title.trim().slice(0, 120),
-      startsAt: input.startsAt,
-      location: input.location?.trim().slice(0, 120) || null,
-      leaderId: input.leaderId || null,
-    });
   });
 }
 

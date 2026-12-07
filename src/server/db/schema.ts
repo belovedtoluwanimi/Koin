@@ -428,12 +428,15 @@ export const attendance = pgTable(
     occurrenceId: uuid("occurrence_id").references(() => serviceOccurrences.id, { onDelete: "cascade" }),
     /** Set when attendance comes from an event registration (kind = event). */
     eventId: uuid("event_id").references(() => events.id, { onDelete: "cascade" }),
+    /** Set for a discipleship class (kind = class). */
+    sessionId: uuid("session_id").references((): AnyPgColumn => discipleshipSessions.id, { onDelete: "cascade" }),
   },
   (t) => [
     index("attendance_person_idx").on(t.organizationId, t.personId, t.date),
     index("attendance_group_idx").on(t.groupId, t.date),
     uniqueIndex("attendance_occurrence_person_uq").on(t.occurrenceId, t.personId),
     uniqueIndex("attendance_event_person_uq").on(t.eventId, t.personId),
+    uniqueIndex("attendance_session_person_uq").on(t.sessionId, t.personId),
   ],
 );
 
@@ -834,6 +837,8 @@ export const discipleshipSessions = pgTable(
     startsAt: ts("starts_at").notNull(),
     location: text("location"),
     leaderId: uuid("leader_id").references(() => users.id, { onDelete: "set null" }),
+    /** The day-before reminder went out (cleared when the time changes). */
+    reminderSentAt: ts("reminder_sent_at"),
     createdAt: createdAt(),
   },
   (t) => [index("disc_sessions_org_idx").on(t.organizationId, t.startsAt)],

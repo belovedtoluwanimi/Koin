@@ -2,13 +2,15 @@ import { CalendarDays, ChevronLeft, ExternalLink, Pencil, Users } from "lucide-r
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/app/access-denied";
-import { EnrolButton, ParticipantList, ScheduleButton } from "@/components/discipleship/participants";
+import { ScheduleClassButton } from "@/components/discipleship/classes";
+import { EnrolButton, ParticipantList } from "@/components/discipleship/participants";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { formatDateTime, plural } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
 import { NotFoundError } from "@/server/errors";
 import { getPathway } from "@/server/services/discipleship";
+import { pathwayClasses } from "@/server/services/discipleship-classes";
 import { listAssignableTeam } from "@/server/services/people";
 
 export default async function PathwayPage({ params }: { params: Promise<{ org: string; id: string }> }) {
@@ -22,8 +24,8 @@ export default async function PathwayPage({ params }: { params: Promise<{ org: s
     if (e instanceof NotFoundError) notFound();
     throw e;
   }
-  const team = await listAssignableTeam(ctx);
-  const { pathway, steps, participants, sessions } = data;
+  const [team, classes] = await Promise.all([listAssignableTeam(ctx), pathwayClasses(ctx, id)]);
+  const { pathway, steps, participants } = data;
   const active = participants.filter((p) => p.status === "active").length;
   const canEdit = ctx.can("discipleship.create");
 
@@ -44,7 +46,7 @@ export default async function PathwayPage({ params }: { params: Promise<{ org: s
                     <Pencil /> Edit
                   </Link>
                 </Button>
-                <ScheduleButton slug={org} pathwayId={id} team={team} />
+                <ScheduleClassButton slug={org} pathwayId={id} team={team} steps={steps.map((s) => ({ id: s.id, title: s.title }))} />
               </>
             )}
             {canEdit && <EnrolButton slug={org} pathwayId={id} team={team} />}
@@ -83,25 +85,36 @@ export default async function PathwayPage({ params }: { params: Promise<{ org: s
             </ol>
           </Card>
           <Card>
-            <CardHeader title="Classes" />
-            {sessions.length === 0 ? (
-              <p className="px-5 pb-5 text-sm text-sand-500">No upcoming classes.</p>
-            ) : (
-              <ul className="flex flex-col gap-3 px-5 pb-5">
-                {sessions.map((s) => (
-                  <li key={s.id} className="flex gap-3 text-sm">
-                    <CalendarDays className="mt-0.5 size-4 shrink-0 text-sand-400" />
-                    <div>
-                      <p className="font-medium">{s.title}</p>
-                      <p className="text-xs text-sand-500">
-                        {formatDateTime(s.startsAt, ctx.org.timezone)}
-                        {s.location && ` · ${s.location}`}
-                        {s.leaderName && ` · ${s.leaderName}`}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+            <CardHeader title="Classes" description={classes.upcoming.length ? undefined : "No upcoming classes."} />
+            {(
+              [
+                ["Upcoming", classes.upcoming],
+                ["Recent", classes.past],
+              ] as const
+            ).map(([heading, list]) =>
+              list.length === 0 ? null : (
+                <div key={heading} className="px-5 pb-4">
+                  <p className="mb-1.5 text-[12px] font-medium text-sand-500">{heading}</p>
+                  <ul className="-mx-2 flex flex-col">
+                    {list.map((s) => (
+                      <li key={s.id}>
+                        <Link href={`/w/${org}/discipleship/${id}/classes/${s.id}`} className="flex gap-3 rounded-md px-2 py-2 text-sm hover:bg-sand-50">
+                          <CalendarDays className="mt-0.5 size-4 shrink-0 text-sand-400" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">{s.title}</span>
+                            <span className="block text-xs text-sand-500">
+                              {formatDateTime(s.startsAt, ctx.org.timezone)}
+                              {s.location && ` · ${s.location}`}
+                              {s.leaderName && ` · ${s.leaderName}`}
+                            </span>
+                          </span>
+                          {heading === "Recent" && <span className="shrink-0 text-xs text-sand-500 tabular">{s.present} came</span>}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ),
             )}
           </Card>
         </div>

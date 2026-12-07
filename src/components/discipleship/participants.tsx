@@ -1,13 +1,13 @@
 "use client";
 import { toast, withToast } from "@/components/ui/toast";
-import { CalendarPlus, Check, Ellipsis, UserPlus } from "lucide-react";
+import { Check, Ellipsis, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useOptimistic, useTransition } from "react";
-import { enrolAction, scheduleSessionAction, toggleStepAction, updateParticipantAction } from "@/app/w/[org]/(shell)/discipleship/actions";
+import { enrolAction, toggleStepAction, updateParticipantAction } from "@/app/w/[org]/(shell)/discipleship/actions";
 import { PersonPicker } from "@/components/app/person-picker";
 import { StatusBadge } from "@/components/app/status";
 import { Button } from "@/components/ui/button";
-import { Field, FormMessage, Input, Select, SubmitButton } from "@/components/ui/form";
+import { Field, FormMessage, Select, SubmitButton } from "@/components/ui/form";
 import { Dialog, DialogContent, DialogTrigger, Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/overlay";
 import { Avatar, Progress } from "@/components/ui/primitives";
 import { cn, relative } from "@/lib/utils";
@@ -162,51 +162,6 @@ export function EnrolButton(props: { slug: string; pathwayId: string; team: { id
       </DialogTrigger>
       <DialogContent title="Enrol participants">
         <EnrolForm {...props} />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function SessionForm({ slug, pathwayId, team }: { slug: string; pathwayId: string; team: { id: string; name: string }[] }) {
-  const [state, action] = useActionState(withToast(scheduleSessionAction.bind(null, slug, pathwayId)), undefined);
-  if (state?.ok) return <FormMessage state={state} />;
-  return (
-    <form action={action} className="flex flex-col gap-4">
-      <FormMessage state={state} />
-      <Field label="Class title">{(p) => <Input {...p} name="title" required placeholder="Week 3: Prayer" />}</Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="When">{(p) => <Input {...p} name="startsAt" type="datetime-local" required />}</Field>
-        <Field label="Where" optional>
-          {(p) => <Input {...p} name="location" placeholder="Room 2" />}
-        </Field>
-      </div>
-      <Field label="Leader" optional>
-        {(p) => (
-          <Select {...p} name="leaderId" defaultValue="">
-            <option value="">—</option>
-            {team.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
-      <SubmitButton>Schedule class</SubmitButton>
-    </form>
-  );
-}
-
-export function ScheduleButton(props: { slug: string; pathwayId: string; team: { id: string; name: string }[] }) {
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button variant="secondary">
-          <CalendarPlus /> Schedule class
-        </Button>
-      </DialogTrigger>
-      <DialogContent title="Schedule a class" size="sm">
-        <SessionForm {...props} />
       </DialogContent>
     </Dialog>
   );

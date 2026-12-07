@@ -5,6 +5,7 @@ import { runAsSystem, runInTenant } from "@/server/db";
 import { automations, organizations, users, type AutomationStep } from "@/server/db/schema";
 import { appUrl, sendEmail } from "@/server/email";
 import { scanAbsences } from "./absence";
+import { sendClassReminders } from "./discipleship-classes";
 import { notifyTodaysCelebrations } from "./celebrations";
 import { sendReportReminders } from "./group-reports";
 import { fireDailyTriggers, runDelayedStep, runStep } from "./automation-engine";
@@ -87,20 +88,26 @@ export async function runPeriodicChecks() {
   let escalated = 0;
   let absences = 0;
   let reportReminders = 0;
+  let classReminders = 0;
   for (const o of orgs) {
     overdue += await processOverdueTasks(systemCtx(o.id));
     escalated += await processEscalations(systemCtx(o.id));
     celebrations += await notifyTodaysCelebrations(systemCtx(o.id));
     absences += (await scanAbsences(systemCtx(o.id))).opened;
     reportReminders += await sendReportReminders(systemCtx(o.id));
+    classReminders += await sendClassReminders(systemCtx(o.id));
     await fireDailyTriggers(systemCtx(o.id));
   }
-  return { organizations: orgs.length, overdueNotified: overdue, escalated, celebrationsNotified: celebrations, absenceReviewsOpened: absences, reportReminders };
+  return { organizations: orgs.length, overdueNotified: overdue, escalated, celebrationsNotified: celebrations, absenceReviewsOpened: absences, reportReminders, classReminders };
 }
 
 /** Escalates late follow-ups in every church. Cheap, so the frequent job endpoint runs it too. */
 export async function runEscalations() {
   let escalated = 0;
-  for (const o of await liveChurches()) escalated += await processEscalations(systemCtx(o.id));
+  for (const o of await liveChurches()) {
+    escalated += await processEscalations(systemCtx(o.id));
+    // Class reminders are cheap and time-sensitive, so the frequent run sends them too.
+    await sendClassReminders(systemCtx(o.id));
+  }
   return escalated;
 }

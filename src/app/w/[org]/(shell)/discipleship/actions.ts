@@ -6,6 +6,7 @@ import { act, str } from "@/server/action";
 import { requireOrg } from "@/server/authz/context";
 import { zonedInputToDate } from "@/lib/utils";
 import * as disc from "@/server/services/discipleship";
+import * as classes from "@/server/services/discipleship-classes";
 
 const refresh = (slug: string, id?: string) => {
   revalidatePath(`/w/${slug}/discipleship`);
@@ -74,17 +75,61 @@ export async function updateParticipantAction(slug: string, pathwayId: string, p
   return res;
 }
 
-export async function scheduleSessionAction(slug: string, pathwayId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+const classFields = (fd: FormData, tz: string) => ({
+  title: str(fd, "title"),
+  startsAt: zonedInputToDate(str(fd, "startsAt"), tz) ?? new Date(Number.NaN),
+  location: str(fd, "location"),
+  leaderId: str(fd, "leaderId"),
+  stepId: str(fd, "stepId"),
+});
+
+export async function scheduleClassAction(slug: string, pathwayId: string, _: ActionState, fd: FormData): Promise<ActionState> {
   const res = await act(async () => {
     const ctx = await requireOrg(slug, "discipleship.manage");
-    await disc.scheduleSession(ctx, pathwayId, {
-      title: str(fd, "title"),
-      startsAt: zonedInputToDate(str(fd, "startsAt"), ctx.org.timezone) ?? new Date(Number.NaN),
-      location: str(fd, "location") || null,
-      leaderId: str(fd, "leaderId") || null,
-    });
-    return "Class scheduled.";
+    await classes.scheduleClass(ctx, pathwayId, classFields(fd, ctx.org.timezone));
+    return "Class scheduled. Leaders and mentors get a reminder the day before.";
   });
   refresh(slug, pathwayId);
+  return res;
+}
+
+export async function updateClassAction(slug: string, pathwayId: string, sessionId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "discipleship.manage");
+    await classes.updateClass(ctx, sessionId, classFields(fd, ctx.org.timezone));
+    return "Class updated.";
+  });
+  refresh(slug, pathwayId);
+  revalidatePath(`/w/${slug}/discipleship/${pathwayId}/classes/${sessionId}`);
+  return res;
+}
+
+export async function deleteClassAction(slug: string, pathwayId: string, sessionId: string): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "discipleship.manage");
+    await classes.deleteClass(ctx, sessionId);
+  });
+  if (res?.error) return res;
+  refresh(slug, pathwayId);
+  redirect(`/w/${slug}/discipleship/${pathwayId}`);
+}
+
+/** Tap-to-mark at a class. Doesn't re-render the page (the list keeps its own state). */
+export async function setClassPresenceAction(slug: string, sessionId: string, personId: string, present: boolean): Promise<ActionState> {
+  return act(async () => {
+    const ctx = await requireOrg(slug, "discipleship.create");
+    const n = await classes.setClassPresence(ctx, sessionId, personId, present);
+    return { data: { present: n } };
+  });
+}
+
+export async function completeStepForPresentAction(slug: string, pathwayId: string, sessionId: string): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "discipleship.create");
+    const r = await classes.completeStepForPresent(ctx, sessionId);
+    return r.done ? `Recorded “${r.step}” for ${r.done} ${r.done === 1 ? "person" : "people"}.` : `Everyone present already has “${r.step}”.`;
+  });
+  refresh(slug, pathwayId);
+  revalidatePath(`/w/${slug}/discipleship/${pathwayId}/classes/${sessionId}`);
   return res;
 }

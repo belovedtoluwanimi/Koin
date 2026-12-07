@@ -7,6 +7,8 @@ config({ path: ".env" });
 export const PASSWORD = "koin-demo-2026";
 
 export async function login(page: Page, email: string, password = PASSWORD) {
+  // The suite signs the demo accounts in far more often than a person would; the real limit stays in force.
+  await db((sql) => sql`delete from rate_limits where key = ${`login:email:${email.toLowerCase()}`} or key like 'login:ip:%'`);
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
