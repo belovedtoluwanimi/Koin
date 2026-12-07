@@ -1,14 +1,14 @@
 import { Download, Upload, UsersRound } from "lucide-react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { AccessDenied } from "@/components/app/access-denied";
 import { FilterTabs, Pagination, SearchForm } from "@/components/app/filters";
 import { StatusBadge } from "@/components/app/status";
 import { AddPersonButton } from "@/components/people/add-person";
 import { Button } from "@/components/ui/button";
 import { Avatar, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
-import { formatDate, relative } from "@/lib/utils";
+import { relative } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
-import { listAbsentPeople } from "@/server/services/absence";
 import { getOrganizationProfile } from "@/server/services/organizations";
 import { listAssignableTeam, listPeople, peopleStatusCounts } from "@/server/services/people";
 
@@ -22,13 +22,12 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
   const ctx = await requireOrgPage(org);
   if (!ctx.can("people.view")) return <AccessDenied what="the people directory" />;
   const base = `/w/${org}/people`;
-  const attentionView = sp.view === "attention";
+  if (sp.view === "attention") redirect(`${base}/absent`);
   const page = Math.max(1, Number(sp.page) || 1);
 
-  const [counts, result, absent, team, profile] = await Promise.all([
+  const [counts, result, team, profile] = await Promise.all([
     peopleStatusCounts(ctx),
-    attentionView ? null : listPeople(ctx, { q: sp.q, status: sp.status, tag: sp.tag, page, pageSize: 25 }),
-    attentionView ? listAbsentPeople(ctx) : null,
+    listPeople(ctx, { q: sp.q, status: sp.status, tag: sp.tag, page, pageSize: 25 }),
     ctx.can("people.create") ? listAssignableTeam(ctx) : [],
     ctx.can("people.create") ? getOrganizationProfile(ctx) : null,
   ]);
@@ -71,17 +70,17 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <FilterTabs
           label="Filter people"
-          active={attentionView ? "attention" : (sp.status ?? "all")}
+          active={sp.status ?? "all"}
           items={[
             { key: "all", label: "Everyone", href: base, count: total },
             { key: "visitor", label: "Visitors", href: `${base}?status=visitor`, count: counts.visitor ?? 0 },
             { key: "regular", label: "Regulars", href: `${base}?status=regular`, count: counts.regular ?? 0 },
             { key: "member", label: "Members", href: `${base}?status=member`, count: counts.member ?? 0 },
             { key: "inactive", label: "Inactive", href: `${base}?status=inactive`, count: counts.inactive ?? 0 },
-            { key: "attention", label: "Engagement changed", href: `${base}?view=attention` },
+            { key: "absent", label: "Not seen lately", href: `${base}/absent` },
           ]}
         />
-        {!attentionView && <SearchForm defaultValue={sp.q} placeholder="Search by name, phone or email" hidden={{ status: sp.status, tag: sp.tag }} />}
+        <SearchForm defaultValue={sp.q} placeholder="Search by name, phone or email" hidden={{ status: sp.status, tag: sp.tag }} />
       </div>
       {sp.tag && (
         <p className="mb-3 text-sm text-sand-600">
@@ -92,36 +91,7 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
         </p>
       )}
 
-      {attentionView && absent ? (
-        <Card>
-          <div className="border-b border-sand-100 px-5 py-4 text-sm text-sand-600">
-            These people usually come but haven&apos;t been seen at a service, group or event in {absent.weeks} week{absent.weeks === 1 ? "" : "s"}. This isn&apos;t a judgement — just an
-            invitation to check in.
-          </div>
-          {absent.people.length === 0 ? (
-            <EmptyState
-              icon={<UsersRound />}
-              title="No changes in engagement"
-              description={absent.enoughRecords ? "Everyone who usually comes has been seen recently." : "Take roll-call at services or groups for a few weeks, and anyone who stops coming will show here."}
-            />
-          ) : (
-            <ul className="divide-y divide-sand-100">
-              {absent.people.map((p) => (
-                <li key={p.id}>
-                  <Link href={`${base}/${p.id}`} className="flex items-center gap-3 px-5 py-3.5 hover:bg-sand-50">
-                    <Avatar name={`${p.firstName} ${p.lastName}`} size="sm" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{`${p.firstName} ${p.lastName}`}</span>
-                      <span className="block text-xs text-sand-500">{p.lastSeen ? `Last seen ${formatDate(p.lastSeen)}` : "Not seen recently"} · consider checking in</span>
-                    </span>
-                    <StatusBadge value={p.status} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      ) : result && result.rows.length === 0 ? (
+      {result && result.rows.length === 0 ? (
         <Card>
           {sp.q || sp.status || sp.tag ? (
             <EmptyState icon={<UsersRound />} title="No one matches that search" description="Try a different name, phone number or filter." />

@@ -8,6 +8,7 @@ export const NOTIFICATION_TYPES = [
   { key: "prayer.assigned", label: "Prayer request assigned to me" },
   { key: "care.assigned", label: "Care case assigned to me" },
   { key: "care.escalated", label: "Care case escalated" },
+  { key: "absence.review", label: "Someone I look after hasn't been seen lately" },
   { key: "group.update", label: "Group updates" },
   { key: "discipleship.reminder", label: "Discipleship reminders" },
   { key: "celebrations.today", label: "Birthdays & anniversaries today" },
@@ -36,6 +37,13 @@ export const TASK_OUTCOMES = [
 export type TaskOutcome = (typeof TASK_OUTCOMES)[number]["key"];
 export const outcomeOf = (key: string | null | undefined) => TASK_OUTCOMES.find((o) => o.key === key);
 
+export const ABSENCE_REVIEW_STATUS_LABELS = {
+  open: "To do",
+  reached_out: "Reached out",
+  resolved: "Resolved",
+  dismissed: "Dismissed",
+} as const;
+
 export const STAGE_MILESTONES = ["contacted", "returned", "connected"] as const;
 export type StageMilestone = (typeof STAGE_MILESTONES)[number];
 export const STAGE_MILESTONE_LABELS: Record<StageMilestone, string> = {
@@ -56,6 +64,12 @@ export const DEFAULT_FOLLOW_UP_STAGES: { name: string; isFinal: boolean; milesto
 ];
 
 export const DEFAULT_TEMPLATES = [
+  {
+    key: "missed_you",
+    name: "We've missed you",
+    category: "Care",
+    body: "Hi {{first_name}}, we've missed you at {{church_name}} lately and wanted to say we're thinking of you. How are you doing? If there's anything we can pray about or help with, just reply.",
+  },
   {
     key: "welcome",
     name: "Welcome",

@@ -97,6 +97,7 @@ export const automationTrigger = pgEnum("automation_trigger", ["visitor_created"
 /** What reaching a follow-up stage means, for reports and attention (independent of the stage's name or position). */
 export const stageMilestone = pgEnum("stage_milestone", ["contacted", "returned", "connected"]);
 /** What happened when someone followed up. The first five mean contact was made. */
+export const absenceReviewStatus = pgEnum("absence_review_status", ["open", "reached_out", "resolved", "dismissed"]);
 export const taskOutcome = pgEnum("task_outcome", ["reached", "messaged", "visited", "call_back", "not_interested", "no_answer", "voicemail", "wrong_number"]);
 export const jobStatus = pgEnum("job_status", ["pending", "running", "done", "failed"]);
 export const householdRole = pgEnum("household_role", ["head", "spouse", "child", "other"]);
@@ -462,6 +463,39 @@ export const groupMembers = pgTable(
     joinedAt: ts("joined_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.groupId, t.personId] }), index("group_members_person_idx").on(t.personId)],
+);
+
+/**
+ * Someone who usually comes and hasn't been seen lately, put in front of a
+ * leader to reach out. One review per absence: `lastSeen` (the last day they
+ * came) identifies it, so the weekly scan never opens a second one for the
+ * same absence. Nothing is sent without a person approving it.
+ */
+export const absenceReviews = pgTable(
+  "absence_reviews",
+  {
+    id: id(),
+    organizationId: orgId(),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    lastSeen: date("last_seen").notNull(),
+    status: absenceReviewStatus("status").notNull().default("open"),
+    assignedToId: uuid("assigned_to_id").references(() => users.id, { onDelete: "set null" }),
+    /** Why it was given to them: "group", "leader", "follow_up", "pastor". */
+    assignedBecause: text("assigned_because"),
+    outcome: text("outcome"),
+    messageId: uuid("message_id").references(() => messages.id, { onDelete: "set null" }),
+    resolvedById: uuid("resolved_by_id").references(() => users.id, { onDelete: "set null" }),
+    resolvedAt: ts("resolved_at"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("absence_reviews_person_period_uq").on(t.organizationId, t.personId, t.lastSeen),
+    index("absence_reviews_org_status_idx").on(t.organizationId, t.status),
+    index("absence_reviews_assignee_idx").on(t.assignedToId, t.status),
+  ],
 );
 
 /* ──────────────────────────── Follow-up ──────────────────────────── */

@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, gt, inArray, isNull, lt, ne, notExists, or, 
 import type { Ctx } from "@/server/authz/context";
 import { q } from "@/server/db/sql";
 import {
+  absenceReviews,
   attendance,
   careCases,
   discipleshipParticipants,
@@ -15,7 +16,6 @@ import {
   people,
   prayerRequests,
 } from "@/server/db/schema";
-import { findAbsentPeople } from "./absence";
 import { careVisibility } from "./care";
 import { stageMilestones } from "./followup";
 import { groupVisibility } from "./groups";
@@ -248,19 +248,34 @@ export async function getAttention(ctx: Ctx): Promise<AttentionItem[]> {
       }
     }
 
-    if (ctx.can("people.view")) {
-      // One absence rule everywhere (services/absence.ts).
-      const { people: missed, weeks } = await findAbsentPeople(ctx, tx, 50);
-      if (missed.length) {
+    // Absence reviews (services/absence.ts): leaders who edit people see every open one; everyone else, their own.
+    {
+      const all = ctx.can("people.edit");
+      const open = await tx
+        .select({ id: people.id, firstName: people.firstName, lastName: people.lastName, n: sql<number>`count(*) over ()::int` })
+        .from(absenceReviews)
+        .innerJoin(people, eq(people.id, absenceReviews.personId))
+        .where(
+          and(
+            eq(absenceReviews.organizationId, ctx.orgId),
+            eq(absenceReviews.status, "open"),
+            isNull(people.deletedAt),
+            all ? undefined : eq(absenceReviews.assignedToId, ctx.userId ?? sql`null`),
+          ),
+        )
+        .orderBy(asc(absenceReviews.lastSeen))
+        .limit(4);
+      const n = open[0]?.n ?? 0;
+      if (n > 0) {
         items.push({
           key: "people.absent",
           module: "people",
           tone: "gentle",
-          title: `${missed.length}${missed.length === 50 ? "+" : ""} ${missed.length === 1 ? "person who usually comes hasn't" : "people who usually come haven't"} been seen in ${weeks} week${weeks === 1 ? "" : "s"}`,
-          detail: "Not at a service, group or event lately. A friendly call may be welcome.",
-          href: "/people?view=attention",
-          count: missed.length,
-          people: missed.slice(0, 4).map((p) => ({ id: p.id, name: name(p) })),
+          title: `${n} ${n === 1 ? "person who usually comes hasn't" : "people who usually come haven't"} been seen lately`,
+          detail: all ? "Each has a leader and a drafted message to check. A friendly word may be welcome." : "They're yours to reach. KOIN has drafted a message for you to check.",
+          href: `/people/absent${all ? "?scope=all" : ""}`,
+          count: n,
+          people: open.map((p) => ({ id: p.id, name: name(p) })),
         });
       }
     }

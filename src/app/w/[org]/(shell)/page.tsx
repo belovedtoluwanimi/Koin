@@ -65,7 +65,7 @@ export default async function OverviewPage({ params }: { params: Promise<{ org: 
   const week = [
     fu && { label: "New visitors", value: fu.visitors, href: `${base}/follow-up` },
     fu && { label: "Follow-ups completed", value: fu.completed, href: `${base}/follow-up?view=tasks` },
-    ctx.can("people.view") && { label: "People may need attention", value: peopleAttention, href: `${base}/people?view=attention` },
+    ctx.can("people.view") && { label: "People may need attention", value: peopleAttention, href: `${base}/people/absent` },
     { label: "Prayer requests", value: prayer.recent, href: `${base}/prayer` },
     care && { label: "Open care cases", value: care.open, href: `${base}/care` },
     disc && { label: "Falling behind in discipleship", value: disc.behindCount, href: `${base}/discipleship` },

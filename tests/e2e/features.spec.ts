@@ -70,7 +70,45 @@ test("the not-seen-lately list is reachable from attendance", async ({ page }) =
   await login(page, "admin@gracecity.demo");
   await page.goto("/w/grace-city/attendance");
   await page.getByRole("link", { name: "Not seen lately" }).click();
-  await expect(page).toHaveURL(/view=absent/);
+  await expect(page).toHaveURL(/\/people\/absent$/);
+  await expect(page.getByRole("heading", { name: "Not seen lately" })).toBeVisible();
+  // Old links still land on the new page.
+  await page.goto("/w/grace-city/people?view=attention");
+  await expect(page).toHaveURL(/\/people\/absent$/);
+});
+
+test("absence review: a leader checks the drafted message, then resolves the review", async ({ page }) => {
+  await login(page, "admin@gracecity.demo");
+  const first = `Missed${String(Date.now()).slice(-6)}`;
+  const id = await db(async (sql) => {
+    const [org] = await sql`select id from organizations where slug = 'grace-city'`;
+    const [me] = await sql`select id from users where email = 'admin@gracecity.demo'`;
+    const [p] = await sql`insert into people (organization_id, first_name, last_name, email, phone, status) values (${org!.id}, ${first}, 'Away', ${`${first.toLowerCase()}@example.test`}, '+234 803 000 4321', 'member') returning id`;
+    await sql`insert into absence_reviews (organization_id, person_id, last_seen, assigned_to_id, assigned_because) values (${org!.id}, ${p!.id}, current_date - 30, ${me!.id}, 'pastor')`;
+    return p!.id as string;
+  });
+  await page.goto("/w/grace-city/people/absent");
+  const card = page.getByRole("listitem", { name: `${first} Away` });
+  await card.getByRole("button", { name: `Message ${first}` }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Message")).toHaveValue(new RegExp(`^Hi ${first}, we've missed you at `));
+  // Not opted in to WhatsApp, so email is chosen; switching to WhatsApp shows why it can't be used.
+  await expect(dialog.getByLabel("Send by")).toHaveValue("email");
+  await expect(dialog.getByRole("button", { name: "Approve and send" })).toBeEnabled();
+  await dialog.getByLabel("Send by").selectOption("whatsapp");
+  await expect(dialog.getByTestId("absence-consent")).toContainText("hasn't agreed");
+  await expect(dialog.getByRole("button", { name: "Approve and send" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  await card.getByRole("button", { name: "Resolve" }).click();
+  await page.getByRole("dialog").getByLabel("Note").fill("Travelling for work");
+  await page.getByRole("dialog").getByRole("button", { name: "Resolve" }).click();
+  await expect(page.getByText("Resolved.").first()).toBeVisible();
+  await page.goto("/w/grace-city/people/absent?scope=closed");
+  await expect(page.getByRole("listitem", { name: `${first} Away` }).getByText("“Travelling for work”")).toBeVisible();
+  await page.goto(`/w/grace-city/people/${id}`);
+  await expect(page.getByText("Absence review resolved — Travelling for work")).toBeVisible();
+  await db((sql) => sql`delete from people where id = ${id}`);
 });
 
 test("public event registration creates a visitor and shows on the event", async ({ page, browser }) => {
