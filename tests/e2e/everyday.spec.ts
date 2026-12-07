@@ -125,11 +125,11 @@ test("the sample people file imports with every column, placing people in their 
 
 test("class times are entered and shown in the church's time zone", async ({ page }) => {
   await db((sql) => sql`update organizations set timezone = 'America/New_York' where slug = 'grace-city'`);
+  const title = `Evening class ${stamp()}`;
   try {
     await login(page, "admin@gracecity.demo");
     await page.goto("/w/grace-city/discipleship");
     await page.locator('a[href^="/w/grace-city/discipleship/"]').filter({ hasNotText: /new/i }).first().click();
-    const title = `Evening class ${stamp()}`;
     await page.getByRole("button", { name: "Schedule class" }).click();
     await page.getByRole("dialog").getByLabel("Class title").fill(title);
     await page.getByRole("dialog").getByLabel("When").fill("2027-01-14T18:30");
@@ -142,6 +142,8 @@ test("class times are entered and shown in the church's time zone", async ({ pag
     await expect(page.getByText(title).locator("xpath=..")).toContainText("18:30");
   } finally {
     await db((sql) => sql`update organizations set timezone = 'Africa/Lagos' where slug = 'grace-city'`);
+    // The pathway lists ten upcoming classes; don't let old runs crowd this one out.
+    await db((sql) => sql`delete from discipleship_sessions where title like 'Evening class %'`);
   }
 });
 

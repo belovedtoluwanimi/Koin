@@ -13,7 +13,7 @@ import * as fu from "@/server/services/followup";
 import * as msg from "@/server/services/messaging";
 import * as peopleSvc from "@/server/services/people";
 import * as prayer from "@/server/services/prayer";
-import { reportsOverview } from "@/server/services/reports";
+import { reportsOverview, resolvePeriod } from "@/server/services/reports";
 import { searchAll } from "@/server/services/search";
 import { makeChurch, type TestChurch } from "../support/factory";
 
@@ -168,8 +168,8 @@ describe("prayer privacy", () => {
     expect((await prayer.getPrayer(C.owner, priv.id)).status).toBe("answered");
     // Non-assigned team members can't steward requests
     await expect(prayer.markAnswered(team, teamR.id, "")).rejects.toBeInstanceOf(ForbiddenError);
-    const stats = await reportsOverview(C.owner);
-    expect((stats.sections.prayer as { answeredInPeriod: number }).answeredInPeriod).toBeGreaterThanOrEqual(1);
+    const stats = await reportsOverview(C.owner, await resolvePeriod(C.owner, {}));
+    expect(stats.prayer!.answeredInPeriod).toBeGreaterThanOrEqual(1);
   });
 });
 

@@ -119,7 +119,7 @@ export const GUIDE: GuideGroup[] = [
           { title: "Act on escalations", detail: "When a follow-up is still not done some hours after it was due (48 by default; change it in Church settings), KOIN tells you and lists it under the Escalated tab and on your dashboard. Reassign it or check in with the team member." },
           { title: "Write call scripts", detail: "Church settings → Call scripts: what to say at each stage. Your team sees it on their call list, with the person's name filled in." },
           { title: "Move people along the journey", detail: "Open a person and use the journey steps on their profile, or complete a task with “Move their journey to the next stage” ticked." },
-          { title: "Check your results", detail: "The Team tab shows each team member's journeys, open and overdue tasks, and how their follow-ups went over the last 30 days. Reports shows visitors per week, response rate, return rate and how many became connected." },
+          { title: "Check your results", detail: "The Team tab shows each team member's journeys, open and overdue tasks, and how their follow-ups went over the last 30 days. Reports shows visitors per week, how many were contacted, the return rate (first-time visitors who came back within four weeks) and the results for each team member." },
         ],
         tips: ["Meet your team weekly and look at the Team tab together.", "Switch on “Welcome every new visitor” in Administration → Automations so every visitor hears from you the same day."],
       },
@@ -192,7 +192,7 @@ export const GUIDE: GuideGroup[] = [
           { title: "Open any person", detail: "A profile shows their follow-up journey, Sunday school class and house fellowship, household, giving (if you can see it), care, prayer and every activity." },
           { title: "Post announcements", detail: "See Announcements below." },
           { title: "Check on people not seen lately", detail: "People → “Not seen lately” lists everyone who usually comes but hasn't been seen for a few weeks. Each person goes to their group leader, else their own leader or follow-up person, else a pastor. Use “All open” and “Unassigned” to check nobody is left out, tick people to give them to someone, and “Resolve” or “Dismiss” with a note when it's handled. People who come back are resolved automatically." },
-          { title: "Use Reports in leaders' meetings", detail: "Pick 7, 30 or 90 days to see trends in follow-up, people, discipleship, care and prayer." },
+          { title: "Use Reports in leaders' meetings", detail: "Pick 7, 30 or 90 days, 12 months, or your own dates. You see trends in follow-up, people, discipleship, care and prayer, then breakdowns by service, group, follow-up worker and absence review. Each section downloads as a CSV file for a spreadsheet." },
         ],
       },
       {

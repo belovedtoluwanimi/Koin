@@ -1,10 +1,9 @@
 /** Follow-up stage milestones: reports and status changes keep working when a church edits its journey. */
 import { describe, expect, it } from "vitest";
 import * as fu from "@/server/services/followup";
-import { reportsOverview } from "@/server/services/reports";
+import { reportsOverview, resolvePeriod } from "@/server/services/reports";
 import { makeChurch } from "../support/factory";
 
-type FollowUpReport = { returnRate: number | null; returnStage: string | null; connectionRate: number | null };
 
 describe("stage milestones", () => {
   it("new churches start with first contact, came back and connected marked", async () => {
@@ -31,9 +30,9 @@ describe("stage milestones", () => {
 
     const v = await fu.createVisitor(C.owner, { firstName: "Funmi", phone: "+234 803 800 0001" });
     await fu.moveStage(C.owner, v.followUpId, moved.id);
-    const report = (await reportsOverview(C.owner, 30)).sections.followup as FollowUpReport;
+    const report = (await reportsOverview(C.owner, await resolvePeriod(C.owner, {}))).followup!;
     expect(report.returnStage).toBe("Came back to church");
-    expect(report.returnRate).toBe(100);
+    expect(report.returnedStageRate).toBe(100);
     expect(report.connectionRate).toBe(0);
   });
 
@@ -47,8 +46,8 @@ describe("stage milestones", () => {
     await fu.saveStages(C.owner, rows); // clear every milestone
     expect((await fu.listStages(C.owner)).some((x) => x.milestone)).toBe(false);
     await fu.createVisitor(C.owner, { firstName: "Blank", phone: "+234 803 800 0002" });
-    const report = (await reportsOverview(C.owner, 30)).sections.followup as FollowUpReport;
-    expect(report.returnRate).toBeNull();
+    const report = (await reportsOverview(C.owner, await resolvePeriod(C.owner, {}))).followup!;
+    expect(report.returnedStageRate).toBeNull();
     expect(report.returnStage).toBeNull();
   });
 
