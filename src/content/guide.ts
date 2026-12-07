@@ -309,6 +309,7 @@ export const GUIDE: GuideGroup[] = [
         steps: [
           { title: "Add your services once", detail: "Attendance → “Add service”: name, day and start time (for example “First Service, Sunday, 8:00”)." },
           { title: "Take the roll-call", detail: "Tap the service under “Take attendance”. Type a name or phone number and tap people to mark them present." },
+          { title: "Let people check themselves in", detail: "On the service, press “Open self check-in” and put the QR code on the screen or at the door (or “Download QR” to print it). Members type their phone number; a family sharing one number ticks who's here. First-timers fill in a short form and their follow-up starts. It closes at midnight, or press “Close check-in” sooner. Public forms must be turned on in Settings." },
           { title: "Or record a headcount", detail: "Men, women, children and first-timers, then “Save headcount”." },
           { title: "See who's missing", detail: "“Not seen lately” lists people who usually come but haven't been at a service, group or event for a few weeks. Each one goes to a leader with a message drafted to check and send." },
         ],

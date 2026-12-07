@@ -195,7 +195,7 @@ export async function rollCallRoster(ctx: Ctx) {
   );
 }
 
-async function markPresent(tx: Tx, ctx: Ctx, occ: { id: string; date: string; serviceName: string }, personIds: string[]) {
+export async function markPresent(tx: Tx, ctx: Ctx, occ: { id: string; date: string; serviceName: string }, personIds: string[]) {
   if (personIds.length === 0) return [];
   const inserted = await tx
     .insert(attendance)

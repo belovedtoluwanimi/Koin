@@ -1,7 +1,9 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import QRCode from "qrcode";
 import { AccessDenied } from "@/components/app/access-denied";
+import { CheckinCard } from "@/components/attendance/checkin-card";
 import { HeadcountForm, MarkGroupForm } from "@/components/attendance/attendance-forms";
 import { RollCall } from "@/components/attendance/roll-call";
 import { Avatar, Card, CardHeader, PageHeader } from "@/components/ui/primitives";
@@ -9,6 +11,8 @@ import { formatDate, plural } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
 import { NotFoundError } from "@/server/errors";
 import { getOccurrence, occurrenceTotal, rollCallGroups, rollCallRoster } from "@/server/services/attendance";
+import { checkinStatus } from "@/server/services/checkin";
+import { appUrl } from "@/server/email";
 import { displayName } from "@/server/services/people";
 
 export const metadata = { title: "Roll-call" };
@@ -25,7 +29,9 @@ export default async function OccurrencePage({ params }: { params: Promise<{ org
     throw e;
   }
   const canRecord = ctx.can("attendance.record");
-  const [roster, groups] = canRecord ? await Promise.all([rollCallRoster(ctx), rollCallGroups(ctx)]) : [[], []];
+  const [roster, groups, checkin] = canRecord ? await Promise.all([rollCallRoster(ctx), rollCallGroups(ctx), checkinStatus(ctx, occ.id)]) : [[], [], null];
+  const checkinUrl = checkin?.token ? appUrl(`/c/${org}/checkin/${checkin.token}`) : null;
+  const checkinQr = checkinUrl ? await QRCode.toString(checkinUrl, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#0f1412", light: "#ffffff" } }) : null;
   const headcount = occ.men + occ.women + occ.children;
   const total = occurrenceTotal({ ...occ, marked: occ.present.length });
 
@@ -103,6 +109,14 @@ export default async function OccurrencePage({ params }: { params: Promise<{ org
               )}
             </div>
           </Card>
+          {checkin && (
+            <Card>
+              <CardHeader title="Self check-in" description="People scan a QR code and check themselves in." />
+              <div className="px-5 pb-5">
+                <CheckinCard slug={org} occurrenceId={occ.id} isOpen={checkin.open} url={checkinUrl} svg={checkinQr} selfCount={checkin.selfCount} isPast={checkin.isPast} />
+              </div>
+            </Card>
+          )}
           {canRecord && (
             <Card>
               <CardHeader title="Mark a whole group" description="E.g. the choir or ushering team who served today." />

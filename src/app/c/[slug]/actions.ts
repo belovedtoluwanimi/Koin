@@ -13,6 +13,7 @@ import { createVisitor } from "@/server/services/followup";
 import { findPublicOrganization } from "@/server/services/organizations";
 import { phoneSchema } from "@/server/services/people";
 import { createPrayer } from "@/server/services/prayer";
+import * as checkin from "@/server/services/checkin";
 
 const MIN_FILL_MS = 3000;
 
@@ -187,5 +188,41 @@ export async function submitPrayerRequest(_: ActionState, fd: FormData): Promise
       ),
     );
     return { message: "Thank you", data };
+  });
+}
+
+/* ─────────────────────────── Self check-in ─────────────────────────── */
+
+async function checkinGuard(fd: FormData) {
+  const slug = str(fd, "slug");
+  const org = await findPublicOrganization(slug);
+  if (!org || !org.formsEnabled) throw new NotFoundError("Check-in isn't available.");
+  const { ip } = await clientInfo();
+  // Families check in together on one phone, so this is looser than the other forms.
+  await rateLimit(`checkin:${org.slug}:${ip}`, 40, 3600);
+  return { org, token: str(fd, "token") };
+}
+
+export async function checkinPhoneAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const { org, token } = await checkinGuard(fd);
+    const phone = str(fd, "phone");
+    const ids = fd.getAll("personId").filter((v): v is string => typeof v === "string");
+    const r = ids.length || str(fd, "step") === "choose" ? await checkin.checkInPeople(org.id, token, phone, ids) : await checkin.checkInByPhone(org.id, token, phone);
+    return { data: { ...r, phone } };
+  });
+}
+
+export async function checkinFirstTimeAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const { org, token } = await checkinGuard(fd);
+    const r = await checkin.checkInFirstTimer(org.id, token, {
+      firstName: str(fd, "firstName"),
+      lastName: str(fd, "lastName"),
+      phone: str(fd, "phone"),
+      email: str(fd, "email"),
+      whatsappOptIn: bool(fd, "whatsappOptIn"),
+    });
+    return { data: r };
   });
 }

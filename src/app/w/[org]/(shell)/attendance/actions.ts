@@ -5,6 +5,7 @@ import type { ActionState } from "@/components/ui/form";
 import { act, bool, str } from "@/server/action";
 import { requireOrg } from "@/server/authz/context";
 import * as att from "@/server/services/attendance";
+import * as checkin from "@/server/services/checkin";
 
 const refresh = (slug: string, id?: string) => {
   revalidatePath(`/w/${slug}/attendance`);
@@ -72,6 +73,21 @@ export async function headcountAction(slug: string, occurrenceId: string, _: Act
       notes: str(fd, "notes"),
     });
     return `Headcount saved — ${total.toLocaleString()} in total.`;
+  });
+  refresh(slug, occurrenceId);
+  return res;
+}
+
+/** Self check-in by QR code: open it for the day, or close it early. */
+export async function setCheckinAction(slug: string, occurrenceId: string, open: boolean): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "attendance.record");
+    if (open) {
+      await checkin.openCheckin(ctx, occurrenceId);
+      return "Self check-in is open until the end of the day.";
+    }
+    await checkin.closeCheckin(ctx, occurrenceId);
+    return "Self check-in closed. The QR code no longer works.";
   });
   refresh(slug, occurrenceId);
   return res;

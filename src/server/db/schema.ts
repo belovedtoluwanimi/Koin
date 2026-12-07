@@ -1210,12 +1210,16 @@ export const serviceOccurrences = pgTable(
     women: integer("women").notNull().default(0),
     children: integer("children").notNull().default(0),
     firstTimers: integer("first_timers").notNull().default(0),
+    /** Self check-in: the secret in the QR link, and when check-in closes. */
+    checkinToken: text("checkin_token"),
+    checkinUntil: ts("checkin_until"),
     notes: text("notes"),
     recordedById: uuid("recorded_by_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
+    uniqueIndex("service_occurrences_checkin_token_uq").on(t.checkinToken),
     uniqueIndex("service_occurrences_service_date_uq").on(t.serviceId, t.date),
     index("service_occurrences_org_date_idx").on(t.organizationId, t.date),
   ],

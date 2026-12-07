@@ -155,6 +155,13 @@
       "when": 1796656624692,
       "tag": "0021_attention_dismissals",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796662159825,
+      "tag": "0022_self_checkin",
+      "breakpoints": true
     }
   ]
 }
