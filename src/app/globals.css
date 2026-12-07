@@ -188,6 +188,8 @@ html.dark {
 
 @layer base {
   html {
+    /* Tell the browser the page is light (html.dark switches it), so native controls and dropdown lists match. */
+    color-scheme: light;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -199,6 +201,23 @@ html.dark {
   }
   ::selection {
     background: var(--color-emerald-100);
+  }
+  /*
+   * Dropdown lists are drawn by the operating system. Give every option the
+   * page's own colours, so the text is never light-on-grey (seen on Windows and
+   * in dark mode). The chosen option uses the brand green.
+   */
+  select option,
+  select optgroup {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+  }
+  select option:checked {
+    background-color: var(--color-emerald-100);
+    color: var(--color-ink);
+  }
+  select option:disabled {
+    color: var(--color-sand-400);
   }
   :focus-visible {
     outline: 2px solid var(--color-emerald-500);
