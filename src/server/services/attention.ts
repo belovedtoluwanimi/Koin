@@ -18,6 +18,7 @@ import {
 } from "@/server/db/schema";
 import { careVisibility } from "./care";
 import { stageMilestones } from "./followup";
+import { reportGaps } from "./group-reports";
 import { groupVisibility } from "./groups";
 import { prayerVisibility } from "./prayer";
 
@@ -278,6 +279,33 @@ export async function getAttention(ctx: Ctx): Promise<AttentionItem[]> {
           people: open.map((p) => ({ id: p.id, name: name(p) })),
         });
       }
+    }
+
+    // Weekly group reports (services/group-reports.ts).
+    const gaps = await reportGaps(ctx, tx);
+    for (const g of gaps.mine) {
+      items.push({
+        key: `groups.report.${g.id}`,
+        module: "groups",
+        tone: "soon",
+        title: `Send your report for ${g.name}`,
+        detail: "Who came, any visitors and prayer points. It takes about two minutes.",
+        href: `/groups/${g.id}/report`,
+        count: 1,
+        people: [],
+      });
+    }
+    if (gaps.late > 0) {
+      items.push({
+        key: "groups.reports.late",
+        module: "groups",
+        tone: "gentle",
+        title: `${gaps.late} group${gaps.late === 1 ? " hasn't" : "s haven't"} sent this week's report`,
+        detail: "Send their leaders a reminder from Weekly reports.",
+        href: "/groups/reports",
+        count: gaps.late,
+        people: [],
+      });
     }
 
     const gv = groupVisibility(ctx);

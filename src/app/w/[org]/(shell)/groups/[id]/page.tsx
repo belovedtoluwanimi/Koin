@@ -1,4 +1,4 @@
-import { ChevronLeft, MessageCircle, Users } from "lucide-react";
+import { ChevronLeft, ClipboardList, MessageCircle, Users } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/app/access-denied";
@@ -9,7 +9,10 @@ import { cn, formatDate, plural } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
 import { NotFoundError } from "@/server/errors";
 import { label } from "@/lib/constants";
+import { listGroupReports } from "@/server/services/group-reports";
 import { getGroup, kindOptions } from "@/server/services/groups";
+import { Button } from "@/components/ui/button";
+import { formatDayMonth } from "@/lib/dates";
 import { listAssignableTeam } from "@/server/services/people";
 
 export default async function GroupPage({ params }: { params: Promise<{ org: string; id: string }> }) {
@@ -23,7 +26,7 @@ export default async function GroupPage({ params }: { params: Promise<{ org: str
     if (e instanceof NotFoundError) notFound();
     throw e;
   }
-  const team = data.canLead ? await listAssignableTeam(ctx) : [];
+  const [team, reports] = await Promise.all([data.canLead ? listAssignableTeam(ctx) : [], listGroupReports(ctx, id)]);
   const { group: g, members, meetings } = data;
   const profile = ctx.can("people.view");
 
@@ -41,6 +44,11 @@ export default async function GroupPage({ params }: { params: Promise<{ org: str
             <>
               <EditGroupButton slug={org} id={id} team={team} defaults={g} canChangeLeaders={data.canChangeLeaders} kinds={kindOptions(ctx, g.kind)} />
               {profile && <AddMembersButton slug={org} id={id} />}
+              <Button asChild>
+                <Link href={`/w/${org}/groups/${id}/report`}>
+                  <ClipboardList /> Weekly report
+                </Link>
+              </Button>
               {members.length > 0 && <AttendanceButton slug={org} id={id} members={members} />}
             </>
           ) : null
@@ -96,6 +104,27 @@ export default async function GroupPage({ params }: { params: Promise<{ org: str
                 <dd>{data.assistantName ?? "—"}</dd>
               </div>
             </dl>
+          </Card>
+          <Card>
+            <CardHeader title="Weekly reports" />
+            {reports.length === 0 ? (
+              <p className="px-5 pb-5 text-sm text-sand-500">No reports sent yet.</p>
+            ) : (
+              <ul className="flex flex-col gap-2.5 px-5 pb-5">
+                {reports.map((r) => (
+                  <li key={r.id} className="flex items-center justify-between gap-3 text-sm">
+                    {data.canLead ? (
+                      <Link href={`/w/${org}/groups/${id}/report?date=${r.meetingDate}`} className="hover:underline">
+                        {formatDayMonth(r.meetingDate)}
+                      </Link>
+                    ) : (
+                      <span>{formatDayMonth(r.meetingDate)}</span>
+                    )}
+                    <span className="text-sand-500 tabular">{r.met ? `${r.present} present · ${plural(r.visitors.length, "visitor")}` : "Didn't meet"}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
           <Card>
             <CardHeader title="Recent meetings" />

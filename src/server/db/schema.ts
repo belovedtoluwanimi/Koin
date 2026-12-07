@@ -450,6 +450,44 @@ export const groups = pgTable(
   (t) => [index("groups_org_idx").on(t.organizationId, t.name), index("groups_leader_idx").on(t.leaderId), index("groups_org_kind_idx").on(t.organizationId, t.kind)],
 );
 
+/** A visitor named in a group report: created as a visitor with follow-up when the report is sent. */
+export type ReportVisitor = { name: string; phone: string | null; personId: string | null };
+
+/**
+ * The leader's weekly report for one meeting of a group (house fellowship,
+ * cell, class). One per group per meeting date; sending it again updates it.
+ * Who came is stored as group attendance; `present` is the count at the time.
+ */
+export const groupReports = pgTable(
+  "group_reports",
+  {
+    id: id(),
+    organizationId: orgId(),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    meetingDate: date("meeting_date").notNull(),
+    /** False when the meeting didn't hold (the reason goes in notes). */
+    met: boolean("met").notNull().default(true),
+    present: integer("present").notNull().default(0),
+    visitors: jsonb("visitors").$type<ReportVisitor[]>().notNull().default([]),
+    testimonies: text("testimonies"),
+    prayerPoints: text("prayer_points"),
+    /** Offering in the church currency's minor unit (kobo), if one was taken. */
+    offeringMinor: bigint("offering_minor", { mode: "number" }),
+    offeringConfirmedAt: ts("offering_confirmed_at"),
+    offeringConfirmedById: uuid("offering_confirmed_by_id").references(() => users.id, { onDelete: "set null" }),
+    notes: text("notes"),
+    /** Something the coordinator should know or act on. */
+    needsAttention: text("needs_attention"),
+    submittedById: uuid("submitted_by_id").references(() => users.id, { onDelete: "set null" }),
+    submittedAt: ts("submitted_at").notNull().defaultNow(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("group_reports_group_date_uq").on(t.groupId, t.meetingDate), index("group_reports_org_date_idx").on(t.organizationId, t.meetingDate)],
+);
+
 export const groupMembers = pgTable(
   "group_members",
   {

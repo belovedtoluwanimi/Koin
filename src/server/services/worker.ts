@@ -6,6 +6,7 @@ import { automations, organizations, users, type AutomationStep } from "@/server
 import { appUrl, sendEmail } from "@/server/email";
 import { scanAbsences } from "./absence";
 import { notifyTodaysCelebrations } from "./celebrations";
+import { sendReportReminders } from "./group-reports";
 import { runStep, processEscalations, processOverdueTasks } from "./followup";
 import { claimDueJobs, finishJob } from "./jobs";
 import { deliverMessage } from "./messaging";
@@ -61,13 +62,15 @@ export async function runPeriodicChecks() {
   let celebrations = 0;
   let escalated = 0;
   let absences = 0;
+  let reportReminders = 0;
   for (const o of orgs) {
     overdue += await processOverdueTasks(systemCtx(o.id));
     escalated += await processEscalations(systemCtx(o.id));
     celebrations += await notifyTodaysCelebrations(systemCtx(o.id));
     absences += (await scanAbsences(systemCtx(o.id))).opened;
+    reportReminders += await sendReportReminders(systemCtx(o.id));
   }
-  return { organizations: orgs.length, overdueNotified: overdue, escalated, celebrationsNotified: celebrations, absenceReviewsOpened: absences };
+  return { organizations: orgs.length, overdueNotified: overdue, escalated, celebrationsNotified: celebrations, absenceReviewsOpened: absences, reportReminders };
 }
 
 /** Escalates late follow-ups in every church. Cheap, so the frequent job endpoint runs it too. */

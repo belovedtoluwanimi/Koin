@@ -5,6 +5,7 @@ import type { ActionState } from "@/components/ui/form";
 import { act, bool, list, str } from "@/server/action";
 import { requireOrg } from "@/server/authz/context";
 import { ValidationError } from "@/server/errors";
+import * as reports from "@/server/services/group-reports";
 import * as groups from "@/server/services/groups";
 
 const refresh = (slug: string, id?: string) => {
@@ -81,4 +82,45 @@ export async function placeAction(slug: string, _: ActionState, fd: FormData): P
   revalidatePath(`/w/${slug}/people`, "layout");
   revalidatePath(`/w/${slug}`, "layout");
   return res;
+}
+
+export async function submitReportAction(slug: string, id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const ctx = await requireOrg(slug);
+    const names = fd.getAll("visitorName").map(String);
+    const phones = fd.getAll("visitorPhone").map(String);
+    const r = await reports.submitGroupReport(ctx, id, {
+      meetingDate: str(fd, "meetingDate"),
+      met: str(fd, "met") !== "no",
+      presentIds: list(fd, "present"),
+      visitors: names.map((name, i) => ({ name: name.trim(), phone: phones[i]?.trim() || null })).filter((v) => v.name),
+      testimonies: str(fd, "testimonies"),
+      prayerPoints: str(fd, "prayerPoints"),
+      offering: str(fd, "offering"),
+      notes: str(fd, "notes"),
+      needsAttention: str(fd, "needsAttention"),
+    });
+    refresh(slug, id);
+    revalidatePath(`/w/${slug}/groups/reports`);
+    return r.newVisitors
+      ? `Report sent. ${r.newVisitors === 1 ? "The visitor is" : `${r.newVisitors} visitors are`} now in follow-up. Thank you!`
+      : "Report sent. Thank you!";
+  });
+}
+
+export async function nudgeLeaderAction(slug: string, id: string): Promise<ActionState> {
+  return act(async () => {
+    const ctx = await requireOrg(slug);
+    const name = await reports.nudgeLeader(ctx, id);
+    return `Reminder sent to the leader of ${name}.`;
+  });
+}
+
+export async function confirmOfferingAction(slug: string, reportId: string): Promise<ActionState> {
+  return act(async () => {
+    const ctx = await requireOrg(slug, "giving.manage");
+    await reports.confirmOffering(ctx, reportId);
+    revalidatePath(`/w/${slug}/groups/reports`);
+    return "Offering confirmed.";
+  });
 }

@@ -162,6 +162,7 @@ export const GUIDE: GuideGroup[] = [
           { title: "Create fellowships by area", detail: "Groups → “New group”. Name it (for example “Lekki Phase 1 House Fellowship”), and put the area in “Area / address”. Choose its Leader. Press “Create group”." },
           { title: "Place everyone by area", detail: "Groups → Placement. When people's area matches a fellowship, KOIN shows “Suggested: …”. Press “Place everyone by area” to place them all in one go." },
           { title: "Place the rest", detail: "Choose a fellowship next to each remaining name, or tick several and use “Place selected”." },
+          { title: "Check the weekly reports", detail: "Groups → “Weekly reports” shows every fellowship for the week: Reported, Late or Missing. Press “Remind” to nudge a leader who hasn't reported. Use the arrows to look at earlier weeks. When a leader writes something under “Anything your coordinator should know?”, you're told straight away." },
           { title: "Ask for the area", detail: "The connect card asks “Area you live in”. For members already in KOIN, add it in their profile under “City / area”." },
         ],
       },
@@ -173,7 +174,8 @@ export const GUIDE: GuideGroup[] = [
         intro: "You see only the class, fellowship or group you lead.",
         steps: [
           { title: "Open Groups and your class or fellowship", detail: "You'll see your members, how often each has come in the last eight weeks, and anyone who may be drifting." },
-          { title: "Take attendance after every meeting", detail: "Press “Take attendance”, check the date, tick who came and press “Save attendance”." },
+          { title: "Send your weekly report after every meeting", detail: "Open your group and press “Weekly report”. Tick who came, add any visitors with their phone number, testimonies, prayer points and the offering if you took one, then press “Send report”. It takes about two minutes. Visitors go straight to the follow-up team. If you lose your connection, what you typed is kept on your phone until you send it." },
+          { title: "No meeting this week?", detail: "In the report, choose “No meeting” and say why. KOIN reminds you the day after your meeting day if no report has arrived." },
           { title: "Stay in touch", detail: "Tap the WhatsApp icon next to a member to message them." },
           { title: "When a member stops coming", detail: "KOIN tells you when someone in your group hasn't been seen for a few weeks, and the Overview shows them under “Attention needed”. Open it to see a message drafted for you. Check it, change anything you like, and press “Approve and send”. Nothing is sent until you do. If you called or visited instead, press “Reached out” and add a note." },
           { title: "New members", detail: "Your superintendent or coordinator adds and moves members, so tell them about anyone new." },

@@ -127,6 +127,13 @@
       "when": 1796642529974,
       "tag": "0017_absence_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796646031335,
+      "tag": "0018_group_reports",
+      "breakpoints": true
     }
   ]
 }

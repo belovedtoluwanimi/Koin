@@ -42,6 +42,9 @@ export default async function GroupsPage({ params }: { params: Promise<{ org: st
         }
         actions={
           <>
+            <Button asChild variant="secondary">
+              <Link href={`/w/${org}/groups/reports`}>Weekly reports</Link>
+            </Button>
             {canPlace && (
               <Button asChild variant="secondary">
                 <Link href={`/w/${org}/groups/placement`}>Placement</Link>

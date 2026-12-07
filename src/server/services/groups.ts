@@ -85,7 +85,7 @@ export async function listGroups(ctx: Ctx) {
   );
 }
 
-async function loadGroup(tx: Tx, ctx: Ctx, id: string) {
+export async function loadGroup(tx: Tx, ctx: Ctx, id: string) {
   if (!z.uuid().safeParse(id).success) throw new NotFoundError("We couldn't find that group.");
   const [g] = await tx
     .select()
@@ -97,7 +97,7 @@ async function loadGroup(tx: Tx, ctx: Ctx, id: string) {
 }
 
 /** Leaders of a group (and overseers of its kind) may manage its members and attendance. */
-function canLead(ctx: Ctx, g: { kind: string; leaderId: string | null; assistantLeaderId: string | null }) {
+export function canLead(ctx: Ctx, g: { kind: string; leaderId: string | null; assistantLeaderId: string | null }) {
   return oversees(ctx, g.kind) || (!!ctx.userId && (g.leaderId === ctx.userId || g.assistantLeaderId === ctx.userId));
 }
 
@@ -232,36 +232,41 @@ export async function recordGroupAttendance(ctx: Ctx, groupId: string, date: str
   return ctx.run(async (tx) => {
     const g = await loadGroup(tx, ctx, groupId);
     if (!canLead(ctx, g)) throw new ForbiddenError();
-    const members = await tx.select({ id: groupMembers.personId }).from(groupMembers).where(eq(groupMembers.groupId, g.id));
-    const memberSet = new Set(members.map((m) => m.id));
-    const present = presentIds.filter((p) => memberSet.has(p));
-    // Re-recording a meeting replaces it — including the timeline entries it created.
-    const meetingAt = new Date(`${date}T18:00:00Z`);
-    await tx.delete(attendance).where(and(eq(attendance.groupId, g.id), eq(attendance.date, date)));
-    await tx
-      .delete(activities)
-      .where(
-        and(
-          eq(activities.organizationId, ctx.orgId),
-          eq(activities.type, "group.attended"),
-          eq(activities.resourceId, g.id),
-          eq(activities.occurredAt, meetingAt),
-        ),
-      );
-    const n = await recordAttendance(ctx, { personIds: present, date, kind: "group", groupId: g.id }, tx);
-    for (const pid of present.slice(0, 200)) {
-      await recordActivity(tx, ctx, {
-        personId: pid,
-        type: "group.attended",
-        summary: `Attended ${g.name}`,
-        permission: "people.view",
-        resourceType: "group",
-        resourceId: g.id,
-        occurredAt: meetingAt,
-      });
-    }
-    return n;
+    return writeGroupAttendance(ctx, tx, g, date, presentIds);
   });
+}
+
+/** Replaces who came to one meeting (members only), with timeline entries. The caller checks access. */
+export async function writeGroupAttendance(ctx: Ctx, tx: Tx, g: { id: string; name: string }, date: string, presentIds: string[]) {
+  const members = await tx.select({ id: groupMembers.personId }).from(groupMembers).where(eq(groupMembers.groupId, g.id));
+  const memberSet = new Set(members.map((m) => m.id));
+  const present = presentIds.filter((p) => memberSet.has(p));
+  // Re-recording a meeting replaces it — including the timeline entries it created.
+  const meetingAt = new Date(`${date}T18:00:00Z`);
+  await tx.delete(attendance).where(and(eq(attendance.groupId, g.id), eq(attendance.date, date)));
+  await tx
+    .delete(activities)
+    .where(
+      and(
+        eq(activities.organizationId, ctx.orgId),
+        eq(activities.type, "group.attended"),
+        eq(activities.resourceId, g.id),
+        eq(activities.occurredAt, meetingAt),
+      ),
+    );
+  const n = await recordAttendance(ctx, { personIds: present, date, kind: "group", groupId: g.id }, tx);
+  for (const pid of present.slice(0, 200)) {
+    await recordActivity(tx, ctx, {
+      personId: pid,
+      type: "group.attended",
+      summary: `Attended ${g.name}`,
+      permission: "people.view",
+      resourceType: "group",
+      resourceId: g.id,
+      occurredAt: meetingAt,
+    });
+  }
+  return n;
 }
 
 export async function groupParticipation(ctx: Ctx) {

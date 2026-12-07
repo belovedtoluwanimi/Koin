@@ -10,6 +10,7 @@ export const NOTIFICATION_TYPES = [
   { key: "care.escalated", label: "Care case escalated" },
   { key: "absence.review", label: "Someone I look after hasn't been seen lately" },
   { key: "group.update", label: "Group updates" },
+  { key: "group.report", label: "Weekly group report reminders" },
   { key: "discipleship.reminder", label: "Discipleship reminders" },
   { key: "celebrations.today", label: "Birthdays & anniversaries today" },
   { key: "announcement", label: "Church announcements" },
