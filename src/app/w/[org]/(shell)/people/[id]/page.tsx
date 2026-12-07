@@ -240,7 +240,16 @@ export default async function PersonPage({ params }: { params: Promise<{ org: st
             </dl>
             {(person.phone || person.email || person.ministries.length > 0) && (
               <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-sand-100 px-5 py-4 text-[13px] text-sand-600">
-                {person.phone && <span>{person.phone}</span>}
+                {person.phone && (
+                  <span>
+                    {person.phone}
+                    {person.phoneFlaggedAt && (
+                      <span className="ml-2 text-amber-800" data-testid="phone-flag">
+                        Reported as a wrong number ({formatDate(person.phoneFlaggedAt)})
+                      </span>
+                    )}
+                  </span>
+                )}
                 {person.email && <span>{person.email}</span>}
                 {person.ministries.length > 0 && <span>Serves in {person.ministries.join(", ")}</span>}
                 {person.whatsappOptOutAt ? (

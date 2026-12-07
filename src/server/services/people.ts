@@ -268,7 +268,8 @@ export async function updatePerson(ctx: Ctx, id: string, raw: Partial<PersonInpu
     if (before.whatsappOptOutAt && input.whatsappOptIn) input.whatsappOptIn = false;
     const [p] = await tx
       .update(people)
-      .set(input)
+      // A new phone number clears a "wrong number" flag.
+      .set({ ...input, ...(input.phone !== undefined && input.phone !== before.phone ? { phoneFlaggedAt: null } : {}) })
       .where(and(eq(people.id, id), eq(people.organizationId, ctx.orgId)))
       .returning();
     if (input.status && input.status !== before.status) {

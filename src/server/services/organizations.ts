@@ -186,6 +186,7 @@ export async function updateOrganizationSettings(
   input: Partial<{
     ministries: string[];
     followUpDueHours: number;
+    escalateAfterHours: number;
     absenceThresholdWeeks: number;
     discipleshipStallDays: number;
     publicFormsEnabled: boolean;

@@ -24,12 +24,13 @@ test("public connect card → visitor journey → officer completes follow-up", 
   await page.goto(`/w/grace-city/people/${row!.id}`);
   await expect(page.getByRole("heading", { name: `${first} Visitor` })).toBeVisible();
   await page.getByRole("button", { name: "Complete" }).first().click();
-  await page.getByLabel("How did it go?").fill("Lovely call — she'll be back Sunday");
-  await page.getByRole("button", { name: "Complete follow-up" }).click();
+  await page.getByLabel("What happened?").selectOption("reached");
+  await page.getByLabel("Notes").fill("Lovely call — she'll be back Sunday");
+  await page.getByRole("button", { name: "Save outcome" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Follow-up completed. Thank you" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("combobox", { name: "Change journey stage" })).toHaveValue(await page.getByRole("option", { name: "Contact required" }).getAttribute("value") ?? "");
-  await expect(page.getByText("Follow-up completed — Welcome call")).toBeVisible();
+  await expect(page.getByText("Follow-up completed — Welcome call: Spoke with them")).toBeVisible();
 });
 
 test("care case: open → private note → resolve", async ({ page }) => {

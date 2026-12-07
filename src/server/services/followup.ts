@@ -10,6 +10,7 @@ import {
   followUpTasks,
   followUps,
   organizationMemberships,
+  organizationSettings,
   people,
   rolePermissions,
   roles,
@@ -17,7 +18,8 @@ import {
   type AutomationStep,
 } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
-import { STAGE_MILESTONES, type StageMilestone } from "@/lib/constants";
+import { STAGE_MILESTONES, TASK_OUTCOMES, outcomeOf, type StageMilestone } from "@/lib/constants";
+import { addDays, zonedToUtc } from "@/lib/dates";
 import { recordActivity } from "./activity";
 import { enqueueJob } from "./jobs";
 import { sendTemplateByKey } from "./messaging";
@@ -747,15 +749,22 @@ async function loadTask(tx: Tx, orgId: string, id: string) {
 
 /**
  * Completes a task. Team members may complete their own tasks; completing
- * someone else's requires followup.assign. Optionally advances the journey
- * and schedules the next touchpoint.
+ * someone else's requires followup.assign.
+ *
+ * `result` records what happened. Outcomes that reached the person update the
+ * journey's last contact and may advance it; attempts (no answer, voicemail,
+ * wrong number) don't. "Wrong number" flags the phone on the profile. A next
+ * try is scheduled when `nextInDays` is given, or by default for outcomes that
+ * suggest one.
  */
 export async function completeTask(
   ctx: Ctx,
   taskId: string,
-  input: { outcome?: string; advance?: boolean; nextInDays?: number | null },
+  input: { outcome?: string; result?: string | null; advance?: boolean; nextInDays?: number | null },
 ) {
   ctx.require("followup.complete");
+  const result = input.result ? outcomeOf(input.result) : undefined;
+  if (input.result && !result) throw new ValidationError("Choose what happened.");
   return ctx.run(async (tx) => {
     const task = await loadTask(tx, ctx.orgId, taskId);
     if (task.status !== "pending") throw new ValidationError("This task is already closed.");
@@ -763,21 +772,28 @@ export async function completeTask(
       throw new ForbiddenError("This task belongs to someone else. Ask a follow-up leader to reassign it.");
     }
     const outcome = input.outcome?.trim().slice(0, 1000) || null;
+    const contact = result ? result.contact : true;
+    const now = new Date();
     await tx
       .update(followUpTasks)
-      .set({ status: "completed", completedAt: new Date(), completedById: ctx.userId, outcome })
+      .set({ status: "completed", completedAt: now, completedById: ctx.userId, outcome, result: result?.key ?? null })
       .where(eq(followUpTasks.id, task.id));
     await recordActivity(tx, ctx, {
       personId: task.personId,
       type: "followup.completed",
-      summary: `Follow-up completed — ${task.title}`,
+      summary: `Follow-up completed — ${task.title}${result ? `: ${result.label}` : ""}`,
       permission: "followup.view",
       resourceType: "task",
       resourceId: task.id,
     });
-    if (task.followUpId) {
-      const fu = await loadFollowUp(tx, ctx.orgId, task.followUpId);
-      await tx.update(followUps).set({ lastContactAt: new Date() }).where(eq(followUps.id, fu.id));
+    if (result?.key === "wrong_number") {
+      await tx.update(people).set({ phoneFlaggedAt: now }).where(and(eq(people.id, task.personId), eq(people.organizationId, ctx.orgId)));
+    }
+    const nextInDays = input.nextInDays === undefined ? (result?.next?.days ?? null) : input.nextInDays;
+    const nextTitle = result?.next?.title ?? "Check in again";
+    const fu = task.followUpId ? await loadFollowUp(tx, ctx.orgId, task.followUpId) : null;
+    if (fu && contact) {
+      await tx.update(followUps).set({ lastContactAt: now }).where(eq(followUps.id, fu.id));
       if (input.advance) {
         const stages = await listStages(ctx, tx);
         const idx = stages.findIndex((s) => s.id === fu.stageId);
@@ -794,20 +810,24 @@ export async function completeTask(
           });
         }
       }
-      if (input.nextInDays && input.nextInDays > 0 && input.nextInDays <= 90) {
-        await tx.insert(followUpTasks).values({
+    }
+    let nextTask: { id: string } | null = null;
+    if (nextInDays && nextInDays > 0 && nextInDays <= 90 && (fu || result?.next)) {
+      [nextTask] = await tx
+        .insert(followUpTasks)
+        .values({
           organizationId: ctx.orgId,
-          followUpId: fu.id,
-          personId: fu.personId,
-          title: "Check in again",
+          followUpId: fu?.id ?? null,
+          personId: task.personId,
+          title: nextTitle,
           method: task.method,
-          dueAt: new Date(Date.now() + input.nextInDays * 86400_000),
+          dueAt: new Date(now.getTime() + nextInDays * 86400_000),
           assignedToId: task.assignedToId,
           createdById: ctx.userId,
-        });
-      }
+        })
+        .returning({ id: followUpTasks.id });
     }
-    return { personId: task.personId };
+    return { personId: task.personId, nextTaskId: nextTask?.id ?? null };
   });
 }
 
@@ -817,7 +837,7 @@ export async function rescheduleTask(ctx: Ctx, taskId: string, dueAt: Date) {
   await ctx.run(async (tx) => {
     const task = await loadTask(tx, ctx.orgId, taskId);
     if (task.status !== "pending") throw new ValidationError("This task is already closed.");
-    await tx.update(followUpTasks).set({ dueAt, overdueNotifiedAt: null }).where(eq(followUpTasks.id, task.id));
+    await tx.update(followUpTasks).set({ dueAt, overdueNotifiedAt: null, escalatedAt: null }).where(eq(followUpTasks.id, task.id));
   });
 }
 
@@ -826,7 +846,7 @@ export async function reassignTask(ctx: Ctx, taskId: string, userId: string) {
   await ctx.run(async (tx) => {
     const task = await loadTask(tx, ctx.orgId, taskId);
     await assertTeamMember(tx, ctx.orgId, userId);
-    await tx.update(followUpTasks).set({ assignedToId: userId, overdueNotifiedAt: null }).where(eq(followUpTasks.id, task.id));
+    await tx.update(followUpTasks).set({ assignedToId: userId, overdueNotifiedAt: null, escalatedAt: null }).where(eq(followUpTasks.id, task.id));
     const person = await findPersonOrThrow(tx, ctx.orgId, task.personId);
     await notify(tx, ctx.orgId, {
       userId,
@@ -869,7 +889,7 @@ export async function cancelTask(ctx: Ctx, taskId: string, reason?: string | nul
   });
 }
 
-export type TaskScope = "mine" | "all" | "overdue" | "unassigned";
+export type TaskScope = "mine" | "all" | "overdue" | "unassigned" | "escalated";
 
 export async function listTasks(ctx: Ctx, scope: TaskScope = "mine", limit = 50) {
   ctx.require("followup.view");
@@ -900,6 +920,7 @@ export async function listTasks(ctx: Ctx, scope: TaskScope = "mine", limit = 50)
           scope === "mine" && ctx.userId ? eq(followUpTasks.assignedToId, ctx.userId) : undefined,
           scope === "overdue" ? lt(followUpTasks.dueAt, now) : undefined,
           scope === "unassigned" ? isNull(followUpTasks.assignedToId) : undefined,
+          scope === "escalated" ? isNotNull(followUpTasks.escalatedAt) : undefined,
         ),
       )
       .orderBy(asc(followUpTasks.dueAt))
@@ -950,6 +971,190 @@ export async function processOverdueTasks(ctx: Ctx) {
       .set({ overdueNotifiedAt: new Date() })
       .where(inArray(followUpTasks.id, overdue.map((o) => o.id)));
     return overdue.length;
+  });
+}
+
+/**
+ * Cron: a follow-up still not done `escalateAfterHours` after it was due is
+ * escalated to the follow-up leaders, once. Rescheduling or reassigning it
+ * clears the escalation.
+ */
+export async function processEscalations(ctx: Ctx) {
+  return ctx.run(async (tx) => {
+    const late = await tx
+      .select({
+        id: followUpTasks.id,
+        title: followUpTasks.title,
+        personId: followUpTasks.personId,
+        firstName: people.firstName,
+        lastName: people.lastName,
+        assigneeName: users.name,
+      })
+      .from(followUpTasks)
+      .innerJoin(people, eq(people.id, followUpTasks.personId))
+      .innerJoin(organizationSettings, eq(organizationSettings.organizationId, followUpTasks.organizationId))
+      .leftJoin(users, eq(users.id, followUpTasks.assignedToId))
+      .where(
+        and(
+          eq(followUpTasks.organizationId, ctx.orgId),
+          eq(followUpTasks.status, "pending"),
+          isNull(followUpTasks.escalatedAt),
+          isNull(people.deletedAt),
+          sql`${followUpTasks.dueAt} < now() - make_interval(hours => ${organizationSettings.escalateAfterHours})`,
+        ),
+      )
+      .limit(200);
+    if (late.length === 0) return 0;
+    const leaders = await followUpLeaders(tx, ctx.orgId);
+    for (const t of late) {
+      const name = `${t.firstName} ${t.lastName}`.trim();
+      for (const userId of leaders) {
+        await notify(tx, ctx.orgId, {
+          userId,
+          type: "followup.overdue",
+          title: `Needs a hand: ${name}`,
+          body: `"${t.title}" is well past due${t.assigneeName ? ` (with ${t.assigneeName})` : " and no one has it"}. Reassign it or check in with the team.`,
+          href: `/follow-up?view=tasks&scope=escalated`,
+        });
+      }
+    }
+    await tx
+      .update(followUpTasks)
+      .set({ escalatedAt: new Date() })
+      .where(inArray(followUpTasks.id, late.map((t) => t.id)));
+    return late.length;
+  });
+}
+
+/**
+ * Today's calls for the signed-in team member: their pending follow-ups due
+ * by the end of today (church time), oldest first, each with how to reach
+ * them, the stage's call script and what happened last time.
+ */
+export async function callQueue(ctx: Ctx) {
+  ctx.require("followup.view");
+  return ctx.run(async (tx) => {
+    const { today, timezone } = await churchCalendar(tx, ctx.orgId);
+    const endOfToday = zonedToUtc(`${addDays(today, 1)}T00:00`, timezone) ?? new Date();
+    const rows = await tx
+      .select({
+        id: followUpTasks.id,
+        title: followUpTasks.title,
+        method: followUpTasks.method,
+        dueAt: followUpTasks.dueAt,
+        assignedToId: followUpTasks.assignedToId,
+        personId: people.id,
+        firstName: people.firstName,
+        lastName: people.lastName,
+        preferredName: people.preferredName,
+        phone: people.phone,
+        phoneFlaggedAt: people.phoneFlaggedAt,
+        stageName: followUpStages.name,
+        script: followUpStages.script,
+      })
+      .from(followUpTasks)
+      .innerJoin(people, eq(people.id, followUpTasks.personId))
+      .leftJoin(followUps, eq(followUps.id, followUpTasks.followUpId))
+      .leftJoin(followUpStages, eq(followUpStages.id, followUps.stageId))
+      .where(
+        and(
+          eq(followUpTasks.organizationId, ctx.orgId),
+          eq(followUpTasks.status, "pending"),
+          eq(followUpTasks.assignedToId, ctx.userId ?? sql`null`),
+          lt(followUpTasks.dueAt, endOfToday),
+          isNull(people.deletedAt),
+        ),
+      )
+      .orderBy(asc(followUpTasks.dueAt))
+      .limit(100);
+    const ids = [...new Set(rows.map((r) => r.personId))];
+    const history = ids.length
+      ? await tx
+          .select({
+            personId: followUpTasks.personId,
+            title: followUpTasks.title,
+            result: followUpTasks.result,
+            outcome: followUpTasks.outcome,
+            completedAt: followUpTasks.completedAt,
+            byName: users.name,
+          })
+          .from(followUpTasks)
+          .leftJoin(users, eq(users.id, followUpTasks.completedById))
+          .where(and(eq(followUpTasks.organizationId, ctx.orgId), inArray(followUpTasks.personId, ids), eq(followUpTasks.status, "completed")))
+          .orderBy(desc(followUpTasks.completedAt))
+          .limit(ids.length * 3 + 20)
+      : [];
+    return rows.map((r) => ({ ...r, history: history.filter((h) => h.personId === r.personId).slice(0, 3) }));
+  });
+}
+
+/** Saves the call script shown on the call list for each stage. */
+export async function saveStageScripts(ctx: Ctx, scripts: { id: string; script: string | null }[]) {
+  ctx.require("organization.manage");
+  await ctx.run(async (tx) => {
+    for (const s of scripts) {
+      ensureId(s.id, "that stage");
+      await tx
+        .update(followUpStages)
+        .set({ script: s.script?.trim().slice(0, 2000) || null })
+        .where(and(eq(followUpStages.id, s.id), eq(followUpStages.organizationId, ctx.orgId)));
+    }
+  });
+}
+
+const CONTACT_RESULTS = TASK_OUTCOMES.filter((o) => o.contact).map((o) => o.key);
+
+/**
+ * For follow-up leaders: each person carrying follow-ups, with their open
+ * journeys and tasks, what's overdue, and what they completed since `since`
+ * and how those went.
+ */
+export async function followUpWorkerReport(ctx: Ctx, since: Date) {
+  ctx.require("followup.assign");
+  return ctx.run(async (tx) => {
+    const open = await tx
+      .select({
+        userId: followUpTasks.assignedToId,
+        open: sql<number>`count(*)::int`,
+        overdue: sql<number>`count(*) filter (where ${followUpTasks.dueAt} < now())::int`,
+        escalated: sql<number>`count(*) filter (where ${followUpTasks.escalatedAt} is not null)::int`,
+      })
+      .from(followUpTasks)
+      .where(and(eq(followUpTasks.organizationId, ctx.orgId), eq(followUpTasks.status, "pending"), isNotNull(followUpTasks.assignedToId)))
+      .groupBy(followUpTasks.assignedToId);
+    const done = await tx
+      .select({ userId: followUpTasks.completedById, result: followUpTasks.result, n: sql<number>`count(*)::int` })
+      .from(followUpTasks)
+      .where(and(eq(followUpTasks.organizationId, ctx.orgId), eq(followUpTasks.status, "completed"), gt(followUpTasks.completedAt, since), isNotNull(followUpTasks.completedById)))
+      .groupBy(followUpTasks.completedById, followUpTasks.result);
+    const journeys = await tx
+      .select({ userId: followUps.assignedToId, n: sql<number>`count(*)::int` })
+      .from(followUps)
+      .where(and(eq(followUps.organizationId, ctx.orgId), eq(followUps.status, "active"), isNotNull(followUps.assignedToId)))
+      .groupBy(followUps.assignedToId);
+    const userIds = [...new Set([...open, ...done, ...journeys].map((r) => r.userId!))];
+    const names = userIds.length ? await tx.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, userIds)) : [];
+    return userIds
+      .map((id) => {
+        const mine = done.filter((d) => d.userId === id);
+        const results: Record<string, number> = {};
+        for (const d of mine) results[d.result ?? "unrecorded"] = (results[d.result ?? "unrecorded"] ?? 0) + d.n;
+        const completed = mine.reduce((a, d) => a + d.n, 0);
+        const reached = mine.filter((d) => !d.result || CONTACT_RESULTS.includes(d.result as never)).reduce((a, d) => a + d.n, 0);
+        const o = open.find((r) => r.userId === id);
+        return {
+          userId: id,
+          name: names.find((n) => n.id === id)?.name ?? "Former team member",
+          journeys: journeys.find((j) => j.userId === id)?.n ?? 0,
+          open: o?.open ?? 0,
+          overdue: o?.overdue ?? 0,
+          escalated: o?.escalated ?? 0,
+          completed,
+          reached,
+          results,
+        };
+      })
+      .sort((a, b) => b.overdue - a.overdue || b.open - a.open || a.name.localeCompare(b.name));
   });
 }
 

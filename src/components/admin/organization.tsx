@@ -7,6 +7,7 @@ import {
   ministriesAction,
   profileAction,
   settingsAction,
+  scriptsAction,
   stagesAction,
 } from "@/app/w/[org]/(shell)/admin/actions";
 import { KoinMark } from "@/components/brand/logo";
@@ -216,16 +217,19 @@ export function SettingsForm({
   settings,
 }: {
   slug: string;
-  settings: { followUpDueHours: number; absenceThresholdWeeks: number; discipleshipStallDays: number; publicFormsEnabled: boolean };
+  settings: { followUpDueHours: number; escalateAfterHours: number; absenceThresholdWeeks: number; discipleshipStallDays: number; publicFormsEnabled: boolean };
 }) {
   const [publicForms, setPublicForms] = useState(settings.publicFormsEnabled);
   return (
     <ActionForm action={settingsAction} values={{ slug }} submit="Save settings">
       {(state) => (
         <>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Contact visitors within" hint="hours" error={state?.fieldErrors?.followUpDueHours}>
               {(p) => <Input {...p} name="followUpDueHours" type="number" min={1} max={336} defaultValue={settings.followUpDueHours} />}
+            </Field>
+            <Field label="Tell follow-up leaders when a follow-up is late by" hint="hours past its due time" error={state?.fieldErrors?.escalateAfterHours}>
+              {(p) => <Input {...p} name="escalateAfterHours" type="number" min={1} max={336} defaultValue={settings.escalateAfterHours} />}
             </Field>
             <Field label="Gently flag absence after" hint="weeks without attending" error={state?.fieldErrors?.absenceThresholdWeeks}>
               {(p) => <Input {...p} name="absenceThresholdWeeks" type="number" min={1} max={26} defaultValue={settings.absenceThresholdWeeks} />}
@@ -468,4 +472,31 @@ async function compressImage(file: File): Promise<File> {
     }
   }
   throw new Error("could not compress");
+}
+
+/** What to say at each journey stage. Shown on the call list; {{first_name}} becomes their name. */
+export function ScriptsForm({ slug, stages }: { slug: string; stages: { id: string; name: string; script: string | null; isFinal: boolean }[] }) {
+  return (
+    <ActionForm action={scriptsAction} values={{ slug }} submit="Save call scripts">
+      {stages
+        .filter((s) => !s.isFinal)
+        .map((s) => (
+          <div key={s.id}>
+            <input type="hidden" name="stageId" value={s.id} />
+            <Field label={`Script for “${s.name}”`} optional>
+              {(p) => (
+                <Textarea
+                  {...p}
+                  name="script"
+                  rows={3}
+                  maxLength={2000}
+                  defaultValue={s.script ?? ""}
+                  placeholder="e.g. Hello {{first_name}}, this is … from church. Thank you for visiting on Sunday! How did you find it?"
+                />
+              )}
+            </Field>
+          </div>
+        ))}
+    </ActionForm>
+  );
 }

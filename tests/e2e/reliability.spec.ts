@@ -92,3 +92,58 @@ test("a follow-up can be cancelled with a reason that lands on the timeline", as
   await page.reload();
   await expect(page.getByText("Follow-up cancelled — Check-in call: Already visited by the pastor")).toBeVisible();
 });
+
+test("call list: one person at a time with the church's script; recording no answer queues a retry", async ({ page }) => {
+  await login(page, "admin@gracecity.demo");
+  // A church script for the first stage.
+  await page.goto("/w/grace-city/admin/organization");
+  const first = page.getByLabel(/^Script for/).first();
+  await first.fill("Hello {{first_name}}, thank you for visiting!");
+  await page.getByRole("button", { name: "Save call scripts" }).click();
+  await expect(page.getByText("Call scripts saved.").first()).toBeVisible();
+
+  const name = `Caller${String(Date.now()).slice(-6)}`;
+  const id = await db(async (sql) => {
+    const [org] = await sql`select id from organizations where slug = 'grace-city'`;
+    const [me] = await sql`select id from users where email = 'admin@gracecity.demo'`;
+    // Clear anything else due for the admin so this person is first.
+    await sql`update follow_up_tasks set due_at = now() + interval '30 days' where assigned_to_id = ${me!.id} and status = 'pending'`;
+    const [p] = await sql`insert into people (organization_id, first_name, last_name, phone, status) values (${org!.id}, ${name}, 'Queue', '+234 803 000 1234', 'visitor') returning id`;
+    const [stage] = await sql`select id from follow_up_stages where organization_id = ${org!.id} order by position limit 1`;
+    const [f] = await sql`insert into follow_ups (organization_id, person_id, stage_id, visit_date, assigned_to_id) values (${org!.id}, ${p!.id}, ${stage!.id}, current_date, ${me!.id}) returning id`;
+    await sql`insert into follow_up_tasks (organization_id, follow_up_id, person_id, title, method, due_at, assigned_to_id) values (${org!.id}, ${f!.id}, ${p!.id}, 'Welcome call', 'call', now() - interval '1 hour', ${me!.id})`;
+    return p!.id as string;
+  });
+
+  await page.goto("/w/grace-city/follow-up");
+  await page.getByRole("link", { name: "Call list" }).click();
+  const card = page.getByLabel("Now calling");
+  await expect(card.getByRole("heading", { name: `${name} Queue` })).toBeVisible();
+  await expect(card.getByRole("link", { name: `Call ${name} Queue` })).toHaveAttribute("href", "tel:+234 803 000 1234");
+  await expect(card.getByText(`Hello ${name}, thank you for visiting!`)).toBeVisible();
+
+  await card.getByLabel("What happened?").selectOption("no_answer");
+  await expect(card.getByLabel("Try again")).toHaveValue("1");
+  await expect(card.getByLabel("Move their journey to the next stage")).toHaveCount(0);
+  await card.getByRole("button", { name: "Save and next" }).click();
+  await expect(page.getByText("Saved. The next try is on your list.").first()).toBeVisible();
+
+  const rows = await db((sql) => sql`select title, status, result from follow_up_tasks where person_id = ${id} order by created_at`);
+  expect(rows.map((r) => [r.title, r.status, r.result])).toEqual([
+    ["Welcome call", "completed", "no_answer"],
+    ["Try again", "pending", null],
+  ]);
+  await page.goto(`/w/grace-city/people/${id}`);
+  await expect(page.getByText("Follow-up completed — Welcome call: No answer")).toBeVisible();
+  await db((sql) => sql`delete from people where id = ${id}`);
+});
+
+test("follow-up leaders see the team report and the escalated tab", async ({ page }) => {
+  await login(page, "admin@gracecity.demo");
+  await page.goto("/w/grace-city/follow-up");
+  const tabs = page.getByRole("navigation", { name: "Follow-up view" });
+  await tabs.getByRole("link", { name: "Team", exact: true }).click();
+  await expect(page.getByRole("columnheader", { name: "How they went" })).toBeVisible();
+  await tabs.getByRole("link", { name: "Escalated" }).click();
+  await expect(page).toHaveURL(/scope=escalated/);
+});

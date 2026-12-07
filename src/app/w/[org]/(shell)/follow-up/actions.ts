@@ -61,9 +61,10 @@ export async function completeTaskAction(slug: string, taskId: string, _: Action
   const res = await act(async () => {
     const ctx = await requireOrg(slug, "followup.complete");
     const next = Number(str(fd, "nextInDays")) || null;
-    const r = await fu.completeTask(ctx, taskId, { outcome: str(fd, "outcome"), advance: bool(fd, "advance"), nextInDays: next });
+    const result = str(fd, "result") || null;
+    const r = await fu.completeTask(ctx, taskId, { outcome: str(fd, "outcome"), result, advance: bool(fd, "advance"), nextInDays: next });
     refresh(slug, r.personId);
-    return "Follow-up completed. Thank you for reaching out.";
+    return r.nextTaskId ? "Saved. The next try is on your list." : "Follow-up completed. Thank you for reaching out.";
   });
   return res;
 }

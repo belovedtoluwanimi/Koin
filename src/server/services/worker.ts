@@ -5,7 +5,7 @@ import { runAsSystem, runInTenant } from "@/server/db";
 import { automations, organizations, users, type AutomationStep } from "@/server/db/schema";
 import { appUrl, sendEmail } from "@/server/email";
 import { notifyTodaysCelebrations } from "./celebrations";
-import { runStep, processOverdueTasks } from "./followup";
+import { runStep, processEscalations, processOverdueTasks } from "./followup";
 import { claimDueJobs, finishJob } from "./jobs";
 import { deliverMessage } from "./messaging";
 
@@ -51,13 +51,25 @@ export async function processDueJobs(limit = 25) {
   return jobs.length;
 }
 
+const liveChurches = () =>
+  runAsSystem((tx) => tx.select({ id: organizations.id }).from(organizations).where(and(isNull(organizations.deletedAt), isNull(organizations.deletionScheduledFor))));
+
 export async function runPeriodicChecks() {
-  const orgs = await runAsSystem((tx) => tx.select({ id: organizations.id }).from(organizations).where(and(isNull(organizations.deletedAt), isNull(organizations.deletionScheduledFor))));
+  const orgs = await liveChurches();
   let overdue = 0;
   let celebrations = 0;
+  let escalated = 0;
   for (const o of orgs) {
     overdue += await processOverdueTasks(systemCtx(o.id));
+    escalated += await processEscalations(systemCtx(o.id));
     celebrations += await notifyTodaysCelebrations(systemCtx(o.id));
   }
-  return { organizations: orgs.length, overdueNotified: overdue, celebrationsNotified: celebrations };
+  return { organizations: orgs.length, overdueNotified: overdue, escalated, celebrationsNotified: celebrations };
+}
+
+/** Escalates late follow-ups in every church. Cheap, so the frequent job endpoint runs it too. */
+export async function runEscalations() {
+  let escalated = 0;
+  for (const o of await liveChurches()) escalated += await processEscalations(systemCtx(o.id));
+  return escalated;
 }

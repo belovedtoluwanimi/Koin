@@ -1,15 +1,17 @@
-import { CalendarClock, Route, Sparkles } from "lucide-react";
+import { CalendarClock, PhoneCall, Route, Sparkles, Users } from "lucide-react";
 import Link from "next/link";
 import { AccessDenied } from "@/components/app/access-denied";
 import { FilterTabs, SearchForm } from "@/components/app/filters";
 import { AddVisitorButton } from "@/components/followup/add-visitor";
 import { TaskActions } from "@/components/followup/task-actions";
+import { Button } from "@/components/ui/button";
 import { Avatar, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { TeamReport } from "@/components/followup/team-report";
 import { label } from "@/lib/constants";
 import { cn, daysFromNow, plural, relative } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
 import { FollowUpTeamPanel } from "@/components/followup/team-panel";
-import { followUpStats, followUpTeam, listJourney, listTasks, type TaskScope } from "@/server/services/followup";
+import { followUpStats, followUpTeam, followUpWorkerReport, listJourney, listTasks, type TaskScope } from "@/server/services/followup";
 import { listAssignableTeam } from "@/server/services/people";
 
 export const metadata = { title: "Follow-Up" };
@@ -22,16 +24,18 @@ export default async function FollowUpPage({ params, searchParams }: { params: P
   const ctx = await requireOrgPage(org);
   if (!ctx.can("followup.view")) return <AccessDenied what="follow-up" />;
   const base = `/w/${org}/follow-up`;
-  const view = sp.view === "tasks" ? "tasks" : "journey";
-  const scope = (["mine", "all", "overdue", "unassigned"].includes(sp.scope ?? "") ? sp.scope : "mine") as TaskScope;
+  const leader = ctx.can("followup.assign");
+  const view = sp.view === "tasks" ? "tasks" : sp.view === "team" && leader ? "team" : "journey";
+  const scope = (["mine", "all", "overdue", "unassigned", "escalated"].includes(sp.scope ?? "") ? sp.scope : "mine") as TaskScope;
   const mine = sp.mine === "1";
 
-  const [teamPanel, stats, team, journey, tasks] = await Promise.all([
-    ctx.can("followup.assign") ? followUpTeam(ctx) : null,
+  const [teamPanel, stats, team, journey, tasks, report] = await Promise.all([
+    leader && view !== "team" ? followUpTeam(ctx) : null,
     followUpStats(ctx, daysFromNow(-7)),
     listAssignableTeam(ctx),
     view === "journey" ? listJourney(ctx, { mine, q: sp.q }) : null,
     view === "tasks" ? listTasks(ctx, scope, 100) : null,
+    view === "team" ? followUpWorkerReport(ctx, daysFromNow(-30)) : null,
   ]);
   const personHref = (id: string) => (ctx.can("people.view") ? `/w/${org}/people/${id}` : null);
 
@@ -44,7 +48,18 @@ export default async function FollowUpPage({ params, searchParams }: { params: P
             ? `${plural(stats.visitors, "new visitor")} this week · ${plural(stats.overdue, "follow-up")} overdue`
             : `${plural(stats.visitors, "new visitor")} this week · every follow-up is on time`
         }
-        actions={ctx.can("followup.create") ? <AddVisitorButton slug={org} team={team} canAssign={ctx.can("followup.assign")} /> : null}
+        actions={
+          <>
+            {ctx.can("followup.complete") && (
+              <Button variant="secondary" asChild>
+                <Link href={`${base}/calls`}>
+                  <PhoneCall /> Call list
+                </Link>
+              </Button>
+            )}
+            {ctx.can("followup.create") && <AddVisitorButton slug={org} team={team} canAssign={leader} />}
+          </>
+        }
       />
 
       {teamPanel && <FollowUpTeamPanel slug={org} {...teamPanel} />}
@@ -52,14 +67,20 @@ export default async function FollowUpPage({ params, searchParams }: { params: P
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <FilterTabs
           label="Follow-up view"
-          active={view === "tasks" ? `t-${scope}` : mine ? "mine" : "journey"}
+          active={view === "tasks" ? `t-${scope}` : view === "team" ? "team" : mine ? "mine" : "journey"}
           items={[
             { key: "journey", label: "Journey", href: base },
             { key: "mine", label: "My visitors", href: `${base}?mine=1` },
             { key: "t-mine", label: "My tasks", href: `${base}?view=tasks&scope=mine` },
             { key: "t-overdue", label: "Overdue", href: `${base}?view=tasks&scope=overdue`, count: stats.overdue },
             { key: "t-all", label: "All tasks", href: `${base}?view=tasks&scope=all` },
-            ...(ctx.can("followup.assign") ? [{ key: "t-unassigned", label: "Unassigned", href: `${base}?view=tasks&scope=unassigned` }] : []),
+            ...(leader
+              ? [
+                  { key: "t-unassigned", label: "Unassigned", href: `${base}?view=tasks&scope=unassigned` },
+                  { key: "t-escalated", label: "Escalated", href: `${base}?view=tasks&scope=escalated` },
+                  { key: "team", label: "Team", href: `${base}?view=team` },
+                ]
+              : []),
           ]}
         />
         {view === "journey" && <SearchForm defaultValue={sp.q} placeholder="Find a visitor" hidden={{ mine: mine ? "1" : undefined }} />}
@@ -132,12 +153,21 @@ export default async function FollowUpPage({ params, searchParams }: { params: P
           </div>
         ))}
 
+      {report &&
+        (report.length === 0 ? (
+          <Card>
+            <EmptyState icon={<Users />} title="No follow-ups assigned yet" description="When the team has follow-ups, each person's workload and results appear here." />
+          </Card>
+        ) : (
+          <TeamReport rows={report} />
+        ))}
+
       {tasks &&
         (tasks.length === 0 ? (
           <Card>
             <EmptyState
               icon={<Route />}
-              title={scope === "overdue" ? "Nothing overdue" : "No follow-ups waiting"}
+              title={scope === "overdue" ? "Nothing overdue" : scope === "escalated" ? "Nothing escalated" : "No follow-ups waiting"}
               description={scope === "mine" ? "Nothing is assigned to you right now. Your next connection starts here." : "Every follow-up in this view is complete."}
             />
           </Card>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AccessDenied } from "@/components/app/access-denied";
-import { AutomationForm, LogoForm, MinistriesForm, OrgProfileForm, SettingsForm, StagesEditor } from "@/components/admin/organization";
+import { AutomationForm, LogoForm, MinistriesForm, OrgProfileForm, ScriptsForm, SettingsForm, StagesEditor } from "@/components/admin/organization";
 import { PublicLinks } from "@/components/admin/public-links";
 import { Section } from "@/components/admin/section";
 import { Button } from "@/components/ui/button";
@@ -60,6 +60,9 @@ export default async function OrganizationPage({ params }: { params: Promise<{ o
         </Section>
         <Section id="journey" title="Follow-up journey" description="The stages a visitor moves through as they connect with your church.">
           <StagesEditor slug={slug} stages={stages.map((s) => ({ id: s.id, name: s.name, milestone: s.milestone }))} />
+        </Section>
+        <Section id="scripts" title="Call scripts" description="What to say at each stage. Your team sees the script on their call list. {{first_name}} becomes the person's name.">
+          <ScriptsForm slug={slug} stages={stages.map((s) => ({ id: s.id, name: s.name, script: s.script, isFinal: s.isFinal }))} />
         </Section>
         <Section id="automation" title="New visitor automation" description="Make sure every visitor is welcomed — even on your busiest Sunday.">
           <AutomationForm slug={slug} config={automation.config} templates={automation.templates} roles={roleOptions} />

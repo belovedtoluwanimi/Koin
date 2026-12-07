@@ -6,6 +6,7 @@ KOIN does some work in the background:
 - delayed automation steps;
 - notification emails;
 - overdue checks;
+- escalating late follow-ups to the follow-up leaders;
 - renewals;
 - church deletion.
 
@@ -16,7 +17,7 @@ Both endpoints need the header `Authorization: Bearer <CRON_SECRET>`. Requests w
 | Endpoint | What it does | How often |
 |---|---|---|
 | `/api/cron` | Everything below, plus overdue follow-up alerts, birthdays, plan renewals and reminders, church deletion and the clean-up of old rows | **Once a day.** Vercel Cron already calls it at 06:00 UTC (`vercel.json`). Don't call it more often: renewals and reminders are daily work. |
-| `/api/cron/jobs` | Delivers whatever is due (scheduled messages, broadcasts, delayed automation steps, notification emails) and recovers interrupted jobs. No billing, no deletion. | **Every 5 minutes** is a good choice. It is safe to call as often as every minute. |
+| `/api/cron/jobs` | Delivers whatever is due (scheduled messages, broadcasts, delayed automation steps, notification emails), recovers interrupted jobs and escalates late follow-ups. No billing, no deletion. | **Every 5 minutes** is a good choice. It is safe to call as often as every minute. |
 
 KOIN also processes a few jobs straight after people use the app. If nobody is using the app and only the daily cron is running, a message scheduled for 18:00 waits until 06:00 the next day. That is why `/api/cron/jobs` needs a frequent schedule.
 

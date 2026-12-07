@@ -9,7 +9,7 @@ import { requireOrg } from "@/server/authz/context";
 import * as admin from "@/server/services/admin";
 import { saveVisitorAutomation } from "@/server/services/automations";
 import { uploadImage } from "@/server/services/files";
-import { milestoneFrom, saveStages } from "@/server/services/followup";
+import { milestoneFrom, saveStageScripts, saveStages } from "@/server/services/followup";
 import { markNotificationsRead, savePreferences } from "@/server/services/notifications";
 import { updateOrganizationProfile, updateOrganizationSettings } from "@/server/services/organizations";
 import { ValidationError } from "@/server/errors";
@@ -160,6 +160,7 @@ export async function settingsAction(_: ActionState, fd: FormData): Promise<Acti
     const ctx = await requireOrg(slugOf(fd), "organization.manage");
     await updateOrganizationSettings(ctx, {
       followUpDueHours: num(fd, "followUpDueHours", 1, 336, "Follow-up due time"),
+      escalateAfterHours: num(fd, "escalateAfterHours", 1, 336, "Escalation time"),
       absenceThresholdWeeks: num(fd, "absenceThresholdWeeks", 1, 26, "Absence threshold"),
       discipleshipStallDays: num(fd, "discipleshipStallDays", 3, 180, "Discipleship check-in window"),
       publicFormsEnabled: bool(fd, "publicFormsEnabled"),
@@ -188,6 +189,17 @@ export async function stagesAction(_: ActionState, fd: FormData): Promise<Action
     await saveStages(ctx, names.map((name, i) => ({ id: ids[i] || undefined, name, milestone: milestoneFrom(milestones, i, names.length) })));
     refresh(ctx.org.slug, "/admin/organization");
     return "Journey stages saved.";
+  });
+}
+
+export async function scriptsAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const ctx = await requireOrg(slugOf(fd), "organization.manage");
+    const ids = fd.getAll("stageId").map(String);
+    const scripts = fd.getAll("script").map(String);
+    await saveStageScripts(ctx, ids.map((id, i) => ({ id, script: scripts[i] ?? null })));
+    refresh(ctx.org.slug, "/admin/organization");
+    return "Call scripts saved.";
   });
 }
 

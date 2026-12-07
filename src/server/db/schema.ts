@@ -96,6 +96,8 @@ export const integrationStatus = pgEnum("integration_status", ["connected", "dis
 export const automationTrigger = pgEnum("automation_trigger", ["visitor_created", "prayer_created", "care_created"]);
 /** What reaching a follow-up stage means, for reports and attention (independent of the stage's name or position). */
 export const stageMilestone = pgEnum("stage_milestone", ["contacted", "returned", "connected"]);
+/** What happened when someone followed up. The first five mean contact was made. */
+export const taskOutcome = pgEnum("task_outcome", ["reached", "messaged", "visited", "call_back", "not_interested", "no_answer", "voicemail", "wrong_number"]);
 export const jobStatus = pgEnum("job_status", ["pending", "running", "done", "failed"]);
 export const householdRole = pgEnum("household_role", ["head", "spouse", "child", "other"]);
 export const eventRegistrationStatus = pgEnum("event_registration_status", ["registered", "attended", "cancelled"]);
@@ -238,6 +240,8 @@ export const organizationSettings = pgTable("organization_settings", {
     .references(() => organizations.id, { onDelete: "cascade" }),
   ministries: text("ministries").array().notNull().default(sql`'{}'::text[]`),
   followUpDueHours: integer("follow_up_due_hours").notNull().default(48),
+  /** A follow-up still not done this many hours after it was due is escalated to the follow-up leaders. */
+  escalateAfterHours: integer("escalate_after_hours").notNull().default(48),
   absenceThresholdWeeks: integer("absence_threshold_weeks").notNull().default(3),
   discipleshipStallDays: integer("discipleship_stall_days").notNull().default(21),
   publicFormsEnabled: boolean("public_forms_enabled").notNull().default(true),
@@ -369,6 +373,8 @@ export const people = pgTable(
     whatsappOptIn: boolean("whatsapp_opt_in").notNull().default(false),
     /** Set when the person replied STOP on WhatsApp. Only they can undo it (by replying START). */
     whatsappOptOutAt: ts("whatsapp_opt_out_at"),
+    /** Someone following up reported the phone number as wrong. Cleared when the number is changed. */
+    phoneFlaggedAt: ts("phone_flagged_at"),
     /** Set when the person used the unsubscribe link in a church email. */
     emailOptOutAt: ts("email_opt_out_at"),
     createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
@@ -471,6 +477,8 @@ export const followUpStages = pgTable(
     isFinal: boolean("is_final").notNull().default(false),
     /** Reaching this stage means the person was contacted / came back / got connected. At most one stage per church each. */
     milestone: stageMilestone("milestone"),
+    /** Suggested words for calls at this stage, shown on the call list. */
+    script: text("script"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -524,7 +532,12 @@ export const followUpTasks = pgTable(
     assignedToId: uuid("assigned_to_id").references(() => users.id, { onDelete: "set null" }),
     dueAt: ts("due_at").notNull(),
     status: taskStatus("status").notNull().default("pending"),
+    /** Free-text note about how it went. */
     outcome: text("outcome"),
+    /** What happened, as a choice (reached, no answer, wrong number…), so it can be counted. */
+    result: taskOutcome("result"),
+    /** When follow-up leaders were told it's still not done (once). */
+    escalatedAt: ts("escalated_at"),
     completedAt: ts("completed_at"),
     completedById: uuid("completed_by_id").references(() => users.id, { onDelete: "set null" }),
     overdueNotifiedAt: ts("overdue_notified_at"),

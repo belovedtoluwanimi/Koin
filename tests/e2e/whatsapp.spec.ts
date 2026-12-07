@@ -13,6 +13,8 @@ type Sent = { to: string; type: string; text?: { body: string }; template?: { na
 let sent: Sent[] = [];
 let server: Server;
 let seq = 0;
+// Unique per run, so message ids never collide with earlier runs in the same database.
+const RUN = Date.now().toString(36);
 
 test.beforeAll(async () => {
   server = createServer((req, res) => {
@@ -28,7 +30,7 @@ test.beforeAll(async () => {
         res.statusCode = 400;
         return res.end(JSON.stringify({ error: { code: 131047, message: "Re-engagement message" } }));
       }
-      res.end(JSON.stringify({ messages: [{ id: `wamid.e2e${++seq}` }] }));
+      res.end(JSON.stringify({ messages: [{ id: `wamid.e2e${RUN}-${++seq}` }] }));
     });
   });
   await new Promise<void>((r) => server.listen(MOCK_PORT, "127.0.0.1", r));
@@ -132,7 +134,7 @@ test("WhatsApp Business: connect, test, send automatically with template fallbac
   await expect(page.getByText("Amen, I'll be there!").first()).toBeVisible();
 
   // A failed delivery status shows a plain-language reason.
-  const failedId = `wamid.e2e${seq}`;
+  const failedId = `wamid.e2e${RUN}-${seq}`;
   const status = JSON.stringify({ entry: [{ changes: [{ value: { metadata: { phone_number_id: PHONE_ID }, statuses: [{ id: failedId, status: "failed", errors: [{ code: 131026 }] }] } }] }] });
   await request.post("/api/webhooks/whatsapp", { data: status, headers: { "content-type": "application/json", "x-hub-signature-256": sign(status) } });
   await page.reload();

@@ -6,7 +6,8 @@ import { localInputValue } from "@/lib/utils";
 import { useWorkspace } from "@/components/shell/workspace-context";
 import { cancelTaskAction, completeTaskAction, reassignTaskAction, rescheduleTaskAction } from "@/app/w/[org]/(shell)/follow-up/actions";
 import { Button } from "@/components/ui/button";
-import { Checkbox, Field, FormMessage, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
+import { Field, FormMessage, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
+import { OutcomeFields } from "./outcome-fields";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/overlay";
 
 type Team = { id: string; name: string }[];
@@ -17,22 +18,8 @@ function CompleteForm({ slug, taskId, personName }: { slug: string; taskId: stri
   return (
     <form action={action} className="flex flex-col gap-4">
       <FormMessage state={state} />
-      <Field label="How did it go?" hint="A short note helps the next person who follows up." optional>
-        {(p) => <Textarea {...p} name="outcome" rows={3} placeholder={`e.g. Called ${personName} — lovely chat, coming back Sunday`} />}
-      </Field>
-      <Checkbox name="advance" defaultChecked label="Move their journey to the next stage" />
-      <Field label="Schedule the next check-in" optional>
-        {(p) => (
-          <Select {...p} name="nextInDays" defaultValue="">
-            <option value="">No further follow-up for now</option>
-            <option value="3">In 3 days</option>
-            <option value="7">In a week</option>
-            <option value="14">In two weeks</option>
-            <option value="30">In a month</option>
-          </Select>
-        )}
-      </Field>
-      <SubmitButton pendingLabel="Saving…">Complete follow-up</SubmitButton>
+      <OutcomeFields personName={personName} />
+      <SubmitButton pendingLabel="Saving…">Save outcome</SubmitButton>
     </form>
   );
 }

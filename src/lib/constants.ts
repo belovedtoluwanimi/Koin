@@ -18,6 +18,24 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number]["key"];
 /** Types KOIN doesn't send yet: kept for the database, hidden from preferences so no setting promises something that never arrives. */
 export const NOTIFICATION_TYPES_NOT_SENT: readonly NotificationType[] = ["group.update", "discipleship.reminder"];
 
+/**
+ * What happened on a follow-up. `contact` outcomes mean they were actually
+ * reached (the journey's "last contact" updates); the others are attempts.
+ * `next` is the suggested follow-up, which the person can change.
+ */
+export const TASK_OUTCOMES = [
+  { key: "reached", label: "Spoke with them", contact: true, next: null },
+  { key: "messaged", label: "They replied to a message", contact: true, next: null },
+  { key: "visited", label: "Visited in person", contact: true, next: null },
+  { key: "call_back", label: "Asked me to call back", contact: true, next: { days: 1, title: "Call back" } },
+  { key: "not_interested", label: "Not interested right now", contact: true, next: null },
+  { key: "no_answer", label: "No answer", contact: false, next: { days: 1, title: "Try again" } },
+  { key: "voicemail", label: "Left a voicemail", contact: false, next: { days: 2, title: "Try again" } },
+  { key: "wrong_number", label: "Wrong number", contact: false, next: null },
+] as const satisfies readonly { key: string; label: string; contact: boolean; next: { days: number; title: string } | null }[];
+export type TaskOutcome = (typeof TASK_OUTCOMES)[number]["key"];
+export const outcomeOf = (key: string | null | undefined) => TASK_OUTCOMES.find((o) => o.key === key);
+
 export const STAGE_MILESTONES = ["contacted", "returned", "connected"] as const;
 export type StageMilestone = (typeof STAGE_MILESTONES)[number];
 export const STAGE_MILESTONE_LABELS: Record<StageMilestone, string> = {

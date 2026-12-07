@@ -78,6 +78,35 @@ export async function getAttention(ctx: Ctx): Promise<AttentionItem[]> {
         });
       }
 
+      if (ctx.can("followup.assign")) {
+        const escalatedWhere = and(
+          eq(followUpTasks.organizationId, ctx.orgId),
+          eq(followUpTasks.status, "pending"),
+          sql`${followUpTasks.escalatedAt} is not null`,
+          isNull(people.deletedAt),
+        );
+        const late = await tx
+          .select({ id: people.id, firstName: people.firstName, lastName: people.lastName, n: sql<number>`count(*) over ()::int` })
+          .from(followUpTasks)
+          .innerJoin(people, eq(people.id, followUpTasks.personId))
+          .where(escalatedWhere)
+          .orderBy(asc(followUpTasks.dueAt))
+          .limit(4);
+        const n = late[0]?.n ?? 0;
+        if (n > 0) {
+          items.push({
+            key: "followup.escalated",
+            module: "followup",
+            tone: "urgent",
+            title: `${n} follow-up${n === 1 ? " needs" : "s need"} a leader`,
+            detail: `Still not done ${settings?.escalateAfterHours ?? 48} hours after they were due. Reassign them or check in with the team.`,
+            href: "/follow-up?view=tasks&scope=escalated",
+            count: n,
+            people: late.map((p) => ({ id: p.id, name: name(p) })),
+          });
+        }
+      }
+
       const { contacted: contactedAt } = await stageMilestones(tx, ctx.orgId);
       const uncontactedWhere = and(
         eq(followUps.organizationId, ctx.orgId),
