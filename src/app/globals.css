@@ -185,6 +185,20 @@ html.dark {
   from { background-position: -200% 0; }
   to { background-position: 200% 0; }
 }
+/* The footer's "constellation": people drifting gently, lines glowing. */
+@keyframes koin-drift {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(var(--dx, 4px), var(--dy, -6px)); }
+}
+@keyframes koin-glow {
+  0%, 100% { opacity: 0.18; }
+  50% { opacity: 0.5; }
+}
+@keyframes koin-wave {
+  0%, 60%, 100% { transform: rotate(0deg); }
+  10%, 30% { transform: rotate(14deg); }
+  20%, 40% { transform: rotate(-8deg); }
+}
 
 @layer base {
   html {
