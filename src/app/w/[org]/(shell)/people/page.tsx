@@ -1,20 +1,22 @@
-import { Download, Upload, UsersRound } from "lucide-react";
+import { Archive, Download, Upload, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccessDenied } from "@/components/app/access-denied";
 import { FilterTabs, Pagination, SearchForm } from "@/components/app/filters";
-import { StatusBadge } from "@/components/app/status";
 import { AddPersonButton } from "@/components/people/add-person";
+import { PeopleFilters } from "@/components/people/people-filters";
+import { PeopleTable, type PeopleRow } from "@/components/people/people-table";
 import { Button } from "@/components/ui/button";
-import { Avatar, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
-import { relative } from "@/lib/utils";
+import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { requireOrgPage } from "@/server/authz/context";
 import { getOrganizationProfile } from "@/server/services/organizations";
-import { listAssignableTeam, listPeople, peopleStatusCounts } from "@/server/services/people";
+import { AGE_BANDS, listAssignableTeam, listPeople, peopleStatusCounts } from "@/server/services/people";
+import { peopleFilterOptions } from "@/server/services/people-tools";
 
 export const metadata = { title: "People" };
 
-type SP = { q?: string; status?: string; tag?: string; page?: string; view?: string };
+type SP = { q?: string; status?: string; tag?: string; group?: string; ministry?: string; age?: string; gender?: string; dateField?: string; from?: string; to?: string; page?: string; view?: string };
+const FILTERS = ["q", "status", "tag", "group", "ministry", "age", "gender", "dateField", "from", "to"] as const;
 
 export default async function PeoplePage({ params, searchParams }: { params: Promise<{ org: string }>; searchParams: Promise<SP> }) {
   const { org } = await params;
@@ -23,21 +25,41 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
   if (!ctx.can("people.view")) return <AccessDenied what="the people directory" />;
   const base = `/w/${org}/people`;
   if (sp.view === "attention") redirect(`${base}/absent`);
+  const archived = sp.view === "archived" && ctx.can("people.delete");
   const page = Math.max(1, Number(sp.page) || 1);
+  const filter = Object.fromEntries(FILTERS.map((k) => [k, sp[k] || undefined])) as Record<(typeof FILTERS)[number], string | undefined>;
+  const canEdit = ctx.can("people.edit");
+  const canArchive = ctx.can("people.delete");
 
-  const [counts, result, team, profile] = await Promise.all([
+  const [counts, result, team, profile, options] = await Promise.all([
     peopleStatusCounts(ctx),
-    listPeople(ctx, { q: sp.q, status: sp.status, tag: sp.tag, page, pageSize: 25 }),
-    ctx.can("people.create") ? listAssignableTeam(ctx) : [],
+    listPeople(ctx, { ...filter, archived, page, pageSize: 25 }),
+    ctx.can("people.create") || canEdit ? listAssignableTeam(ctx) : [],
     ctx.can("people.create") ? getOrganizationProfile(ctx) : null,
+    peopleFilterOptions(ctx),
   ]);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const qs = (o: Partial<SP>) => {
     const p = new URLSearchParams();
-    for (const [k, v] of Object.entries({ q: sp.q, status: sp.status, tag: sp.tag, ...o })) if (v) p.set(k, String(v));
+    for (const [k, v] of Object.entries({ ...filter, view: archived ? "archived" : undefined, ...o })) if (v) p.set(k, String(v));
     const s = p.toString();
     return s ? `${base}?${s}` : base;
   };
+  const advanced = ["group", "ministry", "age", "gender", "from", "to", "tag"].some((k) => filter[k as keyof typeof filter]);
+  const filtered = Object.values(filter).some(Boolean);
+  const exportQs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][]).toString();
+  const rows: PeopleRow[] = result.rows.map((p) => ({
+    id: p.id,
+    name: `${p.preferredName || p.firstName} ${p.lastName}`.trim(),
+    status: p.status,
+    phone: p.phone,
+    email: p.email,
+    leaderName: p.leaderName,
+    lastSeen: p.lastSeen,
+    detail: [p.householdName, ...p.tags.slice(0, 3)].filter(Boolean).join(" · "),
+    archivedAt: p.deletedAt ? p.deletedAt.toISOString() : null,
+    merged: !!p.mergedIntoId,
+  }));
 
   return (
     <div className="animate-rise">
@@ -48,8 +70,8 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
           <>
             {ctx.can("people.export") && (
               <Button variant="secondary" asChild>
-                <a href={`/api/v1/orgs/${org}/people/export`}>
-                  <Download /> Export
+                <a href={`/api/v1/orgs/${org}/people/export${exportQs ? `?${exportQs}` : ""}`}>
+                  <Download /> {filtered ? "Export these" : "Export"}
                 </a>
               </Button>
             )}
@@ -70,7 +92,7 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <FilterTabs
           label="Filter people"
-          active={sp.status ?? "all"}
+          active={archived ? "archived" : (sp.status ?? "all")}
           items={[
             { key: "all", label: "Everyone", href: base, count: total },
             { key: "visitor", label: "Visitors", href: `${base}?status=visitor`, count: counts.visitor ?? 0 },
@@ -78,22 +100,28 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
             { key: "member", label: "Members", href: `${base}?status=member`, count: counts.member ?? 0 },
             { key: "inactive", label: "Inactive", href: `${base}?status=inactive`, count: counts.inactive ?? 0 },
             { key: "absent", label: "Not seen lately", href: `${base}/absent` },
+            ...(canArchive ? [{ key: "archived", label: "Archived", href: `${base}?view=archived` }] : []),
           ]}
         />
-        <SearchForm defaultValue={sp.q} placeholder="Search by name, phone or email" hidden={{ status: sp.status, tag: sp.tag }} />
+        <SearchForm defaultValue={sp.q} placeholder="Search by name, phone or email" hidden={{ ...filter, q: undefined, view: archived ? "archived" : undefined }} />
       </div>
-      {sp.tag && (
-        <p className="mb-3 text-sm text-sand-600">
-          Tagged <Badge tone="emerald">{sp.tag}</Badge>{" "}
-          <Link href={qs({ tag: undefined, page: undefined })} className="ml-1 text-emerald-700 hover:underline">
-            Clear
-          </Link>
-        </p>
+
+      {!archived && (
+        <PeopleFilters
+          base={base}
+          values={sp}
+          options={{ groups: options.groups, ministries: options.ministries, tags: options.tags, ageBands: AGE_BANDS.map((x) => ({ key: x.key, label: x.label })) }}
+          advanced={advanced}
+          clearHref={qs({ group: undefined, ministry: undefined, age: undefined, gender: undefined, dateField: undefined, from: undefined, to: undefined, tag: undefined, page: undefined })}
+          matches={result.total}
+        />
       )}
 
-      {result && result.rows.length === 0 ? (
+      {result.rows.length === 0 ? (
         <Card>
-          {sp.q || sp.status || sp.tag ? (
+          {archived ? (
+            <EmptyState icon={<Archive />} title="No archived people" description="People you archive appear here, so you can bring them back if it was a mistake." />
+          ) : filtered ? (
             <EmptyState icon={<UsersRound />} title="No one matches that search" description="Try a different name, phone number or filter." />
           ) : (
             <EmptyState
@@ -104,69 +132,21 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
             />
           )}
         </Card>
-      ) : result ? (
+      ) : (
         <>
-          {/* Desktop table */}
-          <Card className="hidden overflow-hidden md:block">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-sand-200 bg-sand-50/60 text-left text-xs font-medium text-sand-500">
-                  <th className="px-5 py-3 font-medium">Name</th>
-                  <th className="px-3 py-3 font-medium">Status</th>
-                  <th className="px-3 py-3 font-medium">Contact</th>
-                  <th className="px-3 py-3 font-medium">Leader</th>
-                  <th className="px-5 py-3 text-right font-medium">Last seen</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-sand-100">
-                {result.rows.map((p) => (
-                  <tr key={p.id} className="group relative hover:bg-sand-50">
-                    <td className="px-5 py-3">
-                      <Link href={`${base}/${p.id}`} className="flex items-center gap-3 after:absolute after:inset-0">
-                        <Avatar name={`${p.firstName} ${p.lastName}`} size="sm" />
-                        <span className="min-w-0">
-                          <span className="block truncate font-medium text-ink">{`${p.preferredName || p.firstName} ${p.lastName}`}</span>
-                          {(p.householdName || p.tags.length > 0) && (
-                            <span className="block truncate text-xs text-sand-500">{[p.householdName, ...p.tags.slice(0, 3)].filter(Boolean).join(" · ")}</span>
-                          )}
-                        </span>
-                      </Link>
-                    </td>
-                    <td className="px-3 py-3">
-                      <StatusBadge value={p.status} />
-                    </td>
-                    <td className="px-3 py-3 text-sand-600">
-                      <span className="block truncate">{p.phone ?? "—"}</span>
-                      <span className="block max-w-56 truncate text-xs text-sand-500">{p.email}</span>
-                    </td>
-                    <td className="px-3 py-3 text-sand-600">{p.leaderName ?? <span className="text-sand-400">—</span>}</td>
-                    <td className="px-5 py-3 text-right text-sand-500 tabular">{p.lastSeen ? relative(p.lastSeen) : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
-          {/* Mobile cards */}
-          <ul className="flex flex-col gap-2 md:hidden">
-            {result.rows.map((p) => (
-              <li key={p.id}>
-                <Link href={`${base}/${p.id}`} className="flex items-center gap-3 rounded-lg border border-sand-200 bg-surface p-3.5 shadow-card active:bg-sand-50">
-                  <Avatar name={`${p.firstName} ${p.lastName}`} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-medium">{`${p.preferredName || p.firstName} ${p.lastName}`}</span>
-                    <span className="block truncate text-[13px] text-sand-500">
-                      {p.phone ?? p.email ?? "No contact details"}
-                      {p.householdName && ` · ${p.householdName}`}
-                    </span>
-                  </span>
-                  <StatusBadge value={p.status} />
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <PeopleTable
+            slug={org}
+            rows={rows}
+            total={result.total}
+            filter={filter}
+            canEdit={canEdit}
+            canArchive={canArchive}
+            archived={archived}
+            options={{ team, groups: options.groups, tags: options.tags }}
+          />
           <Pagination page={result.page} pageSize={result.pageSize} total={result.total} href={(p) => qs({ page: String(p) })} />
         </>
-      ) : null}
+      )}
     </div>
   );
 }

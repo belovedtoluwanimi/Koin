@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { expect, test, type Page } from "@playwright/test";
+import { submitNewPerson } from "./helpers";
 
 /**
  * WhatsApp end to end against a local mock of Meta's Graph API (the app's
@@ -52,7 +53,7 @@ async function addPerson(page: Page, slug: string, first: string, phone: string,
   await page.getByLabel("Last name").fill("Okafor");
   await page.getByRole("dialog").locator('input[name="phone"]').fill(phone);
   if (optIn) await page.getByRole("dialog").getByLabel("Happy to receive WhatsApp messages").check();
-  await page.getByRole("button", { name: "Add person" }).last().click();
+  await submitNewPerson(page);
   await page.waitForURL(new RegExp(`/w/${slug}/people/[0-9a-f-]{36}$`));
 }
 

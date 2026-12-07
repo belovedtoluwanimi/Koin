@@ -1,6 +1,6 @@
 import { CalendarClock, ChevronLeft, HeartHandshake, Mail, MessageCircle, Phone, Plus } from "lucide-react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AccessDenied } from "@/components/app/access-denied";
 import { StatusBadge } from "@/components/app/status";
 import { Timeline } from "@/components/app/timeline";
@@ -29,6 +29,7 @@ import { consentProblem } from "@/server/services/consent";
 import { listMessages, listTemplates } from "@/server/services/messaging";
 import { getOrganizationProfile } from "@/server/services/organizations";
 import { displayName, getPersonProfile, listAssignableTeam } from "@/server/services/people";
+import { mergedTarget, possibleDuplicatesOf } from "@/server/services/people-tools";
 import { listPrayer } from "@/server/services/prayer";
 import { placementOptions, suggestFellowship } from "@/server/services/groups";
 import { PlaceSelect } from "@/components/groups/placement";
@@ -36,8 +37,9 @@ import { runInTenant } from "@/server/db";
 import { integrations } from "@/server/db/schema";
 import { and, eq } from "drizzle-orm";
 
-export default async function PersonPage({ params }: { params: Promise<{ org: string; id: string }> }) {
+export default async function PersonPage({ params, searchParams }: { params: Promise<{ org: string; id: string }>; searchParams: Promise<{ merged?: string }> }) {
   const { org, id } = await params;
+  const { merged } = await searchParams;
   const ctx = await requireOrgPage(org);
   if (!ctx.can("people.view")) return <AccessDenied what="people profiles" />;
   const base = `/w/${org}`;
@@ -46,17 +48,24 @@ export default async function PersonPage({ params }: { params: Promise<{ org: st
   try {
     profile = await getPersonProfile(ctx, id);
   } catch (e) {
-    if (e instanceof NotFoundError) notFound();
+    if (e instanceof NotFoundError) {
+      // A record merged into another opens the one it was merged into.
+      const to = await mergedTarget(ctx, id);
+      if (to) redirect(`/w/${org}/people/${to}`);
+      notFound();
+    }
     throw e;
   }
   const { person, leader, groups, pathways, lastSeen } = profile;
   const name = displayName(person);
   const canCare = ctx.can("care.view") || ctx.can("care.view_all");
 
-  const [household, giving, sundays] = await Promise.all([
+  const canMerge = ctx.can("people.edit") && ctx.can("people.delete");
+  const [household, giving, sundays, duplicates] = await Promise.all([
     getHouseholdForPerson(ctx, id),
     ctx.can("giving.view") ? personGiving(ctx, id) : null,
     ctx.canAny("attendance.view", "attendance.record") ? personServiceAttendance(ctx, id) : null,
+    canMerge ? possibleDuplicatesOf(ctx, id) : [],
   ]);
   const [followUp, team, timeline, cases, prayers, messages, templates, settings, waConnected] = await Promise.all([
     ctx.can("followup.view") ? getFollowUpForPerson(ctx, id) : null,
@@ -207,6 +216,34 @@ export default async function PersonPage({ params }: { params: Promise<{ org: st
         </div>
       </header>
 
+      {merged && (
+        <p role="status" className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+          Merged. Everything from the duplicate record is now here.
+        </p>
+      )}
+      {duplicates.length > 0 && (
+        <Card className="mb-6 border-warning/30 p-4" data-testid="possible-duplicates">
+          <p className="mb-2 text-sm font-medium">This might be the same person as:</p>
+          <ul className="flex flex-col gap-2">
+            {duplicates.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span>
+                  <Link href={`${base}/people/${d.id}`} className="font-medium hover:underline">
+                    {d.name}
+                  </Link>{" "}
+                  <span className="text-sand-500">
+                    · {d.reason}
+                    {d.phone && ` · ${d.phone}`}
+                  </span>
+                </span>
+                <Button size="sm" variant="secondary" asChild>
+                  <Link href={`${base}/people/${id}/merge?with=${d.id}`}>Compare and merge</Link>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-6">
           <Card>

@@ -188,7 +188,7 @@ export const GUIDE: GuideGroup[] = [
         video: "pastor",
         intro: "You see the whole church: how people are growing, and who needs care.",
         steps: [
-          { title: "Start each day on the Overview", detail: "“This week” and “Church at a glance” show the numbers; “Attention needed” shows people who missed Sundays, overdue follow-ups and urgent care." },
+          { title: "Start each day on the Overview", detail: "“This week” and “Church at a glance” show the numbers; “Attention needed” shows people who missed Sundays, overdue follow-ups and urgent care. Press “Handled” once you've dealt with an item (it comes back if something new turns up), or “Snooze” to set it aside for a week. Items you set aside are listed underneath, with “Bring back”." },
           { title: "Open any person", detail: "A profile shows their follow-up journey, Sunday school class and house fellowship, household, giving (if you can see it), care, prayer and every activity." },
           { title: "Post announcements", detail: "See Announcements below." },
           { title: "Check on people not seen lately", detail: "People → “Not seen lately” lists everyone who usually comes but hasn't been seen for a few weeks. Each person goes to their group leader, else their own leader or follow-up person, else a pastor. Use “All open” and “Unassigned” to check nobody is left out, tick people to give them to someone, and “Resolve” or “Dismiss” with a note when it's handled. People who come back are resolved automatically." },
@@ -289,11 +289,15 @@ export const GUIDE: GuideGroup[] = [
         video: "people",
         intro: "People is your church directory: visitors, regular attenders, members and inactive.",
         steps: [
-          { title: "Add someone", detail: "People → “Add person”. Name, phone (local numbers like 0803 123 4567 are fine), email and status. A new member is given a follow-up person automatically." },
+          { title: "Add someone", detail: "People → “Add person”. Name, phone (local numbers like 0803 123 4567 are fine), email and status. A new member is given a follow-up person automatically. If they look like someone already in KOIN (same phone, email or name), you're shown who first." },
           { title: "Add their details", detail: "Use “Edit” on their profile: date of birth (the year is optional), wedding anniversary, gender, marital status, address, area, tags and ministries." },
           { title: "Place them", detail: "On the profile, choose their Sunday school class and house fellowship." },
           { title: "Import from a spreadsheet", detail: "People → “Import”. Choose a CSV file with first_name, last_name, email, phone, status, date_of_birth and city. Press “Preview import”, check the results, then “Import”. People already in KOIN are skipped." },
-          { title: "Export", detail: "“Export” downloads everyone as a CSV (for those allowed)." },
+          { title: "Find people", detail: "Open “More filters” to narrow the list by group (or not in any group), ministry, tag, age, gender, or first-visit and membership dates." },
+          { title: "Change many people at once", detail: "Tick people in the list, or “Select all” to take everyone matching your filters. Then add or remove a tag, change status, assign a leader, add to a group or archive. Up to 500 at a time, and every change is recorded." },
+          { title: "Merge duplicates", detail: "When a profile looks like someone else's, KOIN shows “This might be the same person”. Press “Compare and merge”, choose which record to keep, and press “Merge records”. Attendance, groups, gifts, follow-up, care, prayer and messages all move across." },
+          { title: "Undo an archive", detail: "People → “Archived” lists everyone archived. Press “Restore” to bring someone back." },
+          { title: "Export", detail: "“Export” downloads everyone as a CSV (for those allowed). With filters on, it downloads just the people shown." },
         ],
       },
       {

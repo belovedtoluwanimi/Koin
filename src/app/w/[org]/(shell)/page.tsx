@@ -10,7 +10,8 @@ import { requireOrgPage } from "@/server/authz/context";
 import { runInTenant } from "@/server/db";
 import { people } from "@/server/db/schema";
 import { listActivities } from "@/server/services/activity";
-import { getAttention, type AttentionItem } from "@/server/services/attention";
+import { getAttentionView, type AttentionItem } from "@/server/services/attention";
+import { AttentionActions, BringBackButton } from "@/components/app/attention-controls";
 import { careStats } from "@/server/services/care";
 import { celebrationsThisWeek } from "@/server/services/celebrations";
 import { discipleshipOverview } from "@/server/services/discipleship";
@@ -34,8 +35,8 @@ export default async function OverviewPage({ params }: { params: Promise<{ org: 
   const weekAgo = daysFromNow(-7);
 
   const [kpis, celebrations] = await Promise.all([dashboardKpis(ctx), ctx.can("people.view") ? celebrationsThisWeek(ctx) : null]);
-  const [attention, fu, prayer, care, disc, tasks, recent] = await Promise.all([
-    getAttention(ctx),
+  const [{ items: attention, setAside }, fu, prayer, care, disc, tasks, recent] = await Promise.all([
+    getAttentionView(ctx),
     ctx.can("followup.view") ? followUpStats(ctx, weekAgo) : null,
     prayerStats(ctx, weekAgo),
     careStats(ctx),
@@ -115,10 +116,10 @@ export default async function OverviewPage({ params }: { params: Promise<{ org: 
           ) : (
             <ul className="flex flex-col gap-3">
               {attention.map((a) => (
-                <li key={a.key}>
+                <li key={a.key} className="flex flex-col gap-1 rounded-lg border border-sand-200 bg-surface shadow-card transition-all hover:border-sand-300 hover:shadow-pop sm:flex-row sm:items-center">
                   <Link
                     href={`${base}${a.href}`}
-                    className="group flex items-center gap-4 rounded-lg border border-sand-200 bg-surface p-4 shadow-card transition-all hover:border-sand-300 hover:shadow-pop sm:p-5"
+                    className="group flex min-w-0 flex-1 items-center gap-4 p-4 sm:p-5"
                   >
                     <span className={cn("h-10 w-1 shrink-0 rounded-full", toneStyle[a.tone])} aria-hidden />
                     <div className="min-w-0 flex-1">
@@ -140,9 +141,32 @@ export default async function OverviewPage({ params }: { params: Promise<{ org: 
                     </div>
                     <ArrowRight className="size-4 shrink-0 text-sand-400 transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
                   </Link>
+                  <div className="px-3 pb-3 sm:py-3 sm:pl-0">
+                    <AttentionActions slug={org} itemKey={a.key} title={a.title} />
+                  </div>
                 </li>
               ))}
             </ul>
+          )}
+          {setAside.length > 0 && (
+            <details className="mt-3 text-sm">
+              <summary className="cursor-pointer text-sand-500 hover:text-ink">
+                {setAside.length} set aside
+              </summary>
+              <ul className="mt-2 flex flex-col divide-y divide-sand-100 rounded-lg border border-sand-200 bg-surface">
+                {setAside.map((a) => (
+                  <li key={a.key} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{a.title}</span>
+                      <span className="block text-[12px] text-sand-500">
+                        {a.mode === "snoozed" && a.until ? `Snoozed until ${formatDate(a.until)}` : "Handled. Comes back if something new turns up."}
+                      </span>
+                    </span>
+                    <BringBackButton slug={org} itemKey={a.key} title={a.title} />
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
         </section>
 

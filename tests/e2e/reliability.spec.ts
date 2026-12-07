@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { db, login } from "./helpers";
+import { db, login, submitNewPerson } from "./helpers";
 
 test("the frequent job endpoint needs the cron secret and only delivers due work", async ({ request }) => {
   expect((await request.get("/api/cron/jobs")).status()).toBe(401);
@@ -72,7 +72,7 @@ test("a follow-up can be cancelled with a reason that lands on the timeline", as
   await page.getByLabel("First name").fill("Cancel");
   await page.getByLabel("Last name").fill("Me");
   await page.getByRole("dialog").locator('input[name="phone"]').fill(phone);
-  await page.getByRole("button", { name: "Add person" }).last().click();
+  await submitNewPerson(page);
   await page.waitForURL(/\/w\/grace-city\/people\/[0-9a-f-]{36}$/);
   const id = page.url().split("/").at(-1)!;
   await db(async (sql) => {

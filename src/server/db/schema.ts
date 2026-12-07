@@ -27,6 +27,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 const citext = customType<{ data: string }>({ dataType: () => "citext" });
@@ -395,6 +396,8 @@ export const people = pgTable(
     weddingAnniversary: date("wedding_anniversary"),
     /** "single" | "married" | "widowed" | "divorced" | "separated". */
     maritalStatus: text("marital_status"),
+    /** Set when this record was merged into another: it stays archived and can't be restored. */
+    mergedIntoId: uuid("merged_into_id").references((): AnyPgColumn => people.id, { onDelete: "set null" }),
   },
   (t) => [
     index("people_org_name_idx").on(t.organizationId, t.lastName, t.firstName),
@@ -519,6 +522,28 @@ export const groupMembers = pgTable(
  * came) identifies it, so the weekly scan never opens a second one for the
  * same absence. Nothing is sent without a person approving it.
  */
+/**
+ * A team member set an attention item aside: "handled" hides it until what it
+ * shows changes (the fingerprint); "snoozed" hides it until `until`.
+ */
+export const attentionDismissals = pgTable(
+  "attention_dismissals",
+  {
+    id: id(),
+    organizationId: orgId(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    itemKey: text("item_key").notNull(),
+    /** What the item showed when it was set aside: its count and the people in it. */
+    fingerprint: text("fingerprint").notNull(),
+    /** Null for "handled". */
+    until: ts("until"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("attention_dismissals_uq").on(t.organizationId, t.userId, t.itemKey)],
+);
+
 export const absenceReviews = pgTable(
   "absence_reviews",
   {

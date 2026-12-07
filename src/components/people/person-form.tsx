@@ -47,9 +47,32 @@ export function PersonForm({
 }) {
   const [state, formAction] = useActionState(action, undefined);
   const fe = state?.fieldErrors;
+  const duplicates = ((state?.data as { duplicates?: { id: string; name: string; reason: string; phone: string | null; email: string | null }[] } | undefined)?.duplicates ?? []);
+  // Only shown after the server answers, so this runs in the browser.
+  const peopleBase = `${typeof window === "undefined" ? "" : (window.location.pathname.match(/^\/w\/[^/]+/)?.[0] ?? "")}/people`;
   return (
     <form action={formAction} className="flex flex-col gap-5" noValidate>
       <FormMessage state={state} />
+      {duplicates.length > 0 && (
+        <div className="rounded-md border border-warning/30 bg-warning-soft p-3 text-sm" data-testid="possible-duplicates">
+          <p className="mb-2 font-medium">Already in KOIN?</p>
+          <ul className="mb-2 flex flex-col gap-1">
+            {duplicates.map((d) => (
+              <li key={d.id}>
+                <a href={`${peopleBase}/${d.id}`} className="font-medium text-emerald-700 hover:underline">
+                  {d.name}
+                </a>{" "}
+                <span className="text-sand-600">
+                  · {d.reason}
+                  {d.phone && ` · ${d.phone}`}
+                  {d.email && ` · ${d.email}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <Checkbox name="confirmDuplicate" label="This is a different person. Add them anyway." />
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="First name" error={fe?.firstName}>
           {(p) => <Input {...p} name="firstName" defaultValue={defaults.firstName} required autoComplete="off" />}

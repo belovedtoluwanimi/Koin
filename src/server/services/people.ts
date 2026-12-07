@@ -1,6 +1,6 @@
 import "server-only";
 import { hasRealYear, UNKNOWN_YEAR } from "@/lib/dates";
-import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Ctx } from "@/server/authz/context";
 import { q } from "@/server/db/sql";
@@ -131,22 +131,66 @@ export function personSearchCondition(q: string): SQL | undefined {
   );
 }
 
-export type PeopleFilter = { q?: string; status?: string; tag?: string; page?: number; pageSize?: number };
+export type PeopleFilter = {
+  q?: string;
+  status?: string;
+  tag?: string;
+  group?: string;
+  ministry?: string;
+  age?: string;
+  gender?: string;
+  /** Which date `from`/`to` apply to. */
+  dateField?: string;
+  from?: string;
+  to?: string;
+  archived?: boolean;
+  page?: number;
+  pageSize?: number;
+};
+
+export const AGE_BANDS = [
+  { key: "child", label: "Children (0–12)", min: 0, max: 12 },
+  { key: "teen", label: "Teenagers (13–17)", min: 13, max: 17 },
+  { key: "young", label: "Young adults (18–35)", min: 18, max: 35 },
+  { key: "adult", label: "Adults (36–59)", min: 36, max: 59 },
+  { key: "senior", label: "60 and over", min: 60, max: 200 },
+  { key: "unknown", label: "Age not known", min: -1, max: -1 },
+] as const;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The WHERE clause for a people filter. Shared by the list, the export and bulk actions. */
+export function peopleWhere(orgId: string, f: PeopleFilter) {
+  const status = ["visitor", "regular", "member", "inactive"].includes(f.status ?? "") ? (f.status as "visitor" | "regular" | "member" | "inactive") : undefined;
+  const band = AGE_BANDS.find((b) => b.key === f.age);
+  const knownAge = sql`${people.dateOfBirth} is not null and extract(year from ${people.dateOfBirth}) > 1000`;
+  const age = sql`extract(year from age(current_date, ${people.dateOfBirth}))`;
+  const dateCol = f.dateField === "joined" ? people.joinedAt : people.firstVisitAt;
+  const groupId = f.group && z.uuid().safeParse(f.group).success ? f.group : f.group === "none" ? "none" : undefined;
+  return and(
+    eq(people.organizationId, orgId),
+    f.archived ? isNotNull(people.deletedAt) : isNull(people.deletedAt),
+    status ? eq(people.status, status) : undefined,
+    f.tag ? sql`${f.tag.toLowerCase()} = any(${people.tags})` : undefined,
+    f.ministry ? sql`${f.ministry} = any(${people.ministries})` : undefined,
+    f.gender === "unknown" ? sql`coalesce(${people.gender}, '') = ''` : f.gender ? eq(people.gender, f.gender) : undefined,
+    band ? (band.key === "unknown" ? sql`not (${knownAge})` : sql`${knownAge} and ${age} between ${band.min} and ${band.max}`) : undefined,
+    groupId === "none"
+      ? sql`not exists (select 1 from ${groupMembers} gm join ${groups} g on g.id = gm.group_id and g.deleted_at is null where gm.person_id = ${q(people.id)})`
+      : groupId
+        ? sql`exists (select 1 from ${groupMembers} gm where gm.person_id = ${q(people.id)} and gm.group_id = ${groupId})`
+        : undefined,
+    f.from && DATE_RE.test(f.from) ? sql`${dateCol} >= ${f.from}::date` : undefined,
+    f.to && DATE_RE.test(f.to) ? sql`${dateCol} <= ${f.to}::date` : undefined,
+    f.q ? personSearchCondition(f.q) : undefined,
+  );
+}
 
 export async function listPeople(ctx: Ctx, f: PeopleFilter = {}) {
   ctx.require("people.view");
+  if (f.archived) ctx.require("people.delete");
   const pageSize = Math.min(Math.max(f.pageSize ?? 25, 1), 100);
   const page = Math.max(f.page ?? 1, 1);
-  const status = ["visitor", "regular", "member", "inactive"].includes(f.status ?? "")
-    ? (f.status as "visitor" | "regular" | "member" | "inactive")
-    : undefined;
-  const where = and(
-    eq(people.organizationId, ctx.orgId),
-    isNull(people.deletedAt),
-    status ? eq(people.status, status) : undefined,
-    f.tag ? sql`${f.tag} = any(${people.tags})` : undefined,
-    f.q ? personSearchCondition(f.q) : undefined,
-  );
+  const where = peopleWhere(ctx.orgId, f);
   return ctx.run(async (tx) => {
     const rows = await tx
       .select({
@@ -161,6 +205,8 @@ export async function listPeople(ctx: Ctx, f: PeopleFilter = {}) {
         photoFileId: people.photoFileId,
         firstVisitAt: people.firstVisitAt,
         createdAt: people.createdAt,
+        deletedAt: people.deletedAt,
+        mergedIntoId: people.mergedIntoId,
         leaderName: users.name,
         lastSeen: sql<string | null>`(select max(${attendance.date}) from ${attendance} where ${q(attendance.personId)} = ${q(people.id)})`,
         householdName: sql<string | null>`(select h.name from ${householdMembers} hm join ${households} h on h.id = hm.household_id where hm.person_id = ${q(people.id)})`,
@@ -589,7 +635,7 @@ const csvCell = (v: unknown) => {
  * Exports the directory. Contains only directory fields — never pastoral
  * notes, care, or prayer content. Every export is written to the audit log.
  */
-export async function exportPeopleCsv(ctx: Ctx, ip?: string): Promise<string> {
+export async function exportPeopleCsv(ctx: Ctx, ip?: string, filter: PeopleFilter = {}): Promise<string> {
   ctx.require("people.export");
   return ctx.run(async (tx) => {
     const rows = await tx
@@ -615,7 +661,7 @@ export async function exportPeopleCsv(ctx: Ctx, ip?: string): Promise<string> {
         tags: people.tags,
       })
       .from(people)
-      .where(and(eq(people.organizationId, ctx.orgId), isNull(people.deletedAt)))
+      .where(peopleWhere(ctx.orgId, { ...filter, archived: false }))
       .orderBy(asc(people.lastName), asc(people.firstName));
     const placements = await tx
       .select({ personId: groupMembers.personId, name: groups.name, kind: groups.kind })

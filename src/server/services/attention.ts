@@ -4,6 +4,7 @@ import type { Ctx } from "@/server/authz/context";
 import { q } from "@/server/db/sql";
 import {
   absenceReviews,
+  attentionDismissals,
   attendance,
   careCases,
   discipleshipParticipants,
@@ -16,6 +17,9 @@ import {
   people,
   prayerRequests,
 } from "@/server/db/schema";
+import { addDays, zonedToUtc } from "@/lib/dates";
+import { ForbiddenError, NotFoundError } from "@/server/errors";
+import { churchCalendar } from "./calendar";
 import { careVisibility } from "./care";
 import { stageMilestones } from "./followup";
 import { reportGaps } from "./group-reports";
@@ -40,7 +44,7 @@ export type AttentionItem = {
 
 const name = (p: { firstName: string; lastName: string }) => `${p.firstName} ${p.lastName}`.trim();
 
-export async function getAttention(ctx: Ctx): Promise<AttentionItem[]> {
+async function computeAttention(ctx: Ctx): Promise<AttentionItem[]> {
   return ctx.run(async (tx) => {
     const [settings] = await tx.select().from(organizationSettings).where(eq(organizationSettings.organizationId, ctx.orgId));
     const dueHours = settings?.followUpDueHours ?? 48;
@@ -387,4 +391,68 @@ export async function getAttention(ctx: Ctx): Promise<AttentionItem[]> {
     const order = { urgent: 0, soon: 1, gentle: 2 };
     return items.sort((a, b) => order[a.tone] - order[b.tone]);
   });
+}
+
+/* ─────────────────────────── Handled and snoozed ─────────────────────────── */
+
+/** What an item shows: if this changes, a "handled" item comes back. */
+export const attentionFingerprint = (i: AttentionItem) => `${i.count}:${i.people.map((p) => p.id).sort().join(",")}`;
+
+export type SetAside = AttentionItem & { mode: "handled" | "snoozed"; until: Date | null };
+
+/** The items for this team member, without the ones they've set aside, and those set aside. */
+export async function getAttentionView(ctx: Ctx): Promise<{ items: AttentionItem[]; setAside: SetAside[] }> {
+  const all = await computeAttention(ctx);
+  if (!ctx.userId) return { items: all, setAside: [] };
+  const rows = await ctx.run((tx) =>
+    tx
+      .select()
+      .from(attentionDismissals)
+      .where(and(eq(attentionDismissals.organizationId, ctx.orgId), eq(attentionDismissals.userId, ctx.userId!))),
+  );
+  const now = Date.now();
+  const items: AttentionItem[] = [];
+  const setAside: SetAside[] = [];
+  for (const i of all) {
+    const d = rows.find((r) => r.itemKey === i.key);
+    const hidden = d && (d.until ? d.until.getTime() > now : d.fingerprint === attentionFingerprint(i));
+    if (hidden) setAside.push({ ...i, mode: d.until ? "snoozed" : "handled", until: d.until });
+    else items.push(i);
+  }
+  return { items, setAside };
+}
+
+export async function getAttention(ctx: Ctx): Promise<AttentionItem[]> {
+  return (await getAttentionView(ctx)).items;
+}
+
+export const SNOOZE_DAYS = 7;
+
+/**
+ * Sets an item aside for this team member: "handled" until what it shows
+ * changes, or "snoozed" until the start of the day a week from now in the
+ * church's time zone.
+ */
+export async function setAttentionAside(ctx: Ctx, key: string, mode: "handled" | "snoozed") {
+  if (!ctx.userId) throw new ForbiddenError();
+  const item = (await computeAttention(ctx)).find((i) => i.key === key);
+  if (!item) throw new NotFoundError("That item has already cleared.");
+  await ctx.run(async (tx) => {
+    const cal = await churchCalendar(tx, ctx.orgId);
+    const until = mode === "snoozed" ? (zonedToUtc(`${addDays(cal.today, SNOOZE_DAYS)}T00:00`, cal.timezone) ?? new Date(Date.now() + SNOOZE_DAYS * 86400_000)) : null;
+    const values = { organizationId: ctx.orgId, userId: ctx.userId!, itemKey: key, fingerprint: attentionFingerprint(item), until, createdAt: new Date() };
+    await tx
+      .insert(attentionDismissals)
+      .values(values)
+      .onConflictDoUpdate({ target: [attentionDismissals.organizationId, attentionDismissals.userId, attentionDismissals.itemKey], set: { fingerprint: values.fingerprint, until, createdAt: values.createdAt } });
+  });
+  return item;
+}
+
+/** Brings a set-aside item back. */
+export async function bringBackAttention(ctx: Ctx, key: string) {
+  if (!ctx.userId) throw new ForbiddenError();
+  await ctx.run((tx) =>
+    tx.delete(attentionDismissals).where(and(eq(attentionDismissals.organizationId, ctx.orgId), eq(attentionDismissals.userId, ctx.userId!), eq(attentionDismissals.itemKey, key))),
+  );
 }

@@ -41,3 +41,18 @@ export async function plantToken(email: string, kind: "password_reset" | "email_
   });
   return token;
 }
+
+/**
+ * Presses "Add person" in the open dialog. Tests that reuse a name or phone
+ * number get KOIN's "already in KOIN?" check; this confirms it's a new person.
+ */
+export async function submitNewPerson(page: Page) {
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Add person" }).click();
+  const dupes = dialog.getByTestId("possible-duplicates");
+  await Promise.race([page.waitForURL(/\/people\/[0-9a-f-]{36}$/), dupes.waitFor()]).catch(() => {});
+  if (await dupes.isVisible()) {
+    await dialog.getByLabel("This is a different person. Add them anyway.").check();
+    await dialog.getByRole("button", { name: "Add person" }).click();
+  }
+}

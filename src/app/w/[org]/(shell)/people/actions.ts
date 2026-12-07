@@ -7,6 +7,7 @@ import { requireOrg } from "@/server/authz/context";
 import { recordActivity } from "@/server/services/activity";
 import { addPerson } from "@/server/services/followup";
 import * as people from "@/server/services/people";
+import * as tools from "@/server/services/people-tools";
 
 /** People feed the overview, reports and follow-up, so refresh the whole workspace. */
 const refreshWorkspace = (slug: string) => revalidatePath(`/w/${slug}`, "layout");
@@ -41,11 +42,19 @@ function personFromForm(fd: FormData) {
 
 export async function createPersonAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
   let id = "";
+  let dupes: Awaited<ReturnType<typeof tools.duplicatesFor>> = [];
   const res = await act(async () => {
     const ctx = await requireOrg(slug, "people.create");
-    id = (await addPerson(ctx, personFromForm(fd))).id;
+    const input = personFromForm(fd);
+    // Typed in by hand: check first whether they're already in KOIN.
+    if (!bool(fd, "confirmDuplicate")) {
+      dupes = await tools.duplicatesFor(ctx, input);
+      if (dupes.length) return;
+    }
+    id = (await addPerson(ctx, input)).id;
   });
   if (res?.error) return res;
+  if (dupes.length) return { error: "This might be someone who's already in KOIN. Open their record, or tick the box to add a new person anyway.", data: { duplicates: dupes } };
   refreshWorkspace(slug);
   redirect(`/w/${slug}/people/${id}`);
 }
@@ -120,4 +129,46 @@ export async function commitImportAction(slug: string, _: ActionState, fd: FormD
   });
   refreshWorkspace(slug);
   return res;
+}
+
+const FILTER_KEYS = ["q", "status", "tag", "group", "ministry", "age", "gender", "dateField", "from", "to"] as const;
+
+/** Bulk changes from the People list: the ticked people, or everyone matching the filter. */
+export async function bulkPeopleAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "people.view");
+    const scope = str(fd, "scope");
+    const target: tools.BulkTarget =
+      scope === "filter"
+        ? { filter: Object.fromEntries(FILTER_KEYS.map((k) => [k, str(fd, `f_${k}`) || undefined])) }
+        : { ids: list(fd, "ids") };
+    const type = str(fd, "type");
+    const value = str(fd, "value");
+    const action =
+      type === "add_tag" || type === "remove_tag" ? { type, tag: value } : type === "status" ? { type, status: value } : type === "leader" ? { type, userId: value || null } : type === "group" ? { type, groupId: value } : { type };
+    const n = await tools.bulkUpdatePeople(ctx, target, action);
+    return { message: `${type === "archive" ? "Archived" : "Updated"} ${n} ${n === 1 ? "person" : "people"}.`, data: { count: n } };
+  });
+  refreshWorkspace(slug);
+  return res;
+}
+
+export async function restorePersonAction(slug: string, id: string): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "people.delete");
+    const p = await tools.restorePerson(ctx, id);
+    return `${p.firstName} is back in the directory.`;
+  });
+  refreshWorkspace(slug);
+  return res;
+}
+
+export async function mergePeopleAction(slug: string, keepId: string, otherId: string): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "people.edit");
+    await tools.mergePeople(ctx, keepId, otherId);
+  });
+  if (res?.error) return res;
+  refreshWorkspace(slug);
+  redirect(`/w/${slug}/people/${keepId}?merged=1`);
 }
