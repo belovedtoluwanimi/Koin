@@ -59,7 +59,7 @@ export default async function OrganizationPage({ params }: { params: Promise<{ o
           <MinistriesForm slug={slug} selected={settings.ministries} options={DEFAULT_MINISTRIES} />
         </Section>
         <Section id="journey" title="Follow-up journey" description="The stages a visitor moves through as they connect with your church.">
-          <StagesEditor slug={slug} stages={stages.map((s) => ({ id: s.id, name: s.name }))} />
+          <StagesEditor slug={slug} stages={stages.map((s) => ({ id: s.id, name: s.name, milestone: s.milestone }))} />
         </Section>
         <Section id="automation" title="New visitor automation" description="Make sure every visitor is welcomed — even on your busiest Sunday.">
           <AutomationForm slug={slug} config={automation.config} templates={automation.templates} roles={roleOptions} />

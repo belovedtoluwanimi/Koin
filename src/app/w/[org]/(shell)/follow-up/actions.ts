@@ -78,6 +78,16 @@ export async function rescheduleTaskAction(slug: string, taskId: string, _: Acti
   return res;
 }
 
+export async function cancelTaskAction(slug: string, taskId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "followup.edit");
+    const r = await fu.cancelTask(ctx, taskId, str(fd, "reason") || null);
+    refresh(slug, r.personId);
+    return "Follow-up cancelled.";
+  });
+  return res;
+}
+
 export async function reassignTaskAction(slug: string, taskId: string, _: ActionState, fd: FormData): Promise<ActionState> {
   const res = await act(async () => {
     const ctx = await requireOrg(slug, "followup.assign");

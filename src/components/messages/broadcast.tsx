@@ -120,7 +120,12 @@ export function BroadcastForm({
                 {p.reachable}
               </strong>{" "}
               {p.reachable === 1 ? "person" : "people"} will receive it
-              {p.matched > p.reachable && <> ({p.matched - p.reachable} without {channel === "email" ? "an email address" : "a usable phone number"})</>}
+              {p.matched - p.reachable - p.noConsent > 0 && <> · {p.matched - p.reachable - p.noConsent} without {channel === "email" ? "an email address" : "a usable phone number"}</>}
+              {p.noConsent > 0 && (
+                <span data-testid="no-consent">
+                  {" "}· {p.noConsent} left out because they {channel === "email" ? "unsubscribed" : "haven't agreed to WhatsApp messages or replied STOP"}
+                </span>
+              )}
               {p.sample.length > 0 && <span className="text-sand-500"> · {p.sample.join(", ")}{p.reachable > p.sample.length ? "…" : ""}</span>}
             </span>
           ) : (

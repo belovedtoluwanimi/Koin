@@ -68,7 +68,7 @@ export function PathwayEditor({
           <Plus /> Add step
         </Button>
       </fieldset>
-      {id && <p className="text-[13px] text-sand-500">Removing a step also removes any progress recorded for it.</p>}
+      {id && <p className="text-[13px] text-sand-500">Removing a step takes it off the pathway for everyone. Records of who completed it are kept, and progress is counted on the remaining steps.</p>}
       <div>
         <SubmitButton pendingLabel="Saving…">{id ? "Save pathway" : "Create pathway"}</SubmitButton>
       </div>

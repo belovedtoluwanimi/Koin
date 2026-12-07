@@ -110,7 +110,7 @@ export default async function SetupPage({ params, searchParams }: { params: Prom
     body = (
       <FollowUpStep
         slug={slug}
-        stages={stages.map((s) => ({ id: s.id, name: s.name }))}
+        stages={stages.map((s) => ({ id: s.id, name: s.name, milestone: s.milestone }))}
         dueHours={settings.followUpDueHours}
         automationOn={automation.config.isEnabled}
       />

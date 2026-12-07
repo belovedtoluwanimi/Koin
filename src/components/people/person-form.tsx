@@ -24,6 +24,8 @@ export type PersonDefaults = Partial<{
   ministries: string[];
   notes: string | null;
   whatsappOptIn: boolean;
+  /** Set when they replied STOP on WhatsApp: only they can opt back in. */
+  whatsappOptOutAt?: Date | string | null;
   maritalStatus: string | null;
   weddingAnniversary: string | null;
 }>;
@@ -155,7 +157,17 @@ export function PersonForm({
           </Field>
         </>
       )}
-      <Checkbox name="whatsappOptIn" defaultChecked={defaults.whatsappOptIn} label="Happy to receive WhatsApp messages" />
+      {defaults.whatsappOptOutAt ? (
+        <Checkbox
+          name="whatsappOptIn"
+          disabled
+          defaultChecked={false}
+          label="Happy to receive WhatsApp messages"
+          description="They replied STOP on WhatsApp. Only they can turn messages back on, by replying START."
+        />
+      ) : (
+        <Checkbox name="whatsappOptIn" defaultChecked={defaults.whatsappOptIn} label="Happy to receive WhatsApp messages" />
+      )}
       <div className="sticky bottom-0 -mx-5 flex justify-end border-t border-sand-200 bg-surface px-5 pt-4 sm:static sm:mx-0 sm:border-0 sm:px-0 sm:pt-0">
         <SubmitButton className="w-full sm:w-auto" pendingLabel="Saving…">
           {submitLabel}

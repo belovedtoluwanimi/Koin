@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, ilike, isNotNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Ctx } from "@/server/authz/context";
 import type { Tx } from "@/server/db";
@@ -14,6 +14,7 @@ import { assertWithinLimit } from "./limits";
 import { findPersonOrThrow } from "./people";
 import { renderTemplate, toWhatsAppNumber, whatsAppLink } from "@/lib/phone";
 import { notify } from "./notifications";
+import { applyWhatsAppKeyword, consentKeyword, consentProblem, unsubscribeUrl } from "./consent";
 
 export { renderTemplate };
 
@@ -70,7 +71,10 @@ export async function sendMessage(ctx: Ctx, raw: z.input<typeof sendInput>, exis
       church_name: org?.name ?? "",
     });
 
-    const resolution = await resolveProvider(tx, ctx.orgId, input.channel);
+    const connected = await resolveProvider(tx, ctx.orgId, input.channel);
+    // No consent, no automatic message: it is kept in their history with the reason, and nothing is sent.
+    const blocked = consentProblem(person, input.channel);
+    const resolution = connected.provider && blocked ? { provider: null, reason: blocked } : connected;
     const scheduled = input.scheduledFor && input.scheduledFor.getTime() > Date.now() + 60_000;
     if (resolution.provider && input.channel === "whatsapp") await assertWithinLimit(tx, ctx.orgId, "whatsappMessagesPerMonth");
 
@@ -100,7 +104,7 @@ export async function sendMessage(ctx: Ctx, raw: z.input<typeof sendInput>, exis
       type: "message",
       summary: resolution.provider
         ? `${scheduled ? "Scheduled" : "Sent"} ${input.channel === "whatsapp" ? "WhatsApp" : input.channel} message`
-        : `Drafted ${input.channel === "whatsapp" ? "WhatsApp" : input.channel} message (not sent — channel not connected)`,
+        : `Drafted ${input.channel === "whatsapp" ? "WhatsApp" : input.channel} message (not sent — ${connected.provider ? "no permission to message them" : "channel not connected"})`,
       permission: "messages.view",
       resourceType: "message",
       resourceId: msg!.id,
@@ -110,30 +114,74 @@ export async function sendMessage(ctx: Ctx, raw: z.input<typeof sendInput>, exis
   return existingTx ? exec(existingTx) : ctx.run(exec);
 }
 
-/** Delivers a queued message. Called by the job worker. */
+/**
+ * Delivers a queued message. Called by the job worker.
+ *
+ * At most once: the message is marked "delivery started" (and committed)
+ * before it is handed to WhatsApp or email. If the worker dies mid-send, the
+ * retried job finds that mark and records an honest failure instead of
+ * sending again, because KOIN can't know whether the first attempt arrived.
+ */
 export async function deliverMessage(orgId: string, messageId: string) {
-  await runInTenant(orgId, null, async (tx) => {
+  const claimed = await runInTenant(orgId, null, async (tx) => {
     const [msg] = await tx
       .select()
       .from(messages)
       .where(and(eq(messages.id, messageId), eq(messages.organizationId, orgId)))
       .limit(1);
-    if (!msg || !["queued", "scheduled"].includes(msg.status)) return;
-    const resolution = await resolveProvider(tx, orgId, msg.channel);
-    if (!resolution.provider) {
-      await tx.update(messages).set({ status: "not_sent", statusReason: resolution.reason }).where(eq(messages.id, msg.id));
-      return;
+    if (!msg || !["queued", "scheduled"].includes(msg.status)) return null;
+    const stop = async (status: "failed" | "not_sent", statusReason: string) => {
+      await tx.update(messages).set({ status, statusReason }).where(eq(messages.id, msg.id));
+      return null;
+    };
+    if (msg.deliveryStartedAt) {
+      return stop("failed", "Sending was interrupted, so KOIN can't tell whether this arrived. Check with them before sending it again.");
     }
-    const result = await resolution.provider.send({ to: msg.toAddress, body: msg.body, subject: msg.subject, imageUrl: msg.mediaUrl });
-    await tx
+    let body = msg.body;
+    if (msg.personId && msg.direction === "outbound") {
+      // Consent is checked again at delivery: they may have replied STOP after this was scheduled.
+      const [p] = await tx
+        .select({ firstName: people.firstName, preferredName: people.preferredName, whatsappOptIn: people.whatsappOptIn, whatsappOptOutAt: people.whatsappOptOutAt, emailOptOutAt: people.emailOptOutAt, orgName: organizations.name })
+        .from(people)
+        .innerJoin(organizations, eq(organizations.id, people.organizationId))
+        .where(and(eq(people.id, msg.personId), eq(people.organizationId, orgId)))
+        .limit(1);
+      const blocked = p ? consentProblem(p, msg.channel) : null;
+      if (blocked) return stop("not_sent", blocked);
+      const unsub = msg.channel === "email" ? unsubscribeUrl(msg.personId) : null;
+      if (unsub) body = `${body}\n\n—\nDon't want emails from ${p?.orgName ?? "this church"}? Unsubscribe: ${unsub}`;
+    }
+    const resolution = await resolveProvider(tx, orgId, msg.channel);
+    if (!resolution.provider) return stop("not_sent", resolution.reason);
+    const [mine] = await tx
+      .update(messages)
+      .set({ deliveryStartedAt: new Date() })
+      .where(and(eq(messages.id, msg.id), isNull(messages.deliveryStartedAt)))
+      .returning({ id: messages.id });
+    if (!mine) return null; // Another worker got there first.
+    return { msg, body, provider: resolution.provider };
+  });
+  if (!claimed) return;
+
+  const { msg, body, provider } = claimed;
+  let result: Awaited<ReturnType<typeof provider.send>>;
+  try {
+    result = await provider.send({ to: msg.toAddress, body, subject: msg.subject, imageUrl: msg.mediaUrl });
+  } catch (e) {
+    // Nothing was handed over (the provider threw before answering): allow the job to try again.
+    await runInTenant(orgId, null, (tx) => tx.update(messages).set({ deliveryStartedAt: null }).where(eq(messages.id, msg.id)));
+    throw e;
+  }
+  await runInTenant(orgId, null, (tx) =>
+    tx
       .update(messages)
       .set(
         result.ok
           ? { status: result.status, providerMessageId: result.providerMessageId, sentAt: new Date(), statusReason: null }
           : { status: result.status, statusReason: result.reason },
       )
-      .where(eq(messages.id, msg.id));
-  });
+      .where(eq(messages.id, msg.id)),
+  );
 }
 
 export async function retryMessage(ctx: Ctx, id: string) {
@@ -148,7 +196,12 @@ export async function retryMessage(ctx: Ctx, id: string) {
     if (!["failed", "not_sent"].includes(msg.status)) throw new ValidationError("Only failed or unsent messages can be retried.");
     const resolution = await resolveProvider(tx, ctx.orgId, msg.channel);
     if (!resolution.provider) throw new ValidationError(resolution.reason);
-    await tx.update(messages).set({ status: "queued", statusReason: null }).where(eq(messages.id, id));
+    if (msg.personId) {
+      const person = await findPersonOrThrow(tx, ctx.orgId, msg.personId);
+      const blocked = consentProblem(person, msg.channel);
+      if (blocked) throw new ValidationError(blocked);
+    }
+    await tx.update(messages).set({ status: "queued", statusReason: null, deliveryStartedAt: null }).where(eq(messages.id, id));
     await enqueueJob(tx, ctx.orgId, "send_message", { messageId: id });
   });
 }
@@ -260,7 +313,10 @@ export async function sendTemplateByKey(ctx: Ctx, tx: Tx, personId: string, key:
   const person = await findPersonOrThrow(tx, ctx.orgId, personId);
   const [org] = await tx.select({ country: organizations.country, timezone: organizations.timezone }).from(organizations).where(eq(organizations.id, ctx.orgId));
   let channel: "whatsapp" | "email" | "sms" | null = null;
-  if (t.channel !== "email" && person.phone && toWhatsAppNumber(person.phone, org?.country, org?.timezone)) {
+  const canWhatsApp = !consentProblem(person, "whatsapp");
+  if (t.channel !== "email" && !canWhatsApp && person.email && !consentProblem(person, "email") && (await resolveProvider(tx, ctx.orgId, "email")).provider) {
+    channel = "email"; // They haven't agreed to WhatsApp, but email reaches them.
+  } else if (t.channel !== "email" && person.phone && toWhatsAppNumber(person.phone, org?.country, org?.timezone)) {
     const live = (await resolveProvider(tx, ctx.orgId, t.channel)).provider;
     channel = live || !person.email || !(await resolveProvider(tx, ctx.orgId, "email")).provider ? t.channel : "email";
   } else if (person.email) channel = "email";
@@ -350,7 +406,7 @@ export async function receiveWhatsApp(input: { phoneNumberId: string; from: stri
         ? await tx
             .select(personCols)
             .from(people)
-            .where(and(eq(people.organizationId, orgId), sql`right(regexp_replace(coalesce(${people.phone}, ''), '\D', '', 'g'), 9) = ${tail}`))
+            .where(and(eq(people.organizationId, orgId), sql`right(regexp_replace(coalesce(${people.phone}, ''), '\\D', '', 'g'), 9) = ${tail}`))
             .orderBy(desc(people.createdAt))
             .limit(1)
         : [];
@@ -370,11 +426,13 @@ export async function receiveWhatsApp(input: { phoneNumberId: string; from: stri
       })
       .returning({ id: messages.id });
     const name = person ? `${person.firstName} ${person.lastName}`.trim() : (input.profileName ?? `+${from}`);
+    const keyword = consentKeyword(input.body);
+    if (keyword) await handleConsentReply(tx, orgId, from, keyword, person?.id ?? null);
     if (person) {
       await recordActivity(tx, { orgId, userId: null }, {
         personId: person.id,
         type: "message",
-        summary: "Replied on WhatsApp",
+        summary: keyword === "stop" ? "Replied STOP on WhatsApp: no more WhatsApp messages from the church" : keyword === "start" ? "Replied START on WhatsApp: happy to receive messages again" : "Replied on WhatsApp",
         permission: "messages.view",
         resourceType: "message",
         resourceId: msg!.id,
@@ -396,5 +454,34 @@ export async function receiveWhatsApp(input: { phoneNumberId: string; from: stri
       }
     }
     return msg!.id;
+  });
+}
+
+/**
+ * A STOP or START reply: updates everyone with that number, then confirms on
+ * WhatsApp (they've just written, so a normal message is allowed) and keeps
+ * the confirmation in their history.
+ */
+async function handleConsentReply(tx: Tx, orgId: string, from: string, keyword: "stop" | "start", personId: string | null) {
+  const changed = await applyWhatsAppKeyword(tx, orgId, from, keyword);
+  if (!changed) return;
+  const [org] = await tx.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, orgId));
+  const church = org?.name ?? "the church";
+  const body =
+    keyword === "stop"
+      ? `You won't receive any more WhatsApp messages from ${church} through KOIN. Reply START at any time to receive them again.`
+      : `Thank you. You'll receive WhatsApp messages from ${church} again. Reply STOP at any time to stop them.`;
+  const resolution = await resolveProvider(tx, orgId, "whatsapp");
+  const result = resolution.provider ? await resolution.provider.send({ to: from, body }) : null;
+  await tx.insert(messages).values({
+    organizationId: orgId,
+    personId,
+    channel: "whatsapp",
+    toAddress: from,
+    body,
+    status: result ? result.status : "not_sent",
+    statusReason: result ? (result.ok ? null : result.reason) : "WhatsApp isn't connected.",
+    providerMessageId: result?.ok ? result.providerMessageId : null,
+    sentAt: result?.ok ? new Date() : null,
   });
 }

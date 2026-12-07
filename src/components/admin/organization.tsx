@@ -12,7 +12,7 @@ import {
 import { KoinMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, FormMessage, Input, Select, SubmitButton, Switch, Textarea, type ActionState } from "@/components/ui/form";
-import { CONTACT_METHODS, label } from "@/lib/constants";
+import { CONTACT_METHODS, label, STAGE_MILESTONE_LABELS, STAGE_MILESTONES, type StageMilestone } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { ActionForm, Hidden } from "./kit";
 
@@ -281,20 +281,23 @@ export function StagesEditor({
   children,
 }: {
   slug: string;
-  stages: { id: string; name: string }[];
+  stages: { id: string; name: string; milestone: StageMilestone | null }[];
   action?: Action;
   submit?: string;
   children?: React.ReactNode;
 }) {
-  const [rows, setRows] = useState(stages.map((s) => ({ key: s.id, id: s.id, name: s.name })));
+  const toRows = () => stages.map((s) => ({ key: s.id, id: s.id, name: s.name, milestone: s.milestone ?? "" }));
+  const [rows, setRows] = useState(toRows);
   // After saving, adopt the server's stages — new ones now have ids, so
   // saving again updates them instead of creating duplicates.
-  const saved = stages.map((s) => `${s.id}:${s.name}`).join("|");
+  const saved = stages.map((s) => `${s.id}:${s.name}:${s.milestone ?? ""}`).join("|");
   const [synced, setSynced] = useState(saved);
   if (saved !== synced) {
     setSynced(saved);
-    setRows(stages.map((s) => ({ key: s.id, id: s.id, name: s.name })));
+    setRows(toRows());
   }
+  // Each milestone marks one stage: choosing it here takes it off any other stage.
+  const setMilestone = (i: number, m: string) => setRows(rows.map((x, j) => (j === i ? { ...x, milestone: m } : m && x.milestone === m ? { ...x, milestone: "" } : x)));
   const move = (i: number, d: number) => {
     const next = [...rows];
     const [r] = next.splice(i, 1);
@@ -316,6 +319,21 @@ export function StagesEditor({
               maxLength={60}
               required
             />
+            <Select
+              name="stageMilestone"
+              value={i === rows.length - 1 ? "" : r.milestone}
+              onChange={(e) => setMilestone(i, e.target.value)}
+              disabled={i === rows.length - 1}
+              aria-label={`What reaching stage ${i + 1} means`}
+              className="w-40 shrink-0 max-sm:w-28"
+            >
+              <option value="">{i === rows.length - 1 ? "Completes journey" : "Counts as…"}</option>
+              {STAGE_MILESTONES.map((m) => (
+                <option key={m} value={m}>
+                  {STAGE_MILESTONE_LABELS[m]}
+                </option>
+              ))}
+            </Select>
             <Button variant="ghost" size="icon-sm" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>
               <ArrowUp />
             </Button>
@@ -329,10 +347,12 @@ export function StagesEditor({
         ))}
       </ol>
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="secondary" size="sm" onClick={() => setRows([...rows, { key: `new-${Date.now()}`, id: "", name: "" }])} disabled={rows.length >= 15}>
+        <Button variant="secondary" size="sm" onClick={() => setRows([...rows, { key: `new-${Date.now()}`, id: "", name: "", milestone: "" }])} disabled={rows.length >= 15}>
           <Plus /> Add stage
         </Button>
-        <span className="text-[12px] text-sand-500">The last stage completes the journey and marks the person as a member.</span>
+        <span className="text-[12px] text-sand-500">
+          The last stage completes the journey and marks the person as a member. &ldquo;Counts as&rdquo; tells reports which stage means first contact, came back and connected.
+        </span>
       </div>
       {children}
     </ActionForm>

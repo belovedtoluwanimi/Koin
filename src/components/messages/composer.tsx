@@ -20,6 +20,7 @@ export function MessageComposer({
   whatsappConnected,
   waNumber,
   vars,
+  consent = { whatsapp: null, email: null },
 }: {
   slug: string;
   personId: string;
@@ -32,6 +33,8 @@ export function MessageComposer({
   waNumber: string | null;
   /** Values for {{first_name}}, {{last_name}}, {{church_name}}. */
   vars: Record<string, string>;
+  /** Why KOIN can't message them automatically on each channel (no permission, STOP, unsubscribed), or null. */
+  consent?: { whatsapp: string | null; email: string | null };
 }) {
   const [state, action] = useActionState(withToast(sendMessageAction.bind(null, slug, personId)), undefined);
   const [channel, setChannel] = useState(hasPhone ? "whatsapp" : "email");
@@ -56,6 +59,7 @@ export function MessageComposer({
     });
   };
   const manualOnly = channel === "whatsapp" && !whatsappConnected;
+  const blocked = channel === "whatsapp" ? consent.whatsapp : channel === "email" ? consent.email : null;
 
   if (!hasPhone && !hasEmail) return <p className="text-sm text-sand-500">Add a phone number or email for {firstName} to send messages.</p>;
 
@@ -114,6 +118,12 @@ export function MessageComposer({
           {waNumber ? null : <strong className="text-warning"> Add a country code to {firstName}&apos;s phone number first.</strong>}
         </p>
       )}
+      {blocked && (
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-[13px] text-amber-900" data-testid="consent-warning">
+          {blocked}
+          {channel === "whatsapp" && " Only message them from your own WhatsApp if they've asked you to."}
+        </p>
+      )}
       <div className="flex flex-wrap justify-end gap-2">
         {channel === "whatsapp" && (
           <Button type="button" variant={manualOnly ? "primary" : "secondary"} onClick={openWhatsApp} disabled={logging || !waNumber}>
@@ -121,7 +131,7 @@ export function MessageComposer({
           </Button>
         )}
         {!manualOnly && (
-          <SubmitButton pendingLabel="Sending…">
+          <SubmitButton pendingLabel="Sending…" disabled={!!blocked}>
             <Send /> {channel === "whatsapp" ? "Send automatically" : "Send"}
           </SubmitButton>
         )}

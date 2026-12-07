@@ -81,8 +81,14 @@ function inboundText(m: Inbound): string {
  * number received them.
  */
 export async function POST(req: Request) {
-  const { WHATSAPP_WEBHOOK_VERIFY_TOKEN: verifyToken, WHATSAPP_APP_SECRET: appSecret } = env();
+  const { WHATSAPP_WEBHOOK_VERIFY_TOKEN: verifyToken, WHATSAPP_APP_SECRET: appSecret, NODE_ENV } = env();
   if (!verifyToken) return NextResponse.json({ error: "not_configured" }, { status: 404 });
+  // In production every call must be signed by Meta. Without the app secret KOIN can't check, so it refuses
+  // rather than trusting anyone who finds the URL. (Local development and tests may run unsigned.)
+  if (!appSecret && NODE_ENV === "production") {
+    console.error("[koin:whatsapp] Webhook refused: set WHATSAPP_APP_SECRET (Meta app → App settings → Basic → App secret).");
+    return NextResponse.json({ error: "not_configured" }, { status: 503 });
+  }
   const raw = await req.text();
   if (appSecret && !validSignature(raw, req.headers.get("x-hub-signature-256"), appSecret)) {
     return NextResponse.json({ error: "bad_signature" }, { status: 401 });

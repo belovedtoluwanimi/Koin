@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { formatDate, relative } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
-import { listAbsentPeople } from "@/server/services/attention";
+import { listAbsentPeople } from "@/server/services/absence";
 import { getOrganizationProfile } from "@/server/services/organizations";
 import { listAssignableTeam, listPeople, peopleStatusCounts } from "@/server/services/people";
 
@@ -95,19 +95,24 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
       {attentionView && absent ? (
         <Card>
           <div className="border-b border-sand-100 px-5 py-4 text-sm text-sand-600">
-            These people attended regularly but haven&apos;t been seen recently. This isn&apos;t a judgement — just an invitation to check in.
+            These people usually come but haven&apos;t been seen at a service, group or event in {absent.weeks} week{absent.weeks === 1 ? "" : "s"}. This isn&apos;t a judgement — just an
+            invitation to check in.
           </div>
-          {absent.length === 0 ? (
-            <EmptyState icon={<UsersRound />} title="No changes in engagement" description="Everyone who usually attends has been seen recently." />
+          {absent.people.length === 0 ? (
+            <EmptyState
+              icon={<UsersRound />}
+              title="No changes in engagement"
+              description={absent.enoughRecords ? "Everyone who usually comes has been seen recently." : "Take roll-call at services or groups for a few weeks, and anyone who stops coming will show here."}
+            />
           ) : (
             <ul className="divide-y divide-sand-100">
-              {absent.map((p) => (
+              {absent.people.map((p) => (
                 <li key={p.id}>
                   <Link href={`${base}/${p.id}`} className="flex items-center gap-3 px-5 py-3.5 hover:bg-sand-50">
                     <Avatar name={`${p.firstName} ${p.lastName}`} size="sm" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{`${p.firstName} ${p.lastName}`}</span>
-                      <span className="block text-xs text-sand-500">Last seen {formatDate(p.lastSeen)} · consider checking in</span>
+                      <span className="block text-xs text-sand-500">{p.lastSeen ? `Last seen ${formatDate(p.lastSeen)}` : "Not seen recently"} · consider checking in</span>
                     </span>
                     <StatusBadge value={p.status} />
                   </Link>

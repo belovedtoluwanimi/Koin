@@ -4,11 +4,14 @@ import { z } from "zod";
 import { renderTemplate, toWhatsAppNumber, whatsAppLink } from "@/lib/phone";
 import type { Ctx } from "@/server/authz/context";
 import type { Tx } from "@/server/db";
-import { broadcasts, groupMembers, groups, messages, organizations, people } from "@/server/db/schema";
+import { activities, broadcasts, groupMembers, groups, messageTemplates, messages, organizations, people, scheduledJobs } from "@/server/db/schema";
 import { NotFoundError, ValidationError } from "@/server/errors";
 import { resolveProvider } from "@/server/integrations";
 import { audit } from "./audit";
-import { MANUAL_PROVIDER_ID, sendMessage } from "./messaging";
+import { consentProblem } from "./consent";
+import { assertWithinLimit } from "./limits";
+import { kickWorker } from "./jobs";
+import { MANUAL_PROVIDER_ID } from "./messaging";
 
 /** The most people one broadcast can reach (keeps a send inside one request). */
 export const MAX_RECIPIENTS = 2000;
@@ -39,10 +42,25 @@ async function orgOf(tx: Tx, orgId: string): Promise<Org> {
   return o;
 }
 
-/** Everyone the audience matches, and who of them this channel can reach. */
+/**
+ * Everyone the audience matches, and who of them this channel can reach.
+ * People who haven't agreed to WhatsApp, replied STOP, or unsubscribed from
+ * email are left out and counted in `noConsent`, for automatic and
+ * tap-through broadcasts alike.
+ */
 async function resolveAudience(tx: Tx, orgId: string, audience: Audience, channel: "whatsapp" | "email", org: Org) {
   const rows = await tx
-    .select({ id: people.id, firstName: people.firstName, lastName: people.lastName, preferredName: people.preferredName, phone: people.phone, email: people.email })
+    .select({
+      id: people.id,
+      firstName: people.firstName,
+      lastName: people.lastName,
+      preferredName: people.preferredName,
+      phone: people.phone,
+      email: people.email,
+      whatsappOptIn: people.whatsappOptIn,
+      whatsappOptOutAt: people.whatsappOptOutAt,
+      emailOptOutAt: people.emailOptOutAt,
+    })
     .from(people)
     .where(
       and(
@@ -62,11 +80,17 @@ async function resolveAudience(tx: Tx, orgId: string, audience: Audience, channe
     .orderBy(people.firstName, people.lastName)
     .limit(MAX_RECIPIENTS + 1);
   const reachable: Recipient[] = [];
+  let noConsent = 0;
   for (const r of rows.slice(0, MAX_RECIPIENTS)) {
     const address = channel === "email" ? r.email : toWhatsAppNumber(r.phone, org.country, org.timezone);
-    if (address) reachable.push({ id: r.id, firstName: r.firstName, lastName: r.lastName, preferredName: r.preferredName, address });
+    if (!address) continue;
+    if (consentProblem(r, channel)) {
+      noConsent++;
+      continue;
+    }
+    reachable.push({ id: r.id, firstName: r.firstName, lastName: r.lastName, preferredName: r.preferredName, address });
   }
-  return { matched: Math.min(rows.length, MAX_RECIPIENTS), tooMany: rows.length > MAX_RECIPIENTS, reachable };
+  return { matched: Math.min(rows.length, MAX_RECIPIENTS), tooMany: rows.length > MAX_RECIPIENTS, reachable, noConsent };
 }
 
 /** Recipient count for the composer, before anything is sent. */
@@ -77,7 +101,7 @@ export async function previewBroadcast(ctx: Ctx, raw: { channel: "whatsapp" | "e
     const org = await orgOf(tx, ctx.orgId);
     const r = await resolveAudience(tx, ctx.orgId, audience, raw.channel, org);
     const automatic = !!(await resolveProvider(tx, ctx.orgId, raw.channel)).provider;
-    return { matched: r.matched, reachable: r.reachable.length, tooMany: r.tooMany, automatic, sample: r.reachable.slice(0, 5).map((p) => p.preferredName || p.firstName) };
+    return { matched: r.matched, reachable: r.reachable.length, noConsent: r.noConsent, tooMany: r.tooMany, automatic, sample: r.reachable.slice(0, 5).map((p) => p.preferredName || p.firstName) };
   });
 }
 
@@ -93,11 +117,23 @@ export async function createBroadcast(ctx: Ctx, raw: z.input<typeof broadcastInp
   const input = broadcastInput.parse(raw);
   const exec = async (tx: Tx) => {
     const org = await orgOf(tx, ctx.orgId);
-    const { reachable, tooMany } = await resolveAudience(tx, ctx.orgId, input.audience, input.channel, org);
+    const { reachable, tooMany, noConsent } = await resolveAudience(tx, ctx.orgId, input.audience, input.channel, org);
     if (tooMany) throw new ValidationError(`That audience is larger than ${MAX_RECIPIENTS} people. Narrow it with a status, group or tag.`);
-    if (!reachable.length) throw new ValidationError(input.channel === "email" ? "Nobody in that audience has an email address." : "Nobody in that audience has a usable phone number.");
+    if (!reachable.length) {
+      throw new ValidationError(
+        noConsent
+          ? input.channel === "email"
+            ? "Everyone in that audience has unsubscribed from church emails."
+            : "Nobody in that audience has agreed to receive WhatsApp messages yet."
+          : input.channel === "email"
+            ? "Nobody in that audience has an email address."
+            : "Nobody in that audience has a usable phone number.",
+      );
+    }
     const automatic = !!(await resolveProvider(tx, ctx.orgId, input.channel)).provider;
     if (input.channel === "email" && !automatic) throw new ValidationError("Email isn't configured for KOIN yet, so an email broadcast can't be sent.");
+    // One plan check for the whole broadcast, before anything is queued (not one per person).
+    if (automatic && input.channel === "whatsapp") await assertWithinLimit(tx, ctx.orgId, "whatsappMessagesPerMonth", reachable.length);
     const [b] = await tx
       .insert(broadcasts)
       .values({
@@ -114,20 +150,77 @@ export async function createBroadcast(ctx: Ctx, raw: z.input<typeof broadcastInp
         sentAt: automatic ? new Date() : null,
       })
       .returning({ id: broadcasts.id });
-    if (automatic) {
-      for (const p of reachable) {
-        await sendMessage(ctx, { personId: p.id, channel: input.channel, body: input.body, subject: input.subject ?? (input.channel === "email" ? input.name : null), templateId: input.templateId }, tx, { broadcastId: b!.id, mediaUrl: opts.imageUrl });
-      }
-    }
+    if (automatic) await queueBroadcastMessages(tx, ctx, b!.id, input, reachable, org, opts.imageUrl ?? null);
     await audit(tx, ctx, {
       action: "broadcast.created",
       summary: `${automatic ? "Sent" : "Prepared"} broadcast “${input.name}” to ${reachable.length} ${reachable.length === 1 ? "person" : "people"}`,
       resourceType: "broadcast",
       resourceId: b!.id,
     });
-    return { id: b!.id, automatic, count: reachable.length };
+    return { id: b!.id, automatic, count: reachable.length, noConsent };
   };
   return opts.tx ? exec(opts.tx) : ctx.run(exec);
+}
+
+const BATCH = 500;
+
+/**
+ * Queues one message per recipient in batches (three inserts per 500 people,
+ * not several queries per person), so a large broadcast is quick and can't
+ * time out half-way. Delivery happens in the background, a few at a time;
+ * consent is checked again when each one is sent.
+ */
+async function queueBroadcastMessages(
+  tx: Tx,
+  ctx: Ctx,
+  broadcastId: string,
+  input: z.infer<typeof broadcastInput>,
+  recipients: Recipient[],
+  org: Org,
+  imageUrl: string | null,
+) {
+  if (input.templateId) {
+    const [t] = await tx.select({ id: messageTemplates.id }).from(messageTemplates).where(and(eq(messageTemplates.id, input.templateId), eq(messageTemplates.organizationId, ctx.orgId)));
+    if (!t) throw new NotFoundError("That template no longer exists.");
+  }
+  const channelName = input.channel === "whatsapp" ? "WhatsApp" : "email";
+  const now = new Date();
+  for (let i = 0; i < recipients.length; i += BATCH) {
+    const batch = recipients.slice(i, i + BATCH);
+    const rows = await tx
+      .insert(messages)
+      .values(
+        batch.map((p) => ({
+          organizationId: ctx.orgId,
+          personId: p.id,
+          channel: input.channel,
+          toAddress: p.address,
+          subject: input.subject ?? (input.channel === "email" ? input.name : null),
+          body: renderTemplate(input.body, { first_name: p.preferredName || p.firstName, last_name: p.lastName, church_name: org.name }),
+          templateId: input.templateId,
+          status: "queued" as const,
+          sentById: ctx.userId,
+          broadcastId,
+          mediaUrl: imageUrl,
+        })),
+      )
+      .returning({ id: messages.id, personId: messages.personId });
+    await tx.insert(scheduledJobs).values(rows.map((m) => ({ organizationId: ctx.orgId, kind: "send_message", payload: { messageId: m.id }, runAt: now })));
+    await tx.insert(activities).values(
+      rows.map((m) => ({
+        organizationId: ctx.orgId,
+        actorId: ctx.userId,
+        personId: m.personId,
+        type: "message",
+        summary: `Sent ${channelName} message (broadcast “${input.name}”)`,
+        permission: "messages.view",
+        resourceType: "message",
+        resourceId: m.id,
+        occurredAt: now,
+      })),
+    );
+  }
+  kickWorker();
 }
 
 export async function listBroadcasts(ctx: Ctx) {

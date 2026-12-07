@@ -66,10 +66,10 @@ test("households: create one from a profile and add a family member", async ({ p
   await expect(page.getByRole("combobox", { name: `${kid!.first_name} ${kid!.last_name}'s role` })).toHaveValue("child");
 });
 
-test("missed recent Sundays list is reachable from attendance", async ({ page }) => {
+test("the not-seen-lately list is reachable from attendance", async ({ page }) => {
   await login(page, "admin@gracecity.demo");
   await page.goto("/w/grace-city/attendance");
-  await page.getByRole("link", { name: "Missed recent Sundays" }).click();
+  await page.getByRole("link", { name: "Not seen lately" }).click();
   await expect(page).toHaveURL(/view=absent/);
 });
 

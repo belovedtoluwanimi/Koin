@@ -325,7 +325,10 @@ export const GUIDE: GuideGroup[] = [
           { title: "Templates", detail: "Messages → Templates → “New template”. {{first_name}}, {{last_name}} and {{church_name}} are filled in for each person." },
           { title: "Broadcasts", detail: "Messages → Broadcasts → “New broadcast”. Choose who should receive it and write the message." },
           { title: "Connect WhatsApp Business", detail: "Administration → Integrations → WhatsApp. Follow the five steps, then “Verify & connect”. After that, messages, broadcasts and announcements send automatically, and replies come back into KOIN." },
+          { title: "Ask before you message", detail: "KOIN only sends WhatsApp messages to people who agreed to them. Tick “Happy to receive WhatsApp messages” on their profile once they've said yes (the connect card asks them for you). Broadcasts leave out everyone else and tell you how many." },
+          { title: "When someone replies STOP", detail: "They get no more WhatsApp messages from KOIN, and their profile says so. Only they can turn messages back on, by replying START. Every church email has an unsubscribe link too." },
         ],
+        tips: ["If a message says “not sent”, open it to see why: no permission, no number, or WhatsApp not connected."],
       },
       {
         id: "security",

@@ -5,7 +5,7 @@ import { addDays, lastWeekday } from "@/lib/dates";
 import type { Ctx } from "@/server/authz/context";
 import type { Tx } from "@/server/db";
 import { q } from "@/server/db/sql";
-import { activities, attendance, groupMembers, groups, organizationSettings, people, serviceOccurrences, services } from "@/server/db/schema";
+import { activities, attendance, groupMembers, groups, people, serviceOccurrences, services } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError } from "@/server/errors";
 import { recordActivity } from "./activity";
 import { audit } from "./audit";
@@ -321,50 +321,6 @@ export async function saveHeadcount(ctx: Ctx, occurrenceId: string, raw: z.input
 
 /* ─────────────────────────── Absence ─────────────────────────── */
 
-/**
- * Regulars who were at roll-call on at least `threshold` of the earlier
- * Sundays in the last quarter but missed each of the last `threshold` Sundays
- * that had a roll-call. Only fires once a church actually takes roll-call.
- */
-export async function sundayAbsentees(ctx: Ctx, tx?: Tx, limit = 200) {
-  requireView(ctx);
-  const exec = async (t: Tx) => {
-    const [settings] = await t
-      .select({ weeks: organizationSettings.absenceThresholdWeeks })
-      .from(organizationSettings)
-      .where(eq(organizationSettings.organizationId, ctx.orgId));
-    const threshold = Math.max(1, settings?.weeks ?? 3);
-    const dates = (
-      await t.execute<{ date: string }>(sql`
-        select distinct to_char(o.date, 'YYYY-MM-DD') as date from service_occurrences o
-        where o.organization_id = ${ctx.orgId} and o.date > current_date - 91 and o.date <= current_date
-          and exists (select 1 from attendance a where a.occurrence_id = o.id)
-        order by 1 desc`)
-    ).map((r) => r.date);
-    const recent = dates.slice(0, threshold);
-    const earlier = dates.slice(threshold);
-    if (recent.length < threshold || earlier.length < threshold) return { threshold, people: [] as AbsentPerson[], recent };
-    const list = (ds: string[]) => sql.join(ds.map((d) => sql`${d}::date`), sql`, `);
-    const rows = await t.execute<{ id: string; first_name: string; last_name: string; phone: string | null; status: string; last_seen: string | null }>(sql`
-      select p.id, p.first_name, p.last_name, p.phone, p.status,
-             (select to_char(max(a.date), 'YYYY-MM-DD') from attendance a where a.person_id = p.id) as last_seen
-      from people p
-      where p.organization_id = ${ctx.orgId} and p.deleted_at is null and p.status in ('member', 'regular')
-        and (select count(distinct a.date) from attendance a
-             where a.person_id = p.id and a.occurrence_id is not null and a.date in (${list(earlier)})) >= ${threshold}
-        and not exists (select 1 from attendance a
-             where a.person_id = p.id and a.kind = 'service' and a.date in (${list(recent)}))
-      order by last_seen desc nulls last, p.first_name
-      limit ${limit}`);
-    return {
-      threshold,
-      recent,
-      people: rows.map((r) => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, phone: r.phone, status: r.status, lastSeen: r.last_seen })),
-    };
-  };
-  return tx ? exec(tx) : ctx.run(exec);
-}
-export type AbsentPerson = { id: string; firstName: string; lastName: string; phone: string | null; status: string; lastSeen: string | null };
 
 /** Service attendance for one person (profile). */
 export async function personServiceAttendance(ctx: Ctx, personId: string) {

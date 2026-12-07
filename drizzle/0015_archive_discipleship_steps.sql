@@ -1,0 +1,1 @@
+ALTER TABLE "discipleship_steps" ADD COLUMN "archived_at" timestamp with time zone;

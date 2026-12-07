@@ -25,6 +25,7 @@ import { listCases } from "@/server/services/care";
 import { personGiving } from "@/server/services/giving";
 import { getHouseholdForPerson } from "@/server/services/households";
 import { getFollowUpForPerson } from "@/server/services/followup";
+import { consentProblem } from "@/server/services/consent";
 import { listMessages, listTemplates } from "@/server/services/messaging";
 import { getOrganizationProfile } from "@/server/services/organizations";
 import { displayName, getPersonProfile, listAssignableTeam } from "@/server/services/people";
@@ -242,7 +243,12 @@ export default async function PersonPage({ params }: { params: Promise<{ org: st
                 {person.phone && <span>{person.phone}</span>}
                 {person.email && <span>{person.email}</span>}
                 {person.ministries.length > 0 && <span>Serves in {person.ministries.join(", ")}</span>}
-                {person.whatsappOptIn && <span className="text-emerald-700">WhatsApp opted in</span>}
+                {person.whatsappOptOutAt ? (
+                  <span className="text-amber-800">Replied STOP on WhatsApp ({formatDate(person.whatsappOptOutAt)})</span>
+                ) : (
+                  person.whatsappOptIn && <span className="text-emerald-700">WhatsApp opted in</span>
+                )}
+                {person.emailOptOutAt && <span className="text-amber-800">Unsubscribed from emails</span>}
               </div>
             )}
           </Card>
@@ -343,6 +349,7 @@ export default async function PersonPage({ params }: { params: Promise<{ org: st
                   whatsappConnected={waConnected}
                   waNumber={waNumber}
                   vars={{ first_name: person.preferredName || person.firstName, last_name: person.lastName, church_name: ctx.org.name }}
+                  consent={{ whatsapp: consentProblem(person, "whatsapp"), email: consentProblem(person, "email") }}
                 />
                 {messages.length > 0 && (
                   <ul className="mt-5 flex flex-col gap-2 border-t border-sand-100 pt-4">

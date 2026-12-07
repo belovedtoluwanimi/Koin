@@ -43,12 +43,13 @@ async function signIn(page: Page, email: string) {
   await page.waitForURL(/\/w\//);
 }
 
-async function addPerson(page: Page, slug: string, first: string, phone: string) {
+async function addPerson(page: Page, slug: string, first: string, phone: string, optIn = true) {
   await page.goto(`/w/${slug}/people`);
   await page.getByRole("button", { name: "Add person" }).first().click();
   await page.getByLabel("First name").fill(first);
   await page.getByLabel("Last name").fill("Okafor");
   await page.getByRole("dialog").locator('input[name="phone"]').fill(phone);
+  if (optIn) await page.getByRole("dialog").getByLabel("Happy to receive WhatsApp messages").check();
   await page.getByRole("button", { name: "Add person" }).last().click();
   await page.waitForURL(new RegExp(`/w/${slug}/people/[0-9a-f-]{36}$`));
 }
@@ -148,6 +149,30 @@ test("WhatsApp Business: connect, test, send automatically with template fallbac
   await page.waitForURL(/\/messages\/broadcasts\/[0-9a-f-]{36}$/);
   await expect.poll(() => sent.length - before, { timeout: 20_000 }).toBeGreaterThan(0);
   expect(sent.at(-1)?.text?.body).toMatch(/^Hi \S+, home group is on tonight!$/);
+
+  // Consent: someone who hasn't agreed to WhatsApp can't be messaged automatically.
+  await addPerson(page, "grace-city", "Bisi", `0803 ${String(Date.now()).slice(-7)}`, false);
+  await expect(page.getByTestId("consent-warning")).toContainText("hasn't agreed to receive messages on WhatsApp");
+  await expect(page.getByRole("button", { name: "Send automatically" })).toBeDisabled();
+
+  // Chidi replies STOP: no more automatic WhatsApp, a confirmation goes back, and only START undoes it.
+  const stop = JSON.stringify({
+    entry: [{ changes: [{ value: { metadata: { phone_number_id: PHONE_ID }, messages: [{ id: `wamid.stop.${Date.now()}`, from: "2348032223333", type: "text", text: { body: "STOP" } }] } }] }],
+  });
+  const beforeStop = sent.length;
+  await request.post("/api/webhooks/whatsapp", { data: stop, headers: { "content-type": "application/json", "x-hub-signature-256": sign(stop) } });
+  await expect.poll(() => sent.slice(beforeStop).some((s) => s.to === "2348032223333" && /Reply START/.test(s.text?.body ?? "")), { timeout: 10_000 }).toBe(true);
+  await page.goto(personUrl);
+  await expect(page.getByText(/Replied STOP on WhatsApp \(/)).toBeVisible();
+  await expect(page.getByTestId("consent-warning")).toContainText("replied STOP");
+  await expect(page.getByRole("button", { name: "Send automatically" })).toBeDisabled();
+  const start = JSON.stringify({
+    entry: [{ changes: [{ value: { metadata: { phone_number_id: PHONE_ID }, messages: [{ id: `wamid.start.${Date.now()}`, from: "2348032223333", type: "text", text: { body: "start" } }] } }] }],
+  });
+  await request.post("/api/webhooks/whatsapp", { data: start, headers: { "content-type": "application/json", "x-hub-signature-256": sign(start) } });
+  await page.reload();
+  await expect(page.getByTestId("consent-warning")).toHaveCount(0);
+  await expect(page.getByText("WhatsApp opted in")).toBeVisible();
 
   // Webhook verification handshake.
   const hs = await request.get("/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=e2e-verify-token&hub.challenge=42");

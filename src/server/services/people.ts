@@ -218,8 +218,8 @@ export async function getPersonProfile(ctx: Ctx, id: string) {
             pathwayId: discipleshipPathways.id,
             name: discipleshipPathways.name,
             status: discipleshipParticipants.status,
-            completed: sql<number>`(select count(*)::int from ${discipleshipProgress} where ${q(discipleshipProgress.participantId)} = ${q(discipleshipParticipants.id)})`,
-            total: sql<number>`(select count(*)::int from ${discipleshipSteps} where ${q(discipleshipSteps.pathwayId)} = ${q(discipleshipPathways.id)})`,
+            completed: sql<number>`(select count(*)::int from ${discipleshipProgress} join ${discipleshipSteps} on ${q(discipleshipSteps.id)} = ${q(discipleshipProgress.stepId)} where ${q(discipleshipProgress.participantId)} = ${q(discipleshipParticipants.id)} and ${q(discipleshipSteps.archivedAt)} is null)`,
+            total: sql<number>`(select count(*)::int from ${discipleshipSteps} where ${q(discipleshipSteps.pathwayId)} = ${q(discipleshipPathways.id)} and ${q(discipleshipSteps.archivedAt)} is null)`,
           })
           .from(discipleshipParticipants)
           .innerJoin(discipleshipPathways, eq(discipleshipPathways.id, discipleshipParticipants.pathwayId))
@@ -264,6 +264,8 @@ export async function updatePerson(ctx: Ctx, id: string, raw: Partial<PersonInpu
   return ctx.run(async (tx) => {
     const before = await findPersonOrThrow(tx, ctx.orgId, id);
     await assertTeamMember(tx, ctx.orgId, input.assignedLeaderId);
+    // A STOP reply can only be undone by the person (replying START), not by an edit.
+    if (before.whatsappOptOutAt && input.whatsappOptIn) input.whatsappOptIn = false;
     const [p] = await tx
       .update(people)
       .set(input)

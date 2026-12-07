@@ -57,7 +57,7 @@ export default async function OverviewPage({ params }: { params: Promise<{ org: 
   };
 
   const peopleAttention = attention
-    .filter((a) => ["people.absent", "attendance.absent", "groups.drifting", "followup.uncontacted"].includes(a.key))
+    .filter((a) => ["people.absent", "groups.drifting", "followup.uncontacted"].includes(a.key))
     .reduce((s, a) => s + a.count, 0);
   const firstName = ctx.user.name.split(" ").filter((w) => !/^(pastor|rev\.?|dr\.?|pst\.?)$/i.test(w))[0] ?? ctx.user.name;
   const title = /^pastor\b/i.test(ctx.user.name) ? `Pastor ${firstName}` : firstName;

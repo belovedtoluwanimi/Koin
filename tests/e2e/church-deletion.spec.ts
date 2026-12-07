@@ -125,7 +125,7 @@ test("an owner deletes a church: it closes at once, can be restored, and is eras
 
   // The old address leads nowhere, and the owner can still sign in.
   await page.goto(`/w/${slug}`);
-  await expect(page.getByText(/could not be found|not found/i).first()).toBeVisible();
+  await expect(page.getByText(/could not be found|not found|couldn't find/i).first()).toBeVisible();
   const [u] = await db((sql) => sql`select count(*)::int as n from users where email = ${owner}`);
   expect(u!.n).toBe(1);
 });

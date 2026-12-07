@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Ctx } from "@/server/authz/context";
 import { q } from "@/server/db/sql";
@@ -17,6 +17,7 @@ import {
   type AutomationStep,
 } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
+import { STAGE_MILESTONES, type StageMilestone } from "@/lib/constants";
 import { recordActivity } from "./activity";
 import { enqueueJob } from "./jobs";
 import { sendTemplateByKey } from "./messaging";
@@ -37,22 +38,63 @@ export async function listStages(ctx: Ctx, tx?: Tx) {
   return tx ? q(tx) : ctx.run(q);
 }
 
-export async function saveStages(ctx: Ctx, stages: { id?: string; name: string }[]) {
+/** Where each milestone sits in this church's journey (stage position), or null if no stage is marked with it. */
+export async function stageMilestones(tx: Tx, orgId: string): Promise<Record<StageMilestone, number | null>> {
+  const rows = await tx
+    .select({ milestone: followUpStages.milestone, position: followUpStages.position })
+    .from(followUpStages)
+    .where(and(eq(followUpStages.organizationId, orgId), isNotNull(followUpStages.milestone)));
+  const out: Record<StageMilestone, number | null> = { contacted: null, returned: null, connected: null };
+  for (const r of rows) out[r.milestone!] = r.position;
+  return out;
+}
+
+/**
+ * The milestone the stage editor chose for stage `i` (the last stage's choice
+ * is disabled, so the form sends one value fewer). `undefined` when the form
+ * had no milestone choices at all: the stages keep theirs.
+ */
+export function milestoneFrom(values: string[], i: number, total: number): StageMilestone | null | undefined {
+  if (values.length < total - 1) return undefined;
+  const v = values[i] ?? "";
+  return (STAGE_MILESTONES as readonly string[]).includes(v) ? (v as StageMilestone) : null;
+}
+
+async function reachesMilestone(tx: Tx, orgId: string, position: number, milestone: StageMilestone) {
+  const at = (await stageMilestones(tx, orgId))[milestone];
+  return at !== null && position >= at;
+}
+
+/**
+ * Saves the journey. `milestone` says what reaching a stage means (for reports
+ * and attention); each milestone can mark one stage. Leaving `milestone` out
+ * keeps a stage's current one.
+ */
+export async function saveStages(ctx: Ctx, stages: { id?: string; name: string; milestone?: StageMilestone | null }[]) {
   ctx.require("organization.manage");
   const clean = stages.map((s) => ({ ...s, name: s.name.trim().slice(0, 60) })).filter((s) => s.name);
   if (clean.length < 2) throw new ValidationError("A journey needs at least two stages.");
+  const chosen = clean.map((s) => s.milestone).filter(Boolean);
+  if (new Set(chosen).size !== chosen.length) throw new ValidationError("Each milestone (first contact, came back, connected) can only mark one stage.");
+  if (clean.at(-1)?.milestone) throw new ValidationError("The last stage completes the journey, so it can't also be a milestone. Choose an earlier stage.");
   await ctx.run(async (tx) => {
     const existing = await listStages(ctx, tx);
     const keep = new Set(clean.map((s) => s.id).filter(Boolean));
+    // Clear first, so moving a milestone between stages doesn't trip the one-per-church rule.
+    if (clean.some((s) => s.milestone !== undefined)) {
+      await tx.update(followUpStages).set({ milestone: null }).where(eq(followUpStages.organizationId, ctx.orgId));
+    }
     for (const [i, s] of clean.entries()) {
       const isFinal = i === clean.length - 1;
-      if (s.id && existing.some((e) => e.id === s.id)) {
+      const prior = existing.find((e) => e.id === s.id);
+      const milestone = s.milestone === undefined ? (prior?.milestone ?? null) : s.milestone;
+      if (prior) {
         await tx
           .update(followUpStages)
-          .set({ name: s.name, position: i, isFinal })
-          .where(and(eq(followUpStages.id, s.id), eq(followUpStages.organizationId, ctx.orgId)));
+          .set({ name: s.name, position: i, isFinal, milestone: isFinal ? null : milestone })
+          .where(and(eq(followUpStages.id, prior.id), eq(followUpStages.organizationId, ctx.orgId)));
       } else {
-        await tx.insert(followUpStages).values({ organizationId: ctx.orgId, name: s.name, position: i, isFinal });
+        await tx.insert(followUpStages).values({ organizationId: ctx.orgId, name: s.name, position: i, isFinal, milestone: isFinal ? null : milestone });
       }
     }
     for (const e of existing.filter((e) => !keep.has(e.id))) {
@@ -154,6 +196,8 @@ export async function createVisitor(ctx: Ctx, raw: VisitorInput, existingTx?: Tx
       if (!match.weddingAnniversary && input.weddingAnniversary) fill.weddingAnniversary = input.weddingAnniversary;
       if (!match.address && input.address) fill.address = input.address;
       if (!match.city && input.city) fill.city = input.city;
+      // They agreed to WhatsApp on this card. A STOP reply still stands until they reply START.
+      if (input.whatsappOptIn && !match.whatsappOptIn && !match.whatsappOptOutAt) fill.whatsappOptIn = true;
       if (Object.keys(fill).length) await tx.update(people).set(fill).where(eq(people.id, match.id));
     }
 
@@ -443,6 +487,8 @@ export async function runStep(
           "automation_step",
           { automationId: automation.id, step: { ...step, delayHours: 0 }, subject },
           new Date(Date.now() + step.delayHours * 3600_000),
+          // One delayed welcome per automation, template and journey, however often this runs.
+          { dedupeKey: `automation:${automation.id}:send_template:${step.templateKey}:${subject.followUpId}` },
         );
         return;
       }
@@ -593,7 +639,7 @@ export async function moveStage(ctx: Ctx, followUpId: string, stageId: string) {
         .update(people)
         .set({ status: "member", joinedAt: sql`coalesce(${people.joinedAt}, current_date)` })
         .where(and(eq(people.id, fu.personId), eq(people.organizationId, ctx.orgId)));
-    } else if (stage.position >= 4) {
+    } else if (await reachesMilestone(tx, ctx.orgId, stage.position, "returned")) {
       await tx
         .update(people)
         .set({ status: "regular" })
@@ -792,11 +838,34 @@ export async function reassignTask(ctx: Ctx, taskId: string, userId: string) {
   });
 }
 
-export async function cancelTask(ctx: Ctx, taskId: string) {
+/**
+ * Cancels a follow-up that is no longer needed (e.g. they've moved away, or
+ * someone else already spoke to them). Team members can cancel their own;
+ * leaders who assign follow-ups can cancel anyone's. The reason goes on the
+ * person's timeline.
+ */
+export async function cancelTask(ctx: Ctx, taskId: string, reason?: string | null) {
   ctx.require("followup.edit");
-  await ctx.run(async (tx) => {
+  const why = reason?.trim().slice(0, 300) || null;
+  return ctx.run(async (tx) => {
     const task = await loadTask(tx, ctx.orgId, taskId);
-    await tx.update(followUpTasks).set({ status: "cancelled" }).where(eq(followUpTasks.id, task.id));
+    if (task.status !== "pending") throw new ValidationError("This follow-up is already closed.");
+    if (task.assignedToId !== ctx.userId && !ctx.can("followup.assign")) {
+      throw new ForbiddenError("You can cancel follow-ups assigned to you. Ask your follow-up leader to cancel this one.");
+    }
+    await tx
+      .update(followUpTasks)
+      .set({ status: "cancelled", outcome: why, completedAt: new Date(), completedById: ctx.userId })
+      .where(eq(followUpTasks.id, task.id));
+    await recordActivity(tx, ctx, {
+      personId: task.personId,
+      type: "followup.cancelled",
+      summary: `Follow-up cancelled — ${task.title}${why ? `: ${why}` : ""}`,
+      permission: "followup.view",
+      resourceType: "task",
+      resourceId: task.id,
+    });
+    return { personId: task.personId };
   });
 }
 

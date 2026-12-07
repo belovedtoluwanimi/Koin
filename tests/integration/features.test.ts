@@ -7,6 +7,7 @@ import { runInTenant } from "@/server/db";
 import { activities, attendance, auditLogs, donations, eventRegistrations, followUps, notifications, people } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 import * as att from "@/server/services/attendance";
+import { listAbsentPeople } from "@/server/services/absence";
 import { getAttention } from "@/server/services/attention";
 import { churchCalendar } from "@/server/services/calendar";
 import * as cel from "@/server/services/celebrations";
@@ -79,11 +80,11 @@ describe("Sunday attendance", () => {
       await att.setPresence(C.owner, occ, faithful.id, true);
       if (w >= 3) await att.setPresence(C.owner, occ, regular.id, true);
     }
-    const res = await att.sundayAbsentees(C.owner);
-    expect(res.threshold).toBe(3);
+    const res = await listAbsentPeople(C.owner);
+    expect(res.weeks).toBe(3);
     expect(res.people.map((p) => p.id)).toEqual([regular.id]);
     const attention = await getAttention(C.owner);
-    expect(attention.find((a) => a.key === "attendance.absent")).toBeTruthy();
+    expect(attention.find((a) => a.key === "people.absent")?.people.map((p) => p.id)).toEqual([regular.id]);
 
     const kpis = await dashboardKpis(C.owner);
     expect(kpis.attendance?.weeks.length).toBe(13);

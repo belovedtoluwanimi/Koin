@@ -11,7 +11,8 @@ import { addDays, lastWeekday } from "@/lib/dates";
 import { toWhatsAppNumber, whatsAppLink } from "@/lib/phone";
 import { formatDate, plural } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
-import { attendanceTrend, listOccurrences, listServices, occurrenceTotal, sundayAbsentees } from "@/server/services/attendance";
+import { listAbsentPeople } from "@/server/services/absence";
+import { attendanceTrend, listOccurrences, listServices, occurrenceTotal } from "@/server/services/attendance";
 
 export const metadata = { title: "Attendance" };
 
@@ -30,7 +31,7 @@ export default async function AttendancePage({ params, searchParams }: { params:
     listServices(ctx),
     attendanceTrend(ctx, 13),
     absentView ? [] : listOccurrences(ctx, 40),
-    absentView ? sundayAbsentees(ctx) : null,
+    absentView ? listAbsentPeople(ctx) : null,
   ]);
   const active = services.filter((s) => s.isActive);
   const held = trend.weeks.filter((w) => w.total > 0);
@@ -51,7 +52,7 @@ export default async function AttendancePage({ params, searchParams }: { params:
           active={absentView ? "absent" : "overview"}
           items={[
             { key: "overview", label: "Overview", href: base },
-            ...(ctx.can("people.view") ? [{ key: "absent", label: "Missed recent Sundays", href: `${base}?view=absent` }] : []),
+            ...(ctx.can("people.view") ? [{ key: "absent", label: "Not seen lately", href: `${base}?view=absent` }] : []),
           ]}
         />
       </div>
@@ -59,11 +60,10 @@ export default async function AttendancePage({ params, searchParams }: { params:
       {absentView && absent ? (
         <Card>
           <div className="border-b border-sand-100 px-5 py-4 text-sm text-sand-600">
-            Regulars who are usually at roll-call but weren&apos;t marked present at any of the last {plural(absent.threshold, "Sunday")}
-            {absent.recent.length ? ` (${absent.recent.map(short).join(", ")})` : ""}. A friendly call often means a lot.
+            People who usually come but haven&apos;t been marked present at a service, group or event in the last {plural(absent.weeks, "week")}. A friendly call often means a lot.
           </div>
           {absent.people.length === 0 ? (
-            <EmptyState icon={<UsersRound />} title="No one has slipped away" description="Everyone who usually comes has been marked present recently. Keep taking roll-call to keep this accurate." />
+            <EmptyState icon={<UsersRound />} title="No one has slipped away" description={absent.enoughRecords ? "Everyone who usually comes has been marked present recently. Keep taking roll-call to keep this accurate." : "Take roll-call for a few weeks, and anyone who stops coming will show here."} />
           ) : (
             <ul className="divide-y divide-sand-100">
               {absent.people.map((p) => {
@@ -79,7 +79,7 @@ export default async function AttendancePage({ params, searchParams }: { params:
                     <StatusBadge value={p.status} className="max-sm:hidden" />
                     {wa && (
                       <a
-                        href={whatsAppLink(wa, `Hi ${p.firstName}, we've missed you at church the last few Sundays. Hope all is well — is there anything we can pray with you about?`)}
+                        href={whatsAppLink(wa, `Hi ${p.firstName}, we've missed you at church lately. Hope all is well — is there anything we can pray with you about?`)}
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={`WhatsApp ${name}`}

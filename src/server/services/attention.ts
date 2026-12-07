@@ -15,8 +15,9 @@ import {
   people,
   prayerRequests,
 } from "@/server/db/schema";
-import { sundayAbsentees } from "./attendance";
+import { findAbsentPeople } from "./absence";
 import { careVisibility } from "./care";
+import { stageMilestones } from "./followup";
 import { groupVisibility } from "./groups";
 import { prayerVisibility } from "./prayer";
 
@@ -42,7 +43,6 @@ export async function getAttention(ctx: Ctx): Promise<AttentionItem[]> {
   return ctx.run(async (tx) => {
     const [settings] = await tx.select().from(organizationSettings).where(eq(organizationSettings.organizationId, ctx.orgId));
     const dueHours = settings?.followUpDueHours ?? 48;
-    const absenceWeeks = settings?.absenceThresholdWeeks ?? 3;
     const items: AttentionItem[] = [];
     const now = new Date();
 
@@ -78,13 +78,15 @@ export async function getAttention(ctx: Ctx): Promise<AttentionItem[]> {
         });
       }
 
+      const { contacted: contactedAt } = await stageMilestones(tx, ctx.orgId);
       const uncontactedWhere = and(
         eq(followUps.organizationId, ctx.orgId),
         eq(followUps.status, "active"),
         isNull(followUps.lastContactAt),
         eq(followUps.wantsContact, true),
         lt(followUps.createdAt, new Date(now.getTime() - dueHours * 3600_000)),
-        lt(followUpStages.position, 2),
+        // Not yet at the church's "first contact made" stage, if it marked one.
+        contactedAt !== null ? lt(followUpStages.position, contactedAt) : undefined,
         isNull(people.deletedAt),
       );
       const uncontacted = await tx
@@ -218,46 +220,16 @@ export async function getAttention(ctx: Ctx): Promise<AttentionItem[]> {
     }
 
     if (ctx.can("people.view")) {
-      const lastSeen = sql<string>`max(${attendance.date})`;
-      const absent = await tx
-        .select({ id: people.id, firstName: people.firstName, lastName: people.lastName, lastSeen })
-        .from(people)
-        .innerJoin(attendance, eq(attendance.personId, people.id))
-        .where(and(eq(people.organizationId, ctx.orgId), isNull(people.deletedAt), inArray(people.status, ["member", "regular"])))
-        .groupBy(people.id)
-        .having(
-          and(
-            lt(lastSeen, sql`current_date - ${absenceWeeks * 7}::int`),
-            gt(lastSeen, sql`current_date - 180`),
-          ),
-        )
-        .orderBy(desc(lastSeen))
-        .limit(50);
-      if (absent.length) {
+      // One absence rule everywhere (services/absence.ts).
+      const { people: missed, weeks } = await findAbsentPeople(ctx, tx, 50);
+      if (missed.length) {
         items.push({
           key: "people.absent",
           module: "people",
           tone: "gentle",
-          title: `${absent.length} ${absent.length === 1 ? "person's" : "people's"} recent engagement has changed`,
-          detail: `Not seen in ${absenceWeeks}+ weeks after attending regularly. Consider checking in.`,
+          title: `${missed.length}${missed.length === 50 ? "+" : ""} ${missed.length === 1 ? "person who usually comes hasn't" : "people who usually come haven't"} been seen in ${weeks} week${weeks === 1 ? "" : "s"}`,
+          detail: "Not at a service, group or event lately. A friendly call may be welcome.",
           href: "/people?view=attention",
-          count: absent.length,
-          people: absent.slice(0, 4).map((p) => ({ id: p.id, name: name(p) })),
-        });
-      }
-    }
-
-    if (ctx.can("people.view") && (ctx.can("attendance.view") || ctx.can("attendance.record"))) {
-      // Regulars who've missed the last few Sundays at roll-call.
-      const { people: missed, threshold } = await sundayAbsentees(ctx, tx, 50);
-      if (missed.length) {
-        items.push({
-          key: "attendance.absent",
-          module: "people",
-          tone: "gentle",
-          title: `${missed.length}${missed.length === 50 ? "+" : ""} regular${missed.length === 1 ? " has" : "s have"} missed the last ${threshold} Sundays`,
-          detail: "Usually marked present at roll-call, but not lately. A friendly call may be welcome.",
-          href: "/attendance?view=absent",
           count: missed.length,
           people: missed.slice(0, 4).map((p) => ({ id: p.id, name: name(p) })),
         });
@@ -342,24 +314,5 @@ export async function getAttention(ctx: Ctx): Promise<AttentionItem[]> {
 
     const order = { urgent: 0, soon: 1, gentle: 2 };
     return items.sort((a, b) => order[a.tone] - order[b.tone]);
-  });
-}
-
-/** People list for the "engagement changed" view. */
-export async function listAbsentPeople(ctx: Ctx) {
-  ctx.require("people.view");
-  return ctx.run(async (tx) => {
-    const [settings] = await tx.select().from(organizationSettings).where(eq(organizationSettings.organizationId, ctx.orgId));
-    const weeks = settings?.absenceThresholdWeeks ?? 3;
-    const lastSeen = sql<string>`max(${attendance.date})`;
-    return tx
-      .select({ id: people.id, firstName: people.firstName, lastName: people.lastName, status: people.status, phone: people.phone, lastSeen })
-      .from(people)
-      .innerJoin(attendance, eq(attendance.personId, people.id))
-      .where(and(eq(people.organizationId, ctx.orgId), isNull(people.deletedAt), inArray(people.status, ["member", "regular"])))
-      .groupBy(people.id)
-      .having(and(lt(lastSeen, sql`current_date - ${weeks * 7}::int`), gt(lastSeen, sql`current_date - 180`)))
-      .orderBy(desc(lastSeen))
-      .limit(200);
   });
 }

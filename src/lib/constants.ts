@@ -15,14 +15,24 @@ export const NOTIFICATION_TYPES = [
   { key: "system", label: "System updates" },
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number]["key"];
+/** Types KOIN doesn't send yet: kept for the database, hidden from preferences so no setting promises something that never arrives. */
+export const NOTIFICATION_TYPES_NOT_SENT: readonly NotificationType[] = ["group.update", "discipleship.reminder"];
 
-export const DEFAULT_FOLLOW_UP_STAGES = [
+export const STAGE_MILESTONES = ["contacted", "returned", "connected"] as const;
+export type StageMilestone = (typeof STAGE_MILESTONES)[number];
+export const STAGE_MILESTONE_LABELS: Record<StageMilestone, string> = {
+  contacted: "First contact made",
+  returned: "Came back",
+  connected: "Connected",
+};
+
+export const DEFAULT_FOLLOW_UP_STAGES: { name: string; isFinal: boolean; milestone?: StageMilestone }[] = [
   { name: "New visitor", isFinal: false },
   { name: "Contact required", isFinal: false },
-  { name: "Contacted", isFinal: false },
+  { name: "Contacted", isFinal: false, milestone: "contacted" },
   { name: "Responded", isFinal: false },
-  { name: "Returned", isFinal: false },
-  { name: "Connected", isFinal: false },
+  { name: "Returned", isFinal: false, milestone: "returned" },
+  { name: "Connected", isFinal: false, milestone: "connected" },
   { name: "Discipleship", isFinal: false },
   { name: "Member", isFinal: true },
 ];

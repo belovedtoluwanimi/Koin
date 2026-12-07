@@ -106,7 +106,7 @@ export async function createOrganization(
     });
     await tx
       .insert(followUpStages)
-      .values(DEFAULT_FOLLOW_UP_STAGES.map((s, i) => ({ organizationId: orgId, name: s.name, position: i, isFinal: s.isFinal })));
+      .values(DEFAULT_FOLLOW_UP_STAGES.map((s, i) => ({ organizationId: orgId, name: s.name, position: i, isFinal: s.isFinal, milestone: s.milestone ?? null })));
     await tx.insert(messageTemplates).values(
       DEFAULT_TEMPLATES.map((t) => ({ organizationId: orgId, key: t.key, name: t.name, category: t.category, body: t.body })),
     );

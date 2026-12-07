@@ -12,6 +12,7 @@ import {
 import { ActionForm, CopyField, Hidden } from "@/components/admin/kit";
 import { LogoForm, MinistriesForm, ProfileFields, SizeTypeFields, StagesEditor, type OrgProfile } from "@/components/admin/organization";
 import { Checkbox, Field, FormMessage, Input, Select, SubmitButton } from "@/components/ui/form";
+import type { StageMilestone } from "@/lib/constants";
 
 export function InfoStep({ slug, org }: { slug: string; org: OrgProfile }) {
   return (
@@ -66,7 +67,7 @@ export function MinistriesStep({ slug, selected, options }: { slug: string; sele
   return <MinistriesForm slug={slug} selected={selected} options={options} action={setupMinistriesAction} submit="Continue" />;
 }
 
-export function FollowUpStep({ slug, stages, dueHours, automationOn }: { slug: string; stages: { id: string; name: string }[]; dueHours: number; automationOn: boolean }) {
+export function FollowUpStep({ slug, stages, dueHours, automationOn }: { slug: string; stages: { id: string; name: string; milestone: StageMilestone | null }[]; dueHours: number; automationOn: boolean }) {
   return (
     <StagesEditor slug={slug} stages={stages} action={setupFollowUpAction} submit="Continue">
       <div className="mt-2 grid gap-4 border-t border-sand-200 pt-5">

@@ -1,8 +1,8 @@
-import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChartNoAxesColumn, Minus } from "lucide-react";
 import Link from "next/link";
 import { AccessDenied } from "@/components/app/access-denied";
 import { FilterTabs } from "@/components/app/filters";
-import { Card, CardHeader, PageHeader } from "@/components/ui/primitives";
+import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
 import { reportsOverview, type Trend } from "@/server/services/reports";
@@ -58,7 +58,7 @@ function Bars({ data, label }: { data: Trend; label: string }) {
   );
 }
 
-type FU = { visitors: number; visitorsChange: number | null; completed: number; responseRate: number | null; returnRate: number | null; connectionRate: number | null; weekly: Trend };
+type FU = { visitors: number; visitorsChange: number | null; completed: number; responseRate: number | null; returnRate: number | null; returnStage: string | null; connectionRate: number | null; connectionStage: string | null; weekly: Trend };
 type DI = { active: number; completedInPeriod: number; startedInPeriod: number };
 type CA = { openedInPeriod: number; resolvedInPeriod: number };
 type PR = { newInPeriod: number; change: number | null; answeredInPeriod: number; active: number };
@@ -107,6 +107,15 @@ export default async function ReportsPage({ params, searchParams }: { params: Pr
           </ul>
         </Card>
       )}
+      {!fu && !di && !ca && !pr && !pe && (
+        <Card>
+          <EmptyState
+            icon={<ChartNoAxesColumn />}
+            title="No report sections for your role"
+            description="Reports show the areas you work in: follow-up, discipleship, care, prayer or people. Ask your church administrator if you need access to one of them."
+          />
+        </Card>
+      )}
       <div className="grid gap-6 lg:grid-cols-2">
         {fu && (
           <Card>
@@ -115,8 +124,8 @@ export default async function ReportsPage({ params, searchParams }: { params: Pr
               <Metric label={`Visitors (${days}d)`} value={fu.visitors} change={fu.visitorsChange} />
               <Metric label="Follow-ups completed" value={fu.completed} />
               <Metric label="Response rate" value={fu.responseRate} suffix="%" />
-              <Metric label="Return rate" value={fu.returnRate} suffix="%" />
-              <Metric label="Connection rate" value={fu.connectionRate} suffix="%" />
+              <Metric label={fu.returnStage ? `Reached “${fu.returnStage}”` : "Came back (no stage marked)"} value={fu.returnRate} suffix="%" />
+              <Metric label={fu.connectionStage ? `Reached “${fu.connectionStage}”` : "Connected (no stage marked)"} value={fu.connectionRate} suffix="%" />
             </div>
             <div className="border-t border-sand-100 px-5 py-4">
               <p className="mb-3 text-xs text-sand-500">New visitors per week</p>

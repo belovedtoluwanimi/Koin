@@ -1,10 +1,10 @@
 "use client";
 import { withToast } from "@/components/ui/toast";
-import { CalendarClock, Check, UserRoundPen } from "lucide-react";
+import { CalendarClock, Check, UserRoundPen, X } from "lucide-react";
 import { useActionState, useState } from "react";
 import { localInputValue } from "@/lib/utils";
 import { useWorkspace } from "@/components/shell/workspace-context";
-import { completeTaskAction, reassignTaskAction, rescheduleTaskAction } from "@/app/w/[org]/(shell)/follow-up/actions";
+import { cancelTaskAction, completeTaskAction, reassignTaskAction, rescheduleTaskAction } from "@/app/w/[org]/(shell)/follow-up/actions";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, FormMessage, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/overlay";
@@ -46,6 +46,20 @@ function RescheduleForm({ slug, taskId }: { slug: string; taskId: string }) {
       <FormMessage state={state} />
       <Field label="New due date">{(p) => <Input {...p} type="datetime-local" name="dueAt" defaultValue={tomorrow} required />}</Field>
       <SubmitButton>Reschedule</SubmitButton>
+    </form>
+  );
+}
+
+function CancelForm({ slug, taskId }: { slug: string; taskId: string }) {
+  const [state, action] = useActionState(withToast(cancelTaskAction.bind(null, slug, taskId)), undefined);
+  if (state?.ok) return <FormMessage state={state} />;
+  return (
+    <form action={action} className="flex flex-col gap-4">
+      <FormMessage state={state} />
+      <Field label="Why is it no longer needed?" hint="Saved on their timeline, so the team knows what happened." optional>
+        {(p) => <Textarea {...p} name="reason" rows={2} maxLength={300} placeholder="e.g. Pastor already visited them; moved to Abuja" />}
+      </Field>
+      <SubmitButton variant="danger" pendingLabel="Cancelling…">Cancel follow-up</SubmitButton>
     </form>
   );
 }
@@ -92,6 +106,9 @@ export function TaskActions({
   canAssign: boolean;
 }) {
   const [open, setOpen] = useState<string | null>(null);
+  const { userId } = useWorkspace();
+  // Team members cancel their own follow-ups; leaders who assign can cancel any.
+  const canCancel = canEdit && (canAssign || task.assignedToId === userId);
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {canComplete && (
@@ -127,6 +144,18 @@ export function TaskActions({
           </DialogTrigger>
           <DialogContent title="Reassign follow-up" size="sm">
             <ReassignForm slug={slug} taskId={task.id} team={team} current={task.assignedToId} />
+          </DialogContent>
+        </Dialog>
+      )}
+      {canCancel && (
+        <Dialog open={open === "cancel"} onOpenChange={(o) => setOpen(o ? "cancel" : null)}>
+          <DialogTrigger asChild>
+            <Button size="sm" variant="ghost" aria-label={`Cancel follow-up with ${personName}`}>
+              <X /> Cancel
+            </Button>
+          </DialogTrigger>
+          <DialogContent title="Cancel this follow-up?" description={`${personName} won't appear in anyone's follow-up list for this task.`} size="sm">
+            <CancelForm slug={slug} taskId={task.id} />
           </DialogContent>
         </Dialog>
       )}

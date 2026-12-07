@@ -9,7 +9,7 @@ import { discipleshipPathways } from "@/server/db/schema";
 import { ValidationError } from "@/server/errors";
 import { setVisitorAutomationEnabled } from "@/server/services/automations";
 import { uploadImage } from "@/server/services/files";
-import { saveStages } from "@/server/services/followup";
+import { milestoneFrom, saveStages } from "@/server/services/followup";
 import {
   createDefaultPathway,
   setOnboardingStep,
@@ -80,7 +80,8 @@ export async function setupFollowUpAction(_: ActionState, fd: FormData) {
   return step(fd, 9, async (ctx) => {
     const ids = fd.getAll("stageId").map(String);
     const names = fd.getAll("stageName").map(String);
-    await saveStages(ctx, names.map((name, i) => ({ id: ids[i] || undefined, name })));
+    const milestones = fd.getAll("stageMilestone").map(String);
+    await saveStages(ctx, names.map((name, i) => ({ id: ids[i] || undefined, name, milestone: milestoneFrom(milestones, i, names.length) })));
     const hours = Number(str(fd, "followUpDueHours"));
     if (!Number.isInteger(hours) || hours < 1 || hours > 336) throw new ValidationError("Choose between 1 and 336 hours.", { followUpDueHours: ["1–336"] });
     await updateOrganizationSettings(ctx, { followUpDueHours: hours });

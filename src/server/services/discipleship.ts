@@ -36,7 +36,7 @@ async function loadPathway(tx: Tx, orgId: string, id: string) {
   return p;
 }
 
-const stepCount = sql<number>`(select count(*)::int from ${discipleshipSteps} where ${q(discipleshipSteps.pathwayId)} = ${q(discipleshipPathways.id)})`;
+const stepCount = sql<number>`(select count(*)::int from ${discipleshipSteps} where ${q(discipleshipSteps.pathwayId)} = ${q(discipleshipPathways.id)} and ${q(discipleshipSteps.archivedAt)} is null)`;
 
 export async function listPathways(ctx: Ctx) {
   ctx.require("discipleship.view");
@@ -72,7 +72,7 @@ export async function getPathway(ctx: Ctx, id: string) {
     const steps = await tx
       .select()
       .from(discipleshipSteps)
-      .where(and(eq(discipleshipSteps.pathwayId, id), eq(discipleshipSteps.organizationId, ctx.orgId)))
+      .where(and(eq(discipleshipSteps.pathwayId, id), eq(discipleshipSteps.organizationId, ctx.orgId), isNull(discipleshipSteps.archivedAt)))
       .orderBy(asc(discipleshipSteps.position));
     const days = await stallDays(tx, ctx.orgId);
     const participants = await tx
@@ -87,7 +87,7 @@ export async function getPathway(ctx: Ctx, id: string) {
         lastName: people.lastName,
         mentorId: discipleshipParticipants.mentorId,
         mentorName: users.name,
-        completedSteps: sql<string[]>`coalesce((select array_agg(step_id) from ${discipleshipProgress} where participant_id = ${q(discipleshipParticipants.id)}), '{}')`,
+        completedSteps: sql<string[]>`coalesce((select array_agg(dp.step_id) from ${discipleshipProgress} dp join ${discipleshipSteps} ds on ds.id = dp.step_id where dp.participant_id = ${q(discipleshipParticipants.id)} and ds.archived_at is null), '{}')`,
         fallingBehind: sql<boolean>`(${discipleshipParticipants.status} = 'active' and coalesce(${discipleshipParticipants.lastProgressAt}, ${discipleshipParticipants.startedAt}) < now() - make_interval(days => ${days}))`,
       })
       .from(discipleshipParticipants)
@@ -136,7 +136,10 @@ export async function savePathway(ctx: Ctx, id: string | null, raw: z.input<type
         .returning({ id: discipleshipPathways.id });
       pathwayId = p!.id;
     }
-    const existing = await tx.select({ id: discipleshipSteps.id }).from(discipleshipSteps).where(eq(discipleshipSteps.pathwayId, pathwayId));
+    const existing = await tx
+      .select({ id: discipleshipSteps.id })
+      .from(discipleshipSteps)
+      .where(and(eq(discipleshipSteps.pathwayId, pathwayId), isNull(discipleshipSteps.archivedAt)));
     const keep = new Set(input.steps.map((s) => s.id).filter(Boolean));
     for (const [i, s] of input.steps.entries()) {
       if (s.id && existing.some((e) => e.id === s.id)) {
@@ -155,8 +158,9 @@ export async function savePathway(ctx: Ctx, id: string | null, raw: z.input<type
         });
       }
     }
+    // A removed step is archived, not deleted: who completed it stays on record. Progress counts only current steps.
     for (const e of existing.filter((e) => !keep.has(e.id))) {
-      await tx.delete(discipleshipSteps).where(and(eq(discipleshipSteps.id, e.id), eq(discipleshipSteps.pathwayId, pathwayId)));
+      await tx.update(discipleshipSteps).set({ archivedAt: new Date() }).where(and(eq(discipleshipSteps.id, e.id), eq(discipleshipSteps.pathwayId, pathwayId)));
     }
     return pathwayId;
   });
@@ -209,8 +213,8 @@ export async function toggleStep(ctx: Ctx, participantId: string, stepId: string
     const [step] = await tx
       .select()
       .from(discipleshipSteps)
-      .where(and(eq(discipleshipSteps.id, stepId), eq(discipleshipSteps.pathwayId, part.pathwayId)));
-    if (!step) throw new NotFoundError("We couldn't find that step.");
+      .where(and(eq(discipleshipSteps.id, stepId), eq(discipleshipSteps.pathwayId, part.pathwayId), isNull(discipleshipSteps.archivedAt)));
+    if (!step) throw new NotFoundError("We couldn't find that step. It may have been removed from the pathway.");
     if (done) {
       await tx
         .insert(discipleshipProgress)
@@ -224,11 +228,12 @@ export async function toggleStep(ctx: Ctx, participantId: string, stepId: string
     const [{ total }] = (await tx
       .select({ total: count() })
       .from(discipleshipSteps)
-      .where(eq(discipleshipSteps.pathwayId, part.pathwayId))) as [{ total: number }];
+      .where(and(eq(discipleshipSteps.pathwayId, part.pathwayId), isNull(discipleshipSteps.archivedAt)))) as [{ total: number }];
     const [{ completed }] = (await tx
       .select({ completed: count() })
       .from(discipleshipProgress)
-      .where(eq(discipleshipProgress.participantId, part.id))) as [{ completed: number }];
+      .innerJoin(discipleshipSteps, eq(discipleshipSteps.id, discipleshipProgress.stepId))
+      .where(and(eq(discipleshipProgress.participantId, part.id), isNull(discipleshipSteps.archivedAt)))) as [{ completed: number }];
     const finished = total > 0 && completed >= total;
     await tx
       .update(discipleshipParticipants)

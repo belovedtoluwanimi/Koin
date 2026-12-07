@@ -67,7 +67,7 @@ test("an admin posts an announcement with a flyer to the team and sends it to me
     const [{ hash }] = await sql`select password_hash as hash from users where email = ${owner}`;
     const [u] = await sql`insert into users (name, email, password_hash, email_verified_at) values ('Ada Worker', ${worker}, ${hash}, now()) returning id`;
     await sql`insert into organization_memberships (organization_id, user_id, role_id) select ${org}, ${u!.id}, id from roles where organization_id = ${org} and system_key = 'followup_team'`;
-    await sql`insert into people (organization_id, first_name, last_name, phone, status) values (${org}, 'Ngozi', 'Member', '+2348031110001', 'member'), (${org}, 'Tunde', 'Regular', '+2348031110002', 'regular'), (${org}, 'Vic', 'Visitor', '+2348031110003', 'visitor')`;
+    await sql`insert into people (organization_id, first_name, last_name, phone, status, whatsapp_opt_in) values (${org}, 'Ngozi', 'Member', '+2348031110001', 'member', true), (${org}, 'Tunde', 'Regular', '+2348031110002', 'regular', true), (${org}, 'Vic', 'Visitor', '+2348031110003', 'visitor', true)`;
   });
 
   await page.goto(`/w/${slug}/announcements`);

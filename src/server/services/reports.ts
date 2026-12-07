@@ -51,6 +51,11 @@ export async function reportsOverview(ctx: Ctx, days = 30) {
         .select({ n: count() })
         .from(followUps)
         .where(and(inPeriod(start, now), sql`${followUps.lastContactAt} is not null`));
+      const marked = await tx
+        .select({ milestone: followUpStages.milestone, name: followUpStages.name, position: followUpStages.position })
+        .from(followUpStages)
+        .where(and(eq(followUpStages.organizationId, ctx.orgId), sql`${followUpStages.milestone} is not null`));
+      const milestones = Object.fromEntries(marked.map((m) => [m.milestone, m])) as Partial<Record<"returned" | "connected", { name: string; position: number }>>;
       const reached = async (minPos: number) =>
         (
           await tx
@@ -76,8 +81,11 @@ export async function reportsOverview(ctx: Ctx, days = 30) {
         visitorsChange: change(total, prev?.n ?? 0),
         completed: tasksDone?.n ?? 0,
         responseRate: pct(contacted?.n ?? 0),
-        returnRate: pct(await reached(4)),
-        connectionRate: pct(await reached(5)),
+        // By milestone, not position: churches rename and reorder their stages.
+        returnRate: milestones.returned ? pct(await reached(milestones.returned.position)) : null,
+        returnStage: milestones.returned?.name ?? null,
+        connectionRate: milestones.connected ? pct(await reached(milestones.connected.position)) : null,
+        connectionStage: milestones.connected?.name ?? null,
         weekly: weekly.map((w) => ({ label: w.week, value: w.n })) as Trend,
       };
     }

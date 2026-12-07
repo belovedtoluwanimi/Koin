@@ -9,7 +9,7 @@ import { requireOrg } from "@/server/authz/context";
 import * as admin from "@/server/services/admin";
 import { saveVisitorAutomation } from "@/server/services/automations";
 import { uploadImage } from "@/server/services/files";
-import { saveStages } from "@/server/services/followup";
+import { milestoneFrom, saveStages } from "@/server/services/followup";
 import { markNotificationsRead, savePreferences } from "@/server/services/notifications";
 import { updateOrganizationProfile, updateOrganizationSettings } from "@/server/services/organizations";
 import { ValidationError } from "@/server/errors";
@@ -184,7 +184,8 @@ export async function stagesAction(_: ActionState, fd: FormData): Promise<Action
     const ctx = await requireOrg(slugOf(fd), "organization.manage");
     const ids = fd.getAll("stageId").map(String);
     const names = fd.getAll("stageName").map(String);
-    await saveStages(ctx, names.map((name, i) => ({ id: ids[i] || undefined, name })));
+    const milestones = fd.getAll("stageMilestone").map(String);
+    await saveStages(ctx, names.map((name, i) => ({ id: ids[i] || undefined, name, milestone: milestoneFrom(milestones, i, names.length) })));
     refresh(ctx.org.slug, "/admin/organization");
     return "Journey stages saved.";
   });

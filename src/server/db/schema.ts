@@ -94,6 +94,8 @@ export const messageStatus = pgEnum("message_status", [
 export const integrationProvider = pgEnum("integration_provider", ["whatsapp", "email", "sms"]);
 export const integrationStatus = pgEnum("integration_status", ["connected", "disconnected", "error"]);
 export const automationTrigger = pgEnum("automation_trigger", ["visitor_created", "prayer_created", "care_created"]);
+/** What reaching a follow-up stage means, for reports and attention (independent of the stage's name or position). */
+export const stageMilestone = pgEnum("stage_milestone", ["contacted", "returned", "connected"]);
 export const jobStatus = pgEnum("job_status", ["pending", "running", "done", "failed"]);
 export const householdRole = pgEnum("household_role", ["head", "spouse", "child", "other"]);
 export const eventRegistrationStatus = pgEnum("event_registration_status", ["registered", "attended", "cancelled"]);
@@ -365,6 +367,10 @@ export const people = pgTable(
     /** General (non-pastoral) notes. Pastoral notes live in care_notes. */
     notes: text("notes"),
     whatsappOptIn: boolean("whatsapp_opt_in").notNull().default(false),
+    /** Set when the person replied STOP on WhatsApp. Only they can undo it (by replying START). */
+    whatsappOptOutAt: ts("whatsapp_opt_out_at"),
+    /** Set when the person used the unsubscribe link in a church email. */
+    emailOptOutAt: ts("email_opt_out_at"),
     createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -463,9 +469,14 @@ export const followUpStages = pgTable(
     position: integer("position").notNull(),
     /** Reaching this stage completes the journey. */
     isFinal: boolean("is_final").notNull().default(false),
+    /** Reaching this stage means the person was contacted / came back / got connected. At most one stage per church each. */
+    milestone: stageMilestone("milestone"),
     createdAt: createdAt(),
   },
-  (t) => [index("follow_up_stages_org_idx").on(t.organizationId, t.position)],
+  (t) => [
+    index("follow_up_stages_org_idx").on(t.organizationId, t.position),
+    uniqueIndex("follow_up_stages_milestone_uq").on(t.organizationId, t.milestone).where(sql`${t.milestone} is not null`),
+  ],
 );
 
 export const followUps = pgTable(
@@ -558,9 +569,16 @@ export const scheduledJobs = pgTable(
     status: jobStatus("status").notNull().default("pending"),
     attempts: integer("attempts").notNull().default(0),
     lastError: text("last_error"),
+    /** When a worker claimed it. A job "running" for too long was interrupted and is recovered. */
+    startedAt: ts("started_at"),
+    /** Optional: the same key can only be queued once per church (e.g. one automation step for one visitor). */
+    dedupeKey: text("dedupe_key"),
     createdAt: createdAt(),
   },
-  (t) => [index("jobs_due_idx").on(t.status, t.runAt)],
+  (t) => [
+    index("jobs_due_idx").on(t.status, t.runAt),
+    uniqueIndex("jobs_dedupe_idx").on(t.organizationId, t.dedupeKey).where(sql`${t.dedupeKey} is not null`),
+  ],
 );
 
 /* ────────────────────────────── Care ────────────────────────────── */
@@ -638,6 +656,8 @@ export const discipleshipSteps = pgTable(
     description: text("description"),
     resourceUrl: text("resource_url"),
     assignment: text("assignment"),
+    /** Removed from the pathway. Kept (hidden) so the record of who completed it isn't lost. */
+    archivedAt: ts("archived_at"),
     createdAt: createdAt(),
   },
   (t) => [index("disc_steps_pathway_idx").on(t.pathwayId, t.position)],
@@ -798,6 +818,8 @@ export const messages = pgTable(
     providerMessageId: text("provider_message_id"),
     scheduledFor: ts("scheduled_for"),
     sentAt: ts("sent_at"),
+    /** Set just before KOIN hands the message to the provider, so an interrupted send is never repeated blindly. */
+    deliveryStartedAt: ts("delivery_started_at"),
     sentById: uuid("sent_by_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     broadcastId: uuid("broadcast_id").references(() => broadcasts.id, { onDelete: "set null" }),
