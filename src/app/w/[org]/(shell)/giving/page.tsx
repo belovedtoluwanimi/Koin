@@ -4,6 +4,7 @@ import { AccessDenied } from "@/components/app/access-denied";
 import { Pagination } from "@/components/app/filters";
 import { DeleteGiftButton, FundButton, OfferingBatchButton, RecordGiftButton } from "@/components/giving/giving-forms";
 import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/form";
 import { Badge, Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { DONATION_METHODS, label } from "@/lib/constants";
 import { formatMoney } from "@/lib/money";
@@ -159,9 +160,9 @@ export default async function GivingPage({ params, searchParams }: { params: Pro
               To
               <input type="date" name="to" defaultValue={sp.to ?? ""} className={selectCls} />
             </label>
-            <Button type="submit" variant="secondary">
+            <SubmitButton variant="secondary">
               Apply
-            </Button>
+            </SubmitButton>
             {filtered && (
               <Link href={base} className="inline-flex h-10 items-center px-2 text-sm font-medium text-emerald-700 hover:underline">
                 Clear

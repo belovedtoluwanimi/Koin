@@ -202,9 +202,9 @@ export function LogoForm({ slug, logoUrl, action = logoAction, compact }: { slug
           Upload logo
         </SubmitButton>
         {logoUrl && !compact && (
-          <Button type="submit" variant="ghost" name="remove" value="1">
+          <SubmitButton variant="ghost" name="remove" value="1">
             Remove
-          </Button>
+          </SubmitButton>
         )}
       </div>
     </form>

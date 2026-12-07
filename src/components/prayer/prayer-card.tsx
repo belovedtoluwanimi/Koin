@@ -144,7 +144,7 @@ export function PrayerCard({
         </div>
         <div className="flex items-center gap-1.5">
           {!closed && (
-            <Button size="sm" variant={r.prayedByMe ? "subtle" : "secondary"} disabled={pending || r.prayedByMe} onClick={() => run(() => prayedAction(slug, r.id))}>
+            <Button size="sm" variant={r.prayedByMe ? "subtle" : "secondary"} loading={pending} disabled={r.prayedByMe} onClick={() => run(() => prayedAction(slug, r.id))}>
               {r.prayedByMe ? <Check /> : <Flame />} {r.prayedByMe ? "Prayed" : "I prayed"}
             </Button>
           )}

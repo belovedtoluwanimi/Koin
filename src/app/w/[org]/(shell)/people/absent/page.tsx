@@ -3,7 +3,7 @@ import Link from "next/link";
 import { AccessDenied } from "@/components/app/access-denied";
 import { FilterTabs } from "@/components/app/filters";
 import { AbsenceReviewCard, BulkAssignBar, ScanButton, type ReviewView } from "@/components/people/absence-review";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/form";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { toWhatsAppNumber, whatsAppLink } from "@/lib/phone";
 import { requireOrgPage } from "@/server/authz/context";
@@ -95,9 +95,9 @@ export default async function AbsentPage({ params, searchParams }: { params: Pro
                 </option>
               ))}
             </select>
-            <Button size="sm" variant="secondary" type="submit">
+            <SubmitButton size="sm" variant="secondary">
               Show
-            </Button>
+            </SubmitButton>
           </form>
         )}
       </div>

@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { cn, initials } from "@/lib/utils";
 
 export function Card({ className, ...props }: ComponentProps<"div">) {
@@ -85,8 +85,8 @@ export function EmptyState({
   );
 }
 
-export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("skeleton h-4", className)} aria-hidden />;
+export function Skeleton({ className, style }: { className?: string; style?: CSSProperties }) {
+  return <div className={cn("skeleton h-4", className)} style={style} aria-hidden />;
 }
 
 export function PageHeader({

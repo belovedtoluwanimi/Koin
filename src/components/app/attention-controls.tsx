@@ -23,10 +23,10 @@ export function AttentionActions({ slug, itemKey, title }: { slug: string; itemK
   const [pending, run] = useRun();
   return (
     <div className="flex shrink-0 gap-1 sm:flex-col">
-      <Button size="sm" variant="ghost" disabled={pending} aria-label={`Mark “${title}” as handled`} onClick={() => run(() => setAttentionAsideAction(slug, itemKey, "handled"))}>
+      <Button size="sm" variant="ghost" loading={pending} aria-label={`Mark “${title}” as handled`} onClick={() => run(() => setAttentionAsideAction(slug, itemKey, "handled"))}>
         <Check /> Handled
       </Button>
-      <Button size="sm" variant="ghost" disabled={pending} aria-label={`Snooze “${title}” for a week`} onClick={() => run(() => setAttentionAsideAction(slug, itemKey, "snoozed"))}>
+      <Button size="sm" variant="ghost" loading={pending} aria-label={`Snooze “${title}” for a week`} onClick={() => run(() => setAttentionAsideAction(slug, itemKey, "snoozed"))}>
         <AlarmClock /> Snooze
       </Button>
     </div>
@@ -36,7 +36,7 @@ export function AttentionActions({ slug, itemKey, title }: { slug: string; itemK
 export function BringBackButton({ slug, itemKey, title }: { slug: string; itemKey: string; title: string }) {
   const [pending, run] = useRun();
   return (
-    <Button size="sm" variant="ghost" disabled={pending} aria-label={`Bring back “${title}”`} onClick={() => run(() => bringBackAttentionAction(slug, itemKey))}>
+    <Button size="sm" variant="ghost" loading={pending} aria-label={`Bring back “${title}”`} onClick={() => run(() => bringBackAttentionAction(slug, itemKey))}>
       <Undo2 /> Bring back
     </Button>
   );

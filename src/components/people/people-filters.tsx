@@ -1,8 +1,7 @@
 "use client";
 import { SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/form";
+import { Field, Input, Select, SubmitButton } from "@/components/ui/form";
 import { Badge } from "@/components/ui/primitives";
 
 type Values = Partial<Record<"q" | "status" | "tag" | "group" | "ministry" | "age" | "gender" | "dateField" | "from" | "to", string>>;
@@ -102,9 +101,9 @@ export function PeopleFilters({
             <Field label="From">{(p) => <Input {...p} type="date" name="from" defaultValue={values.from ?? ""} />}</Field>
             <Field label="To">{(p) => <Input {...p} type="date" name="to" defaultValue={values.to ?? ""} />}</Field>
             <div className="flex items-end gap-2 sm:col-span-3 lg:col-span-4">
-              <Button type="submit" size="sm">
+              <SubmitButton size="sm">
                 Show
-              </Button>
+              </SubmitButton>
               {advanced && (
                 <Link href={clearHref} className="text-sm text-emerald-700 hover:underline">
                   Clear filters

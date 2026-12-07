@@ -65,7 +65,7 @@ export function DeleteTemplate({ slug, id, name }: { slug: string; id: string; n
   const [pending, start] = useTransition();
   const [confirm, setConfirm] = useState(false);
   return confirm ? (
-    <Button size="sm" variant="danger" disabled={pending} onClick={() => start(async () => void (await deleteTemplateAction(slug, id)))}>
+    <Button size="sm" variant="danger" loading={pending} onClick={() => start(async () => void (await deleteTemplateAction(slug, id)))}>
       Delete
     </Button>
   ) : (
@@ -80,7 +80,7 @@ export function RetryButton({ slug, id }: { slug: string; id: string }) {
   const [msg, setMsg] = useState<string | null>(null);
   return (
     <span className="flex items-center gap-2">
-      <Button size="sm" variant="ghost" disabled={pending} onClick={() => start(async () => setMsg((await retryMessageAction(slug, id))?.error ?? null))}>
+      <Button size="sm" variant="ghost" loading={pending} onClick={() => start(async () => setMsg((await retryMessageAction(slug, id))?.error ?? null))}>
         Retry
       </Button>
       {msg && <span className="text-xs text-danger">{msg}</span>}

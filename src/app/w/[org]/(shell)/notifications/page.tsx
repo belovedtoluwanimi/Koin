@@ -3,6 +3,7 @@ import { BellRing, CheckCheck } from "lucide-react";
 import Link from "next/link";
 import { markAllReadAction, openNotificationAction } from "../admin/actions";
 import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/form";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { cn, relative } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
@@ -28,9 +29,9 @@ export default async function NotificationsPage({ params }: { params: Promise<{ 
             {unread > 0 && (
               <form action={markAllReadAction}>
                 <input type="hidden" name="slug" value={org} />
-                <Button type="submit" variant="secondary" size="sm">
+                <SubmitButton variant="secondary" size="sm">
                   <CheckCheck /> Mark all read
-                </Button>
+                </SubmitButton>
               </form>
             )}
           </>

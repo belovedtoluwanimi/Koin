@@ -5,7 +5,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { KoinLogo } from "@/components/brand/logo";
 import { FollowUpStep, InfoStep, InviteStep, LogoStep, MinistriesStep, PathwayStep, SizeStep } from "@/components/setup/steps";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/form";
 import { Badge } from "@/components/ui/primitives";
 import { DEFAULT_MINISTRIES, DEFAULT_PATHWAY } from "@/lib/constants";
 import { fileUrl } from "@/lib/files";
@@ -36,9 +36,9 @@ function Skip({ slug, next }: { slug: string; next: number }) {
     <form action={setupSkipAction}>
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="next" value={next} />
-      <Button type="submit" variant="ghost">
+      <SubmitButton variant="ghost">
         Skip for now
-      </Button>
+      </SubmitButton>
     </form>
   );
 }
@@ -99,7 +99,7 @@ export default async function SetupPage({ params, searchParams }: { params: Prom
         <form action={setupSkipAction}>
           <input type="hidden" name="slug" value={slug} />
           <input type="hidden" name="next" value={7} />
-          <Button type="submit">{team.pending.length ? "Continue" : "Continue without inviting"}</Button>
+          <SubmitButton>{team.pending.length ? "Continue" : "Continue without inviting"}</SubmitButton>
         </form>
       </div>
     );
@@ -161,9 +161,9 @@ export default async function SetupPage({ params, searchParams }: { params: Prom
         </ul>
         <form action={setupFinishAction}>
           <input type="hidden" name="slug" value={slug} />
-          <Button type="submit" size="lg">
+          <SubmitButton size="lg">
             Enter your dashboard
-          </Button>
+          </SubmitButton>
         </form>
       </div>
     );

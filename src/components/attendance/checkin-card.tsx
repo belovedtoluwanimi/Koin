@@ -12,7 +12,7 @@ function Toggle({ slug, occurrenceId, open, children, variant }: { slug: string;
     <Button
       size="sm"
       variant={variant}
-      disabled={pending}
+      loading={pending}
       onClick={() =>
         start(async () => {
           const r = await setCheckinAction(slug, occurrenceId, open);

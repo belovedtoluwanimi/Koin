@@ -38,7 +38,7 @@ export function FollowUpTeamPanel({ slug, leaders, members, unassigned }: { slug
         {unassigned > 0 && (
           <Button
             size="sm"
-            disabled={pending}
+            loading={pending}
             onClick={() =>
               start(async () => {
                 const r = await assignAllUnassignedAction(slug);

@@ -1,3 +1,4 @@
+import { LoaderCircle } from "lucide-react";
 import { Slot } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
@@ -23,10 +24,13 @@ export type ButtonProps = ComponentProps<"button"> & {
   variant?: keyof typeof variants;
   size?: keyof typeof sizes;
   asChild?: boolean;
+  /** Working: shows a spinner (in place of the button's icon), disables it and tells screen readers it's busy. */
+  loading?: boolean;
 };
 
-export function Button({ className, variant = "primary", size = "md", asChild, type, ...props }: ButtonProps) {
+export function Button({ className, variant = "primary", size = "md", asChild, type, loading, disabled, children, ...props }: ButtonProps) {
   const Comp = asChild ? Slot.Root : "button";
+  const busy = !!loading && !asChild;
   return (
     <Comp
       type={asChild ? undefined : (type ?? "button")}
@@ -34,9 +38,21 @@ export function Button({ className, variant = "primary", size = "md", asChild, t
         "inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
         variants[variant],
         sizes[size],
+        busy && "cursor-progress disabled:opacity-70 [&>svg:not([data-spinner])]:hidden",
         className,
       )}
+      disabled={asChild ? disabled : disabled || busy}
+      aria-busy={busy || undefined}
       {...props}
-    />
+    >
+      {busy ? (
+        <>
+          <LoaderCircle data-spinner="" className="animate-spin" aria-hidden />
+          {children}
+        </>
+      ) : (
+        children
+      )}
+    </Comp>
   );
 }

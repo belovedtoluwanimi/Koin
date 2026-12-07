@@ -97,7 +97,7 @@ export function PersonMenu({ slug, personId, name }: { slug: string; personId: s
             </DialogClose>
             <Button
               variant="danger"
-              disabled={pending}
+              loading={pending}
               onClick={() =>
                 start(async () => {
                   const r = await archivePersonAction(slug, personId);

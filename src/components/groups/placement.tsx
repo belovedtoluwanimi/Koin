@@ -71,7 +71,7 @@ export function PlacementTable({ slug, rows: initial, kinds, options }: { slug: 
             size="sm"
             variant="secondary"
             className="ml-auto"
-            disabled={pending}
+            loading={pending}
             onClick={() =>
               start(async () => {
                 const byGroup = new Map<string, string[]>();

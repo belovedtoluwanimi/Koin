@@ -195,7 +195,7 @@ export function DeleteGiftButton({ slug, id, description }: { slug: string; id: 
       <Button
         size="sm"
         variant="danger"
-        disabled={pending}
+        loading={pending}
         onClick={() =>
           start(async () => {
             const r = await deleteGiftAction(slug, id);

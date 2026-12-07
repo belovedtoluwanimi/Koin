@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/form";
 import { unsubscribeTarget } from "@/server/services/consent";
 import { unsubscribeAction } from "./actions";
 
@@ -27,7 +27,7 @@ export default async function UnsubscribePage({ params, searchParams }: { params
           {target.church} won&apos;t send you emails through KOIN any more, {target.name}. Changed your mind?
         </p>
         <form action={unsubscribeAction.bind(null, token, true)}>
-          <Button type="submit" variant="secondary">Receive emails again</Button>
+          <SubmitButton variant="secondary">Receive emails again</SubmitButton>
         </form>
       </>
     );
@@ -43,7 +43,7 @@ export default async function UnsubscribePage({ params, searchParams }: { params
       </p>
       {!back && (
         <form action={unsubscribeAction.bind(null, token, false)}>
-          <Button type="submit">Unsubscribe</Button>
+          <SubmitButton>Unsubscribe</SubmitButton>
         </form>
       )}
     </>

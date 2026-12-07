@@ -97,7 +97,7 @@ export function DeleteEventButton({ slug, id, title }: { slug: string; id: strin
         <Button
           variant="danger"
           className="w-full"
-          disabled={pending}
+          loading={pending}
           onClick={() =>
             start(async () => {
               const r = await deleteEventAction(slug, id);
@@ -152,7 +152,7 @@ export function RegistrationActions({ slug, eventId, registrationId, status, nam
     });
   if (status === "cancelled") {
     return (
-      <Button size="sm" variant="ghost" disabled={pending} onClick={() => set("registered")} aria-label={`Restore ${name}'s registration`}>
+      <Button size="sm" variant="ghost" loading={pending} onClick={() => set("registered")} aria-label={`Restore ${name}'s registration`}>
         <Undo2 /> Restore
       </Button>
     );
@@ -160,15 +160,15 @@ export function RegistrationActions({ slug, eventId, registrationId, status, nam
   return (
     <span className="flex items-center gap-1">
       {status === "attended" ? (
-        <Button size="sm" variant="ghost" disabled={pending} onClick={() => set("registered")} aria-label={`Undo check-in for ${name}`}>
+        <Button size="sm" variant="ghost" loading={pending} onClick={() => set("registered")} aria-label={`Undo check-in for ${name}`}>
           <Undo2 /> Undo
         </Button>
       ) : (
-        <Button size="sm" variant="subtle" disabled={pending} onClick={() => set("attended")} aria-label={`Check in ${name}`}>
+        <Button size="sm" variant="subtle" loading={pending} onClick={() => set("attended")} aria-label={`Check in ${name}`}>
           <Check /> Check in
         </Button>
       )}
-      <Button size="icon-sm" variant="ghost" disabled={pending} onClick={() => set("cancelled")} aria-label={`Cancel ${name}'s registration`}>
+      <Button size="icon-sm" variant="ghost" loading={pending} onClick={() => set("cancelled")} aria-label={`Cancel ${name}'s registration`}>
         <X />
       </Button>
     </span>

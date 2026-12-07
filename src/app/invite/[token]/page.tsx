@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { KoinLogo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/form";
 import { destroyCurrentSession, getSessionUser } from "@/server/auth/session";
 import { acceptInvitation, findInvitation } from "@/server/services/admin";
 import { publicMessage } from "@/server/errors";
@@ -58,9 +59,9 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
             {user ? (
               user.email.toLowerCase() === invite.email.toLowerCase() ? (
                 <form action={accept}>
-                  <Button type="submit" size="lg" className="w-full">
+                  <SubmitButton size="lg" className="w-full">
                     Accept and continue
-                  </Button>
+                  </SubmitButton>
                 </form>
               ) : (
                 <div className="flex flex-col gap-3">
@@ -68,9 +69,9 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
                     You&apos;re signed in as {user.email}. Sign in as {invite.email} to accept.
                   </p>
                   <form action={switchAccount}>
-                    <Button type="submit" size="lg" variant="secondary" className="w-full">
+                    <SubmitButton size="lg" variant="secondary" className="w-full">
                       Sign out and switch account
-                    </Button>
+                    </SubmitButton>
                   </form>
                 </div>
               )

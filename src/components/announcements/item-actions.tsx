@@ -19,14 +19,14 @@ export function AnnouncementActions({ slug, id, pinned, title }: { slug: string;
         <MoreHorizontal className="size-4" />
       </summary>
       <div className="absolute right-0 z-10 mt-1 flex w-44 flex-col rounded-lg border border-sand-200 bg-surface p-1 shadow-pop">
-        <Button variant="ghost" size="sm" className="justify-start" disabled={pending} onClick={() => run(() => pinAnnouncementAction(slug, id, !pinned))}>
+        <Button variant="ghost" size="sm" className="justify-start" loading={pending} onClick={() => run(() => pinAnnouncementAction(slug, id, !pinned))}>
           {pinned ? <PinOff /> : <Pin />} {pinned ? "Unpin" : "Pin to the top"}
         </Button>
         <Button
           variant="ghost"
           size="sm"
           className="justify-start text-danger"
-          disabled={pending}
+          loading={pending}
           onClick={() => {
             if (confirm(`Remove “${title}”? It disappears for the team and its public page is taken down. WhatsApp messages already sent stay sent.`)) run(() => deleteAnnouncementAction(slug, id));
           }}

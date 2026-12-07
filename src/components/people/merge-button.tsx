@@ -9,7 +9,7 @@ export function MergeButton({ slug, keepId, otherId, keepName, otherName }: { sl
   const [pending, start] = useTransition();
   return (
     <Button
-      disabled={pending}
+      loading={pending}
       onClick={() => {
         if (!confirm(`Merge ${otherName} into ${keepName}? This can't be undone.`)) return;
         start(async () => {

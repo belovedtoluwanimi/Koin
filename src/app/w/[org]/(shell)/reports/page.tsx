@@ -2,8 +2,7 @@ import { ArrowDownRight, ArrowUpRight, ChartNoAxesColumn, Download, Minus } from
 import Link from "next/link";
 import { AccessDenied } from "@/components/app/access-denied";
 import { FilterTabs } from "@/components/app/filters";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/form";
+import { Input, SubmitButton } from "@/components/ui/form";
 import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { formatMoney } from "@/lib/money";
 import { REPORT_PRESETS, RETURN_RATE_DEFINITION } from "@/lib/report-period";
@@ -189,9 +188,9 @@ export default async function ReportsPage({ params, searchParams }: { params: Pr
             To
             <Input type="date" name="to" defaultValue={period.to} max={period.today} className="h-9 w-40" />
           </label>
-          <Button type="submit" variant="secondary" size="sm" className="h-9">
+          <SubmitButton variant="secondary" size="sm" className="h-9">
             Show
-          </Button>
+          </SubmitButton>
         </form>
       </div>
       {observations.length > 0 && (

@@ -131,11 +131,16 @@ export function Switch({ className, ...props }: ComponentProps<typeof RSwitch.Ro
 export function SubmitButton({ children, pendingLabel, ...props }: ButtonProps & { pendingLabel?: string }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" {...props} disabled={pending || props.disabled} aria-busy={pending}>
-      {pending && <LoaderCircle className="animate-spin" aria-hidden />}
+    <Button type="submit" {...props} loading={pending}>
       {pending ? (pendingLabel ?? children) : children}
     </Button>
   );
+}
+
+/** Inside a form: shows a spinner in place of its children while the form is submitting (for custom-styled submit buttons). */
+export function PendingIcon({ children, className }: { children: ReactNode; className?: string }) {
+  const { pending } = useFormStatus();
+  return pending ? <LoaderCircle className={cn("animate-spin", className)} aria-hidden /> : <>{children}</>;
 }
 
 export type ActionState = { ok?: boolean; message?: string; error?: string; fieldErrors?: Record<string, string[]>; data?: unknown } | undefined;

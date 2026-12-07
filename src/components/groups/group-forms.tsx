@@ -238,7 +238,7 @@ export function RemoveMemberButton({ slug, id, personId, name }: { slug: string;
   const [confirm, setConfirm] = useState(false);
   return confirm ? (
     <span className="flex items-center gap-1">
-      <Button size="sm" variant="danger" disabled={pending} onClick={() =>
+      <Button size="sm" variant="danger" loading={pending} onClick={() =>
           start(async () => {
             const r = await removeMemberAction(slug, id, personId);
             if (r?.error) toast(r.error, "error");

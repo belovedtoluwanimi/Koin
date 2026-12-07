@@ -11,7 +11,7 @@ import {
   updateProfileAction,
   verifyEmailAction,
 } from "@/app/(auth)/actions";
-import { Field, FormMessage, Input, SubmitButton } from "@/components/ui/form";
+import { Field, FormMessage, Input, PendingIcon, SubmitButton } from "@/components/ui/form";
 
 export function LoginForm({ next }: { next?: string }) {
   const [state, action] = useActionState(signInAction, undefined);
@@ -109,7 +109,8 @@ export function ResendVerification() {
       {state ? (
         <span className="text-[13px]">{state.error ?? state.message}</span>
       ) : (
-        <button type="submit" className="text-[13px] font-medium underline underline-offset-2">
+        <button type="submit" className="inline-flex items-center gap-1.5 text-[13px] font-medium underline underline-offset-2">
+          <PendingIcon className="size-3.5">{null}</PendingIcon>
           Resend link
         </button>
       )}

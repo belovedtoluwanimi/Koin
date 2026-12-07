@@ -5,7 +5,7 @@ import { useActionState, useState, useTransition } from "react";
 import { bulkPeopleAction, restorePersonAction } from "@/app/w/[org]/(shell)/people/actions";
 import { StatusBadge } from "@/components/app/status";
 import { Button } from "@/components/ui/button";
-import { Input, Select, type ActionState } from "@/components/ui/form";
+import { Input, Select, type ActionState, SubmitButton } from "@/components/ui/form";
 import { Avatar, Card } from "@/components/ui/primitives";
 import { toast, withToast } from "@/components/ui/toast";
 import { label, PERSON_STATUSES } from "@/lib/constants";
@@ -41,7 +41,7 @@ function RestoreButton({ slug, id, name }: { slug: string; id: string; name: str
     <Button
       size="sm"
       variant="secondary"
-      disabled={pending}
+      loading={pending}
       aria-label={`Restore ${name}`}
       onClick={() =>
         start(async () => {
@@ -186,9 +186,9 @@ export function PeopleTable({
               ))}
             </Select>
           )}
-          <Button type="submit" size="sm" variant={type === "archive" ? "danger" : "primary"}>
+          <SubmitButton size="sm" variant={type === "archive" ? "danger" : "primary"}>
             Apply
-          </Button>
+          </SubmitButton>
           <Button
             type="button"
             size="sm"

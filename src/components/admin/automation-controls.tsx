@@ -38,7 +38,7 @@ export function AutomationSwitch({ slug, id, name, enabled }: { slug: string; id
 export function RetryRunButton({ slug, runId }: { slug: string; runId: string }) {
   const [pending, run] = useRun();
   return (
-    <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(() => retryRunAction(slug, runId))}>
+    <Button size="sm" variant="secondary" loading={pending} onClick={() => run(() => retryRunAction(slug, runId))}>
       <RotateCcw /> {pending ? "Retrying…" : "Retry"}
     </Button>
   );
@@ -50,7 +50,7 @@ export function DeleteAutomationButton({ slug, id, name }: { slug: string; id: s
     <Button
       variant="ghost"
       className="text-danger"
-      disabled={pending}
+      loading={pending}
       onClick={() => {
         if (confirm(`Delete “${name}”? It stops straight away and its history is removed. Messages already sent stay sent.`)) run(() => deleteAutomationAction(slug, id));
       }}

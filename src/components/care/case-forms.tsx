@@ -243,7 +243,7 @@ export function CaseActions({
   if (resolved) {
     return canEdit ? (
       <div className="flex items-center gap-2">
-        <Button variant="secondary" disabled={pending} onClick={() => start(async () => setMsg((await reopenCaseAction(slug, caseId))?.error ?? null))}>
+        <Button variant="secondary" loading={pending} onClick={() => start(async () => setMsg((await reopenCaseAction(slug, caseId))?.error ?? null))}>
           <RotateCcw /> Reopen
         </Button>
         {msg && <span className="text-sm text-danger">{msg}</span>}

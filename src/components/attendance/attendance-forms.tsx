@@ -3,7 +3,7 @@ import { CalendarPlus, ClipboardList, Pencil, Plus, UsersRound } from "lucide-re
 import { useActionState, useState } from "react";
 import { headcountAction, markGroupAction, openOccurrenceAction, saveServiceAction } from "@/app/w/[org]/(shell)/attendance/actions";
 import { Button } from "@/components/ui/button";
-import { Checkbox, Field, FormMessage, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
+import { Checkbox, Field, FormMessage, Input, Select, PendingIcon, SubmitButton, Textarea } from "@/components/ui/form";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/overlay";
 import { withToast } from "@/components/ui/toast";
 import { WEEKDAYS } from "@/lib/constants";
@@ -74,7 +74,9 @@ export function OpenServiceButton({ slug, serviceId, date, label, sub }: { slug:
         className="flex min-h-16 w-full items-center gap-3 rounded-lg border border-sand-200 bg-surface p-4 text-left shadow-card transition-all hover:border-emerald-500/40 hover:shadow-pop active:translate-y-px"
       >
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700">
-          <ClipboardList className="size-5" />
+          <PendingIcon className="size-5">
+            <ClipboardList className="size-5" />
+          </PendingIcon>
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-semibold text-ink">{label}</span>
