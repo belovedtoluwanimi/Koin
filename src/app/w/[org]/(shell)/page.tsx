@@ -12,6 +12,8 @@ import { people } from "@/server/db/schema";
 import { listActivities } from "@/server/services/activity";
 import { getAttentionView, type AttentionItem } from "@/server/services/attention";
 import { AttentionActions, BringBackButton } from "@/components/app/attention-controls";
+import { PushCard } from "@/components/app/push";
+import { vapidKeys } from "@/server/services/push";
 import { careStats } from "@/server/services/care";
 import { celebrationsThisWeek } from "@/server/services/celebrations";
 import { discipleshipOverview } from "@/server/services/discipleship";
@@ -83,6 +85,8 @@ export default async function OverviewPage({ params }: { params: Promise<{ org: 
           {attention.length ? "Here is what needs your attention today." : "Everything is in hand today. Thank you for caring well."}
         </p>
       </header>
+
+      <PushCard slug={ctx.org.slug} publicKey={vapidKeys()?.publicKey ?? null} />
 
       <section aria-labelledby="week" className="mb-8">
         <h2 id="week" className="mb-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-sand-500">

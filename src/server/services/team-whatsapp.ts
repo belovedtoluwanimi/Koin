@@ -1,5 +1,6 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
+import { outsideAlertLine } from "@/lib/alert-text";
 import { WHATSAPP_NOTIFICATION_TYPES } from "@/lib/constants";
 import { toWhatsAppNumber } from "@/lib/phone";
 import type { OrgContext } from "@/server/authz/context";
@@ -20,7 +21,7 @@ export const canWhatsApp = (type: string) => (WHATSAPP_NOTIFICATION_TYPES as rea
 
 /** The text sent. Care stays private: no names or details leave KOIN on WhatsApp. */
 export function teamWhatsAppText(n: { type: string; title: string; churchName: string; url: string }) {
-  const line = n.type === "care.escalated" ? "A care case was escalated to you." : n.type === "care.assigned" ? "A care case was assigned to you." : n.title;
+  const line = outsideAlertLine(n.type, n.title);
   return `${n.churchName} · KOIN\n${line}\n\nOpen: ${n.url}`;
 }
 

@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { outsideTenantScope, runAsSystem, type Tx } from "@/server/db";
 import { authTokens, notifications, rateLimits, scheduledJobs, sessions } from "@/server/db/schema";
 
-export type JobKind = "send_message" | "notification_email" | "notification_whatsapp" | "automation_step" | "automation_run_step";
+export type JobKind = "send_message" | "notification_email" | "notification_whatsapp" | "notification_push" | "automation_step" | "automation_run_step";
 
 export const MAX_ATTEMPTS = 3;
 /** A job still "running" after this long was interrupted (a crash or a timeout) and is picked up again. */

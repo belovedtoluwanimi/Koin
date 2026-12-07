@@ -11,6 +11,7 @@ import { fireDailyTriggers, runDelayedStep, runStep } from "./automation-engine"
 import { processEscalations, processOverdueTasks } from "./followup";
 import { claimDueJobs, finishJob } from "./jobs";
 import { deliverMessage } from "./messaging";
+import { deliverPush } from "./push";
 import { deliverTeamWhatsApp } from "./team-whatsapp";
 
 /**
@@ -45,6 +46,15 @@ export async function processDueJobs(limit = 25) {
           href: String(job.payload.href ?? ""),
         });
         if (why) console.warn("[koin:team-whatsapp]", why);
+      } else if (job.kind === "notification_push") {
+        // Not retried either: the in-app notification is the record; dead devices are removed as found.
+        const r = await deliverPush(job.organizationId, {
+          userId: String(job.payload.userId),
+          type: String(job.payload.type),
+          title: String(job.payload.title),
+          href: String(job.payload.href ?? ""),
+        });
+        if (r.reason) console.warn("[koin:push]", r.reason);
       } else if (job.kind === "automation_run_step") {
         await runDelayedStep(job.organizationId, String(job.payload.runId), Number(job.payload.index));
       } else if (job.kind === "automation_step") {

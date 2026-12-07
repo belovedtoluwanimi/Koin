@@ -4,11 +4,11 @@ import { NOTIFICATION_TYPES, WHATSAPP_NOTIFICATION_TYPES, type NotificationType 
 import type { Ctx } from "@/server/authz/context";
 import type { Tx } from "@/server/db";
 import type { PermissionKey } from "@/lib/permissions";
-import { notificationPreferences, notifications, organizationMemberships, organizationSettings, rolePermissions, roles } from "@/server/db/schema";
+import { notificationPreferences, notifications, organizationMemberships, pushSubscriptions, organizationSettings, rolePermissions, roles } from "@/server/db/schema";
 import { enqueueJob } from "./jobs";
 
-type Channels = { inApp: boolean; email: boolean; whatsapp: boolean };
-const FALLBACK: Channels = { inApp: true, email: false, whatsapp: false };
+type Channels = { inApp: boolean; email: boolean; whatsapp: boolean; push: boolean };
+const FALLBACK: Channels = { inApp: true, email: false, whatsapp: false, push: true };
 
 async function channelsFor(tx: Tx, orgId: string, userId: string, type: NotificationType): Promise<Channels> {
   const [pref] = await tx
@@ -22,19 +22,21 @@ async function channelsFor(tx: Tx, orgId: string, userId: string, type: Notifica
       ),
     )
     .limit(1);
-  if (pref) return { inApp: pref.inApp, email: pref.email, whatsapp: pref.whatsapp };
+  if (pref) return { inApp: pref.inApp, email: pref.email, whatsapp: pref.whatsapp, push: pref.push };
   const [settings] = await tx
     .select({ defaults: organizationSettings.notificationDefaults })
     .from(organizationSettings)
     .where(eq(organizationSettings.organizationId, orgId))
     .limit(1);
-  return settings?.defaults?.[type] ?? FALLBACK;
+  const d = settings?.defaults?.[type];
+  // Push is on unless switched off: it only reaches devices the person turned it on for.
+  return d ? { ...d, push: d.push ?? true } : FALLBACK;
 }
 
 /**
  * Notifies a team member, honouring their preferences (falling back to the
  * church's defaults). In-app is written immediately; email and WhatsApp
- * (team alerts only, see team-whatsapp.ts) are queued.
+ * (team alerts only, see team-whatsapp.ts) and push (see push.ts) are queued.
  */
 export async function notify(
   tx: Tx,
@@ -59,6 +61,14 @@ export async function notify(
   if (ch.whatsapp && WHATSAPP_NOTIFICATION_TYPES.includes(n.type)) {
     await enqueueJob(tx, orgId, "notification_whatsapp", { userId: n.userId, type: n.type, title: n.title, href: n.href ?? "" });
   }
+  if (ch.push && (await hasPushDevice(tx, n.userId))) {
+    await enqueueJob(tx, orgId, "notification_push", { userId: n.userId, type: n.type, title: n.title, href: n.href ?? "" });
+  }
+}
+
+async function hasPushDevice(tx: Tx, userId: string) {
+  const [d] = await tx.select({ id: pushSubscriptions.id }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId)).limit(1);
+  return !!d;
 }
 
 export async function listNotifications(ctx: Ctx & { userId: string }, limit = 30) {
@@ -106,17 +116,18 @@ export async function getPreferences(ctx: Ctx & { userId: string }) {
   });
 }
 
-export async function savePreferences(ctx: Ctx & { userId: string }, prefs: Record<string, Channels>) {
+/** `push` left out keeps the stored choice (the Push column only shows on devices with push on). */
+export async function savePreferences(ctx: Ctx & { userId: string }, prefs: Record<string, Omit<Channels, "push"> & { push?: boolean }>) {
   await ctx.run(async (tx) => {
     for (const t of NOTIFICATION_TYPES) {
       const p = prefs[t.key];
       if (!p) continue;
       await tx
         .insert(notificationPreferences)
-        .values({ organizationId: ctx.orgId, userId: ctx.userId, type: t.key, ...p })
+        .values({ organizationId: ctx.orgId, userId: ctx.userId, type: t.key, ...p, push: p.push ?? true })
         .onConflictDoUpdate({
           target: [notificationPreferences.organizationId, notificationPreferences.userId, notificationPreferences.type],
-          set: p,
+          set: p.push === undefined ? { inApp: p.inApp, email: p.email, whatsapp: p.whatsapp } : p,
         });
     }
   });

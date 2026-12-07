@@ -262,7 +262,7 @@ export const organizationSettings = pgTable("organization_settings", {
   /** Sign team members out after this many minutes without activity; null = never. */
   idleTimeoutMinutes: integer("idle_timeout_minutes"),
   notificationDefaults: jsonb("notification_defaults")
-    .$type<Record<string, { inApp: boolean; email: boolean; whatsapp: boolean }>>()
+    .$type<Record<string, { inApp: boolean; email: boolean; whatsapp: boolean; push?: boolean }>>()
     .notNull()
     .default({}),
   updatedAt: updatedAt(),
@@ -1041,8 +1041,32 @@ export const notificationPreferences = pgTable(
     inApp: boolean("in_app").notNull().default(true),
     email: boolean("email").notNull().default(false),
     whatsapp: boolean("whatsapp").notNull().default(false),
+    /** Push to the person's phones and computers (only matters once they turn it on for a device). */
+    push: boolean("push").notNull().default(true),
   },
   (t) => [primaryKey({ columns: [t.organizationId, t.userId, t.type] })],
+);
+
+/**
+ * A device (browser) that gets push notifications for a team member, across
+ * all their churches. The endpoint is the browser's push service address.
+ */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    /** e.g. "Chrome on Windows". */
+    label: text("label").notNull(),
+    createdAt: createdAt(),
+    lastSentAt: ts("last_sent_at"),
+  },
+  (t) => [uniqueIndex("push_subscriptions_endpoint_uq").on(t.endpoint), index("push_subscriptions_user_idx").on(t.userId)],
 );
 
 /* ───────────────────────── Activity & audit ───────────────────────── */

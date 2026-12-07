@@ -251,9 +251,9 @@ export async function disconnectAction(_: ActionState, fd: FormData): Promise<Ac
 export async function preferencesAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return act(async () => {
     const ctx = await requireOrg(slugOf(fd));
-    const prefs: Record<string, { inApp: boolean; email: boolean; whatsapp: boolean }> = {};
+    const prefs: Record<string, { inApp: boolean; email: boolean; whatsapp: boolean; push?: boolean }> = {};
     for (const t of NOTIFICATION_TYPES) {
-      prefs[t.key] = { inApp: bool(fd, `${t.key}:inApp`), email: bool(fd, `${t.key}:email`), whatsapp: bool(fd, `${t.key}:whatsapp`) };
+      prefs[t.key] = { inApp: bool(fd, `${t.key}:inApp`), email: bool(fd, `${t.key}:email`), whatsapp: bool(fd, `${t.key}:whatsapp`), push: fd.has("pushShown") ? bool(fd, `${t.key}:push`) : undefined };
     }
     await savePreferences(ctx, prefs);
     return "Notification preferences saved.";

@@ -10,13 +10,15 @@ import { NOTIFICATION_TYPES, NOTIFICATION_TYPES_NOT_SENT, WHATSAPP_NOTIFICATION_
 import { requireOrgPage } from "@/server/authz/context";
 import { getPreferences } from "@/server/services/notifications";
 import { teamWhatsAppStatus } from "@/server/services/team-whatsapp";
+import { PushSettings } from "@/components/app/push";
+import { listPushDevices, vapidKeys } from "@/server/services/push";
 
 export const metadata: Metadata = { title: "Your account" };
 
 export default async function AccountPage({ params }: { params: Promise<{ org: string }> }) {
   const { org } = await params;
   const ctx = await requireOrgPage(org);
-  const [prefs, wa] = await Promise.all([getPreferences(ctx), teamWhatsAppStatus(ctx)]);
+  const [prefs, wa, devices] = await Promise.all([getPreferences(ctx), teamWhatsAppStatus(ctx), listPushDevices(ctx)]);
   return (
     <>
       <PageHeader title="Your account" description={`Signed in as ${ctx.user.email}.`} />
@@ -43,12 +45,18 @@ export default async function AccountPage({ params }: { params: Promise<{ org: s
         </Section>
         <Section id="notifications" title="Notifications" description={`Choose how you hear about work at ${ctx.org.name}.`}>
           <div className="flex flex-col gap-6">
+            <PushSettings
+              slug={org}
+              publicKey={vapidKeys()?.publicKey ?? null}
+              devices={devices.map((d) => ({ ...d, createdAt: d.createdAt.toISOString(), lastSentAt: d.lastSentAt?.toISOString() ?? null }))}
+            />
             <WhatsAppNumberForm slug={org} phone={wa.phone} connected={wa.connected} />
             <PreferencesForm
               slug={org}
               types={NOTIFICATION_TYPES.filter((t) => !NOTIFICATION_TYPES_NOT_SENT.includes(t.key)).map((t) => ({ key: t.key, label: t.label }))}
               prefs={prefs}
               whatsappTypes={wa.connected && wa.phone ? WHATSAPP_NOTIFICATION_TYPES : []}
+              showPush={devices.length > 0}
             />
           </div>
         </Section>

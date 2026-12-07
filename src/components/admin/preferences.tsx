@@ -5,7 +5,7 @@ import { myWhatsAppAction, preferencesAction } from "@/app/w/[org]/(shell)/admin
 import { Field, Input, SubmitButton, Switch } from "@/components/ui/form";
 import { ActionForm } from "./kit";
 
-type Channels = { inApp: boolean; email: boolean; whatsapp: boolean };
+type Channels = { inApp: boolean; email: boolean; whatsapp: boolean; push: boolean };
 
 /** The team member's own WhatsApp number for alerts, with a real test send. */
 export function WhatsAppNumberForm({ slug, phone, connected }: { slug: string; phone: string | null; connected: boolean }) {
@@ -46,23 +46,30 @@ export function PreferencesForm({
   types,
   prefs,
   whatsappTypes = [],
+  showPush = false,
 }: {
   slug: string;
   types: { key: string; label: string }[];
   prefs: Record<string, Channels>;
   /** Types that can go to WhatsApp; empty when the church hasn't connected it or you have no number. */
   whatsappTypes?: readonly string[];
+  /** Shown once at least one of your devices has push on. */
+  showPush?: boolean;
 }) {
   const [state, setState] = useState(prefs);
   const toggle = (k: string, c: keyof Channels, v: boolean) => setState((s) => ({ ...s, [k]: { ...s[k]!, [c]: v } }));
   const cols: [keyof Channels, string][] = [
     ["inApp", "In-app"],
     ["email", "Email"],
+    ...(showPush ? ([["push", "Phone & PC"]] as [keyof Channels, string][]) : []),
     ...(whatsappTypes.length ? ([["whatsapp", "WhatsApp"]] as [keyof Channels, string][]) : []),
   ];
-  const grid = cols.length === 3 ? "sm:grid-cols-[1fr_repeat(3,88px)]" : "sm:grid-cols-[1fr_repeat(2,88px)]";
+  const n = cols.length;
+  const grid = ["", "", "sm:grid-cols-[1fr_repeat(2,88px)]", "sm:grid-cols-[1fr_repeat(3,88px)]", "sm:grid-cols-[1fr_repeat(4,88px)]"][n];
+  const mobileCols = ["", "", "grid-cols-2", "grid-cols-3", "grid-cols-4"][n];
+  const span = ["", "", "col-span-2", "col-span-3", "col-span-4"][n];
   return (
-    <ActionForm action={preferencesAction} values={{ slug }} submit="Save preferences">
+    <ActionForm action={preferencesAction} values={showPush ? { slug, pushShown: "1" } : { slug }} submit="Save preferences">
       <div className="overflow-hidden rounded-md border border-sand-200">
         <div className={`hidden bg-sand-50 ${grid} px-4 py-2 text-[12px] font-medium text-sand-500 sm:grid`}>
           <span>Notification</span>
@@ -74,8 +81,8 @@ export function PreferencesForm({
         </div>
         <ul className="divide-y divide-sand-100">
           {types.map((t) => (
-            <li key={t.key} className={`grid items-center gap-y-3 px-4 py-3 ${cols.length === 3 ? "grid-cols-3" : "grid-cols-2"} ${grid}`}>
-              <span className={`text-sm text-ink sm:col-span-1 ${cols.length === 3 ? "col-span-3" : "col-span-2"}`}>{t.label}</span>
+            <li key={t.key} className={`grid items-center gap-y-3 px-4 py-3 ${mobileCols} ${grid}`}>
+              <span className={`text-sm text-ink sm:col-span-1 ${span}`}>{t.label}</span>
               {cols.map(([c, l]) => {
                 if (c === "whatsapp" && !whatsappTypes.includes(t.key)) return <span key={c} aria-hidden />;
                 const on = state[t.key]?.[c] ?? false;

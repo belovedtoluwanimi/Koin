@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { BellRing, CheckCheck } from "lucide-react";
 import Link from "next/link";
+import { PushStrip } from "@/components/app/push";
+import { vapidKeys } from "@/server/services/push";
 import { markAllReadAction, openNotificationAction } from "../admin/actions";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/form";
@@ -37,6 +39,7 @@ export default async function NotificationsPage({ params }: { params: Promise<{ 
           </>
         }
       />
+      <PushStrip slug={org} publicKey={vapidKeys()?.publicKey ?? null} />
       <Card>
         {items.length === 0 ? (
           <EmptyState icon={<BellRing />} title="You're all caught up" description="When someone is assigned to you or something needs your attention, it will appear here." />
