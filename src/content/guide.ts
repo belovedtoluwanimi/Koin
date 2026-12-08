@@ -410,6 +410,7 @@ export const GUIDE: GuideGroup[] = [
           { title: "Get alerts on your phone or computer", detail: "Press “Turn on” on the Overview card (or Account → Notifications → “Turn on for this device”) and allow notifications. Alerts then appear in your phone's notification shade or your computer's notification centre, even when KOIN is closed. Do it once on each device you use. On iPhone, first add KOIN to your Home Screen (Share → Add to Home Screen) and open it from there. Care alerts never show names on the lock screen." },
           { title: "Get alerts on WhatsApp", detail: "When your church has connected WhatsApp Business, enter “Your WhatsApp number” and press “Save number”, then “Send me a test”. A WhatsApp column appears for things that need you: new visitors, follow-ups and prayer requests given to you, overdue follow-ups, care cases and people not seen lately. Care alerts never include names. Tip: send the church's number a quick “hi” so alerts arrive even without an approved template." },
           { title: "For administrators", detail: "Administration → Security can require two-step verification for leaders or everyone, and sign people out after a period without activity." },
+          { title: "Check who did what", detail: "Administration → Audit Log records sign-ins, access changes, exports and other sensitive actions. Filter by who, what (such as Giving or Roles and permissions), dates or words, then “Download (CSV)” to keep a copy of exactly what's shown. Downloads are recorded in the log too." },
         ],
       },
     ],

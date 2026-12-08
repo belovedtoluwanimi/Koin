@@ -1,10 +1,8 @@
+import { csvCell } from "@/lib/report-period";
 import { getSessionUser } from "@/server/auth/session";
 import { networkForAdmin, networkOverview } from "@/server/services/networks";
 
-const cell = (v: string | number) => {
-  const s = String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
+const cell = csvCell;
 
 /** The network dashboard's numbers as CSV (network admins only). Counts only, no personal data. */
 export async function GET(_: Request, { params }: { params: Promise<{ slug: string }> }) {
