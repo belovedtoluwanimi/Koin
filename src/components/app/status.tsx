@@ -39,6 +39,8 @@ const TONES: Record<string, Tone> = {
   registered: "info",
   attended: "emerald",
   cancelled: "neutral",
+  waitlisted: "warning",
+  pending_payment: "warning",
 };
 
 export function StatusBadge({ value, className }: { value: string; className?: string }) {

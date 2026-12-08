@@ -232,6 +232,13 @@
       "when": 1796761889172,
       "tag": "0032_networks",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796765975244,
+      "tag": "0033_event_tickets",
+      "breakpoints": true
     }
   ]
 }

@@ -27,12 +27,12 @@ export const MIN_GIFT = 100;
 export const MAX_GIFT = 10_000_000;
 const PLANS_WITHOUT_GIVING = new Set(["free", "starter"]);
 
-const planAllowsGiving = async (tx: Tx, orgId: string) => {
+export const planAllowsGiving = async (tx: Tx, orgId: string) => {
   const plan = await getPlan(tx, orgId);
   return { allowed: !!plan && !PLANS_WITHOUT_GIVING.has(plan.code), planName: plan?.name ?? "current" };
 };
 
-async function loadConfig(tx: Tx, orgId: string) {
+export async function loadConfig(tx: Tx, orgId: string) {
   const [row] = await tx
     .select()
     .from(integrations)
@@ -322,8 +322,12 @@ export async function handleGivingWebhook(orgId: string, raw: string, signature:
     return { ignored: "bad json" };
   }
   const ref = event.data?.reference;
-  // Only KOIN's own gifts: the church may use the same Paystack account for other things.
-  if (event.event !== "charge.success" || !ref?.startsWith("kg_")) return { ignored: event.event ?? "unknown" };
+  // Only KOIN's own gifts and event tickets: the church may use the same Paystack account for other things.
+  if (event.event !== "charge.success" || !(ref?.startsWith("kg_") || ref?.startsWith("kt_"))) return { ignored: event.event ?? "unknown" };
+  if (ref.startsWith("kt_")) {
+    const { completeTicket } = await import("./event-tickets");
+    return { status: (await completeTicket(orgId, ref)).status };
+  }
   const r = await completeGift(orgId, ref);
   return { status: r.status };
 }

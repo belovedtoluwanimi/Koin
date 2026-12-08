@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPublicChurch as findPublicOrganization } from "@/app/c/[slug]/org";
 import { formatInZone } from "@/lib/dates";
+import { formatMoney } from "@/lib/money";
 import { systemCtx } from "@/server/authz/context";
 import { listPublicEvents } from "@/server/services/events";
 
@@ -48,7 +49,8 @@ export default async function PublicEventsPage({ params }: { params: Promise<{ s
                         <MapPin className="size-3.5 shrink-0" /> {e.location}
                       </span>
                     )}
-                    {(full || !e.registrationOpen) && <span className="mt-1 block text-[13px] font-medium text-warning">{full ? "Fully booked" : "Registration closed"}</span>}
+                    {(full || !e.registrationOpen) && <span className="mt-1 block text-[13px] font-medium text-warning">{full ? (e.waitlist ? "Full · waiting list open" : "Fully booked") : "Registration closed"}</span>}
+                    {e.priceMinor ? <span className="mt-1 block text-[13px] text-sand-500">{formatMoney(e.priceMinor, e.currency)} a place</span> : null}
                   </span>
                   <ArrowRight className="size-5 shrink-0 text-sand-400 transition-transform group-hover:translate-x-0.5" />
                 </Link>

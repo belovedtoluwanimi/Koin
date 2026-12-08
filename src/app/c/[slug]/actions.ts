@@ -9,6 +9,7 @@ import { systemCtx } from "@/server/authz/context";
 import { runInTenant } from "@/server/db";
 import { NotFoundError, ValidationError } from "@/server/errors";
 import { rateLimit } from "@/server/rate-limit";
+import { startTicketPayment } from "@/server/services/event-tickets";
 import { publicRegistrationInput, registerPublic } from "@/server/services/events";
 import { createVisitor } from "@/server/services/followup";
 import { findPublicOrganization } from "@/server/services/organizations";
@@ -148,9 +149,15 @@ export async function submitEventRegistration(_: ActionState, fd: FormData): Pro
     };
     const input = publicRegistrationInput.parse(raw);
     const eventId = str(fd, "eventId");
-    if (bot) return { message: "Thank you", data: { name: input.firstName, already: false } };
+    if (bot) return { message: "Thank you", data: { name: input.firstName, already: false, status: "registered" } };
     const r = await runInTenant(org.id, null, (tx) => registerPublic(systemCtx(org.id), eventId, raw, tx));
-    return { message: "Thank you", data: { name: input.firstName, already: r.already } };
+    const ticketUrl = `/c/${org.slug}/ticket/${r.ticketCode}`;
+    let payUrl: string | null = null;
+    if (r.status === "pending_payment") {
+      // Straight on to Paystack; if that fails, their ticket page has a Pay button to try again.
+      payUrl = await startTicketPayment(org, r.ticketCode).catch(() => null);
+    }
+    return { message: "Thank you", data: { name: input.firstName, already: r.already, status: r.status, ticketUrl, payUrl } };
   });
 }
 
@@ -284,5 +291,17 @@ export async function removeAwayAction(_: ActionState, fd: FormData): Promise<Ac
     const org = await serveGuard(fd);
     await serving.removeBlockout({ orgId: org.id, token: str(fd, "token") }, str(fd, "id"));
     return "Removed.";
+  });
+}
+
+/** Pay for a ticket that's waiting for payment (from the ticket page). */
+export async function payTicketAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const org = await findPublicOrganization(str(fd, "slug"));
+    if (!org) throw new NotFoundError("This page isn't available.");
+    notDemo(org);
+    const { ip } = await clientInfo();
+    await rateLimit(`ticket-pay:${org.slug}:${ip}`, 20, 3600);
+    return { data: { url: await startTicketPayment(org, str(fd, "code")) } };
   });
 }

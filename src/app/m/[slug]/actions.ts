@@ -63,6 +63,7 @@ export async function registerEventAction(_: ActionState, fd: FormData): Promise
     const m = await member(fd);
     const r = await data.registerForEvent(m, str(fd, "eventId"), Number(str(fd, "guests") || "0"));
     refresh(m.church.slug);
+    if (r.status === "waitlisted") return r.already ? "You're already on the waiting list." : "The event is full, so you're on the waiting list. We'll message you if a place opens up.";
     return r.already ? "You're already registered." : "You're registered. See you there!";
   });
 }

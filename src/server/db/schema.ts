@@ -112,7 +112,8 @@ export const absenceReviewStatus = pgEnum("absence_review_status", ["open", "rea
 export const taskOutcome = pgEnum("task_outcome", ["reached", "messaged", "visited", "call_back", "not_interested", "no_answer", "voicemail", "wrong_number"]);
 export const jobStatus = pgEnum("job_status", ["pending", "running", "done", "failed"]);
 export const householdRole = pgEnum("household_role", ["head", "spouse", "child", "other"]);
-export const eventRegistrationStatus = pgEnum("event_registration_status", ["registered", "attended", "cancelled"]);
+/** waitlisted: the event was full; pending_payment: a paid ticket whose place is held until hold_until. */
+export const eventRegistrationStatus = pgEnum("event_registration_status", ["registered", "attended", "cancelled", "waitlisted", "pending_payment"]);
 export const donationMethod = pgEnum("donation_method", ["cash", "transfer", "card", "other", "online"]);
 export const broadcastStatus = pgEnum("broadcast_status", ["draft", "sending", "sent"]);
 
@@ -1622,6 +1623,11 @@ export const events = pgTable(
     capacity: integer("capacity"),
     isPublic: boolean("is_public").notNull().default(false),
     registrationOpen: boolean("registration_open").notNull().default(true),
+    /** Ticket price per place (registrant and each guest), in minor units; null = free. Paid through the church's own Paystack. */
+    priceMinor: integer("price_minor"),
+    currency: text("currency").notNull().default("NGN"),
+    /** When full, people can join a waiting list and are moved up as places free. */
+    waitlist: boolean("waitlist").notNull().default(false),
     createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -1645,11 +1651,20 @@ export const eventRegistrations = pgTable(
     /** Extra people coming with the registrant. */
     guests: integer("guests").notNull().default(0),
     source: followUpSource("source").notNull().default("manual"),
+    /** Shown on the ticket as a QR code and as text; the door team scans or types it to check in. */
+    ticketCode: text("ticket_code"),
+    /** A paid ticket waiting for payment keeps its place until then. */
+    holdUntil: ts("hold_until"),
+    paymentReference: text("payment_reference"),
+    amountPaidMinor: integer("amount_paid_minor"),
+    paidAt: ts("paid_at"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     uniqueIndex("event_registrations_event_person_uq").on(t.eventId, t.personId),
+    uniqueIndex("event_registrations_ticket_uq").on(t.organizationId, t.ticketCode),
+    uniqueIndex("event_registrations_payment_uq").on(t.paymentReference),
     index("event_registrations_person_idx").on(t.personId),
   ],
 );

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageTitle, Tile } from "@/components/member/bits";
 import { EventRegister } from "@/components/member/forms";
+import { formatMoney } from "@/lib/money";
 import { formatDateTime } from "@/lib/utils";
 import { memberEvents } from "@/server/member/data";
 import { requireMember } from "@/server/member/page";
@@ -26,7 +27,18 @@ export default async function MemberEventsPage({ params }: { params: Promise<{ s
                 </p>
                 {e.description && <p className="mt-2 line-clamp-3 text-[14px] text-sand-700">{e.description}</p>}
                 {e.capacity !== null && !e.registered && <p className="mt-1 text-[13px] text-sand-500">{Math.max(e.capacity - e.places, 0)} places left</p>}
-                <EventRegister slug={slug} eventId={e.id} registered={e.registered} guests={e.guests} full={e.full} open={e.registrationOpen} />
+                <EventRegister
+                  slug={slug}
+                  eventId={e.id}
+                  registered={e.registered}
+                  status={e.status}
+                  ticketCode={e.ticketCode}
+                  guests={e.guests}
+                  full={e.full}
+                  waitlist={e.waitlist}
+                  price={e.priceMinor ? formatMoney(e.priceMinor, e.currency) : null}
+                  open={e.registrationOpen}
+                />
               </Tile>
             </li>
           ))}

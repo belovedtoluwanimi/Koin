@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import type { ActionState } from "@/components/ui/form";
 import { act, bool, list, str } from "@/server/action";
 import { requireOrg } from "@/server/authz/context";
+import { checkInTicket, ticketsReady, type CheckInResult } from "@/server/services/event-tickets";
 import * as ev from "@/server/services/events";
 
 const refresh = (slug: string, id?: string) => {
@@ -25,7 +26,9 @@ export async function saveEventAction(slug: string, id: string | null, _: Action
       capacity: str(fd, "capacity"),
       isPublic: bool(fd, "isPublic"),
       registrationOpen: bool(fd, "registrationOpen"),
-    });
+      price: str(fd, "price"),
+      waitlist: bool(fd, "waitlist"),
+    }, (tx) => ticketsReady(tx, ctx.orgId));
     return "Event saved.";
   });
   if (res?.error) return res;
@@ -62,4 +65,16 @@ export async function registrationStatusAction(slug: string, eventId: string, re
   });
   refresh(slug, eventId);
   return res;
+}
+
+/** The door check-in: a scanned or typed ticket code. Returns what to show the person at the door. */
+export async function checkInTicketAction(slug: string, eventId: string, code: string): Promise<CheckInResult> {
+  let result: CheckInResult = { ok: false, message: "Something went wrong. Try again." };
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "events.manage");
+    result = await checkInTicket(ctx, eventId, code);
+  });
+  if (res?.error) return { ok: false, message: res.error };
+  if (result.ok) refresh(slug, eventId);
+  return result;
 }

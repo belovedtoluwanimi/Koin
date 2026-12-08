@@ -249,6 +249,8 @@ export const LABELS: Record<string, string> = {
   // events
   registered: "Registered",
   attended: "Attended",
+  waitlisted: "Waiting list",
+  pending_payment: "Awaiting payment",
   // giving
   cash: "Cash",
   transfer: "Bank transfer",

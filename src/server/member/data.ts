@@ -64,13 +64,13 @@ export async function memberEvents(m: Member) {
   if (!list.length) return [];
   const mine = await run(m, (tx) =>
     tx
-      .select({ eventId: eventRegistrations.eventId, guests: eventRegistrations.guests })
+      .select({ eventId: eventRegistrations.eventId, guests: eventRegistrations.guests, status: eventRegistrations.status, ticketCode: eventRegistrations.ticketCode })
       .from(eventRegistrations)
       .where(and(eq(eventRegistrations.personId, m.personId), inArray(eventRegistrations.eventId, list.map((e) => e.id)), ne(eventRegistrations.status, "cancelled"))),
   );
   return list.map((e) => {
     const r = mine.find((x) => x.eventId === e.id);
-    return { ...e, registered: !!r, guests: r?.guests ?? 0, full: e.capacity !== null && e.places >= e.capacity };
+    return { ...e, registered: !!r, status: r?.status ?? null, ticketCode: r?.ticketCode ?? null, guests: r?.guests ?? 0, full: e.capacity !== null && e.places >= e.capacity };
   });
 }
 

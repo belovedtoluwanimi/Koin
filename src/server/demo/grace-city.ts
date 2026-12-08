@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { addDays, lastWeekday, todayIn, zonedToUtc } from "@/lib/dates";
 import { db, runAsSystem, type Tx } from "@/server/db";
 import * as s from "@/server/db/schema";
+import { newTicketCode } from "@/server/services/events";
 import { createOrganization } from "@/server/services/organizations";
 
 /* Everything here is fictional. A fixed random seed keeps each build the same shape. */
@@ -284,6 +285,7 @@ async function seedEvents(tx: Tx, orgId: string, creatorId: string, regulars: Se
         status,
         guests: e.guests && chance(0.7) ? e.guests : 0,
         source: chance(0.6) ? "public_form" : "manual",
+        ticketCode: newTicketCode(),
         createdAt: daysAgo(int(1, 20)),
       });
       if (status === "attended") {

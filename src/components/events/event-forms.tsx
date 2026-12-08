@@ -17,6 +17,8 @@ export type EventDefaults = Partial<{
   capacity: number | null;
   isPublic: boolean;
   registrationOpen: boolean;
+  price: string;
+  waitlist: boolean;
 }>;
 
 function EventForm({ slug, id, defaults = {} }: { slug: string; id: string | null; defaults?: EventDefaults }) {
@@ -41,6 +43,9 @@ function EventForm({ slug, id, defaults = {} }: { slug: string; id: string | nul
         <Field label="Capacity" optional hint="Places, including guests. Leave empty for no limit." error={fe?.capacity}>
           {(p) => <Input {...p} name="capacity" type="number" inputMode="numeric" min={1} defaultValue={defaults.capacity ?? ""} />}
         </Field>
+        <Field label="Ticket price (₦)" optional hint="Per place. Paid through your church's Paystack. Leave empty for a free event." error={fe?.price}>
+          {(p) => <Input {...p} name="price" inputMode="decimal" defaultValue={defaults.price ?? ""} placeholder="Free" />}
+        </Field>
       </div>
       <Field label="Description" optional>
         {(p) => <Textarea {...p} name="description" rows={3} defaultValue={defaults.description ?? ""} />}
@@ -48,6 +53,7 @@ function EventForm({ slug, id, defaults = {} }: { slug: string; id: string | nul
       <div className="flex flex-col gap-1 rounded-lg border border-sand-200 bg-sand-50 p-3">
         <Checkbox name="isPublic" defaultChecked={defaults.isPublic ?? true} label="Show on the church's public page" description="Anyone with the link can see it and register." />
         <Checkbox name="registrationOpen" defaultChecked={defaults.registrationOpen ?? true} label="Registration is open" />
+        <Checkbox name="waitlist" defaultChecked={defaults.waitlist ?? false} label="Keep a waiting list when it's full" description="People can join the list, and move up in order when places free up. We message them when they get a place." />
       </div>
       <SubmitButton>{id ? "Save event" : "Create event"}</SubmitButton>
     </form>
@@ -155,6 +161,18 @@ export function RegistrationActions({ slug, eventId, registrationId, status, nam
       <Button size="sm" variant="ghost" loading={pending} onClick={() => set("registered")} aria-label={`Restore ${name}'s registration`}>
         <Undo2 /> Restore
       </Button>
+    );
+  }
+  if (status === "waitlisted" || status === "pending_payment") {
+    return (
+      <span className="flex items-center gap-1">
+        <Button size="sm" variant="subtle" loading={pending} onClick={() => set("registered")} aria-label={`Confirm ${name}'s place`}>
+          <Check /> {status === "waitlisted" ? "Give a place" : "Mark as paid"}
+        </Button>
+        <Button size="icon-sm" variant="ghost" loading={pending} onClick={() => set("cancelled")} aria-label={`Cancel ${name}'s registration`}>
+          <X />
+        </Button>
+      </span>
     );
   }
   return (

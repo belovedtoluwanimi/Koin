@@ -6,14 +6,45 @@ import { Button } from "@/components/ui/button";
 import { Checkbox, Field, FormMessage, Input, Select, SubmitButton, Textarea, type ActionState } from "@/components/ui/form";
 import { clearMemberCache } from "./service-worker";
 
-export function EventRegister({ slug, eventId, registered, guests, full, open }: { slug: string; eventId: string; registered: boolean; guests: number; full: boolean; open: boolean }) {
+export function EventRegister({
+  slug,
+  eventId,
+  registered,
+  status,
+  ticketCode,
+  guests,
+  full,
+  waitlist,
+  price,
+  open,
+}: {
+  slug: string;
+  eventId: string;
+  registered: boolean;
+  status: string | null;
+  ticketCode: string | null;
+  guests: number;
+  full: boolean;
+  waitlist: boolean;
+  /** Formatted ticket price for paid events; those are bought on the church's event page. */
+  price: string | null;
+  open: boolean;
+}) {
   const [state, action] = useActionState(registered ? cancelEventAction : registerEventAction, undefined);
+  const ticket = ticketCode ? `/c/${slug}/ticket/${ticketCode}` : null;
   if (registered) {
+    const label =
+      status === "waitlisted" ? "On the waiting list" : status === "pending_payment" ? "Waiting for payment" : `✓ You're registered${guests ? ` (+${guests})` : ""}`;
     return (
       <form action={action} className="mt-3 flex flex-wrap items-center gap-3">
         <input type="hidden" name="slug" value={slug} />
         <input type="hidden" name="eventId" value={eventId} />
-        <span className="text-[14px] font-medium text-emerald-700">✓ You&apos;re registered{guests ? ` (+${guests})` : ""}</span>
+        <span className={status === "registered" || status === "attended" ? "text-[14px] font-medium text-emerald-700" : "text-[14px] font-medium text-warning"}>{label}</span>
+        {ticket && status !== "waitlisted" && (
+          <a href={ticket} className="text-[14px] font-medium text-emerald-700 underline">
+            {status === "pending_payment" ? "Pay now" : "Your ticket"}
+          </a>
+        )}
         <SubmitButton variant="ghost" size="sm">
           Cancel
         </SubmitButton>
@@ -22,7 +53,14 @@ export function EventRegister({ slug, eventId, registered, guests, full, open }:
     );
   }
   if (!open) return <p className="mt-3 text-[14px] text-sand-500">Registration is closed.</p>;
-  if (full) return <p className="mt-3 text-[14px] text-sand-500">This event is full.</p>;
+  if (full && !waitlist) return <p className="mt-3 text-[14px] text-sand-500">This event is full.</p>;
+  if (price) {
+    return (
+      <a href={`/c/${slug}/events/${eventId}`} className="mt-3 inline-block text-[14px] font-medium text-emerald-700 underline">
+        {full ? "Join the waiting list" : `Get a ticket · ${price}`}
+      </a>
+    );
+  }
   return (
     <form action={action} className="mt-3 flex flex-wrap items-end gap-3">
       <input type="hidden" name="slug" value={slug} />
@@ -38,8 +76,9 @@ export function EventRegister({ slug, eventId, registered, guests, full, open }:
           </Select>
         )}
       </Field>
-      <SubmitButton>Register</SubmitButton>
+      <SubmitButton>{full ? "Join the waiting list" : "Register"}</SubmitButton>
       {state?.error && <p className="w-full text-[13px] text-danger">{state.error}</p>}
+      {state?.message && !state.error && <p className="w-full text-[13px] text-sand-600">{state.message}</p>}
     </form>
   );
 }

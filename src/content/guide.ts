@@ -330,11 +330,13 @@ export const GUIDE: GuideGroup[] = [
         title: "Events",
         who: "Anyone who manages events",
         video: "events",
-        intro: "Let people register for conferences, outings and classes, and check them in on the day.",
+        intro: "Let people register (or buy tickets) for conferences, outings and classes, keep a waiting list, and check them in on the day.",
         steps: [
           { title: "Create the event", detail: "Events → “New event”: title, start and end, location, capacity and description. Leave “Show on the church's public page” and “Registration is open” ticked for online registration." },
           { title: "Share the link", detail: "On the event page, “Copy link” and share it on WhatsApp or social media." },
-          { title: "Check people in", detail: "On the day, press “Check in” next to each person as they arrive. “Register someone” adds people at the door." },
+          { title: "Sell tickets", detail: "Type a ticket price (per place) to make it a paid event. People pay through your church's own Paystack, so connect it first (Administration → Integrations → Online giving; Growth plan and above). Their places are held for 30 minutes while they pay, and they get their ticket and receipt by email. Once tickets are sold, the price can't change." },
+          { title: "Keep a waiting list", detail: "Tick “Keep a waiting list when it's full”. When someone cancels or you add places, the next people in line get the place, in the order they joined, and a message to say so. For paid events, they have 24 hours to pay. You can also press “Give a place” yourself." },
+          { title: "Tickets and check-in", detail: "Everyone who registers gets a ticket with a QR code and an 8-letter code. On the day, open the event and press “Check-in”: scan tickets with the phone's camera (Chrome on Android), type the code, or find people by name. You can still press “Check in” next to each person, and “Register someone” adds people at the door." },
         ],
       },
       {
