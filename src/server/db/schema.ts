@@ -265,6 +265,12 @@ export const organizationSettings = pgTable("organization_settings", {
     .$type<Record<string, { inApp: boolean; email: boolean; whatsapp: boolean; push?: boolean }>>()
     .notNull()
     .default({}),
+  /** Membership numbers: shown as prefix + 4 digits, e.g. "GCC-0042". */
+  membershipPrefix: text("membership_prefix").notNull().default(""),
+  /** Give a number automatically when someone becomes a member. */
+  membershipAuto: boolean("membership_auto").notNull().default(true),
+  /** The next number to hand out (see koin_next_member_number in migration 0025). */
+  membershipNext: integer("membership_next").notNull().default(1),
   updatedAt: updatedAt(),
 });
 
@@ -398,12 +404,17 @@ export const people = pgTable(
     maritalStatus: text("marital_status"),
     /** Set when this record was merged into another: it stays archived and can't be restored. */
     mergedIntoId: uuid("merged_into_id").references((): AnyPgColumn => people.id, { onDelete: "set null" }),
+    /** Unique within the church. Given automatically when someone becomes a member (if the church wants that). */
+    membershipNumber: text("membership_number"),
+    /** The church's own profile fields: { [customFieldId]: value }. */
+    custom: jsonb("custom").$type<Record<string, string | number | boolean>>().notNull().default({}),
   },
   (t) => [
     index("people_org_name_idx").on(t.organizationId, t.lastName, t.firstName),
     index("people_org_status_idx").on(t.organizationId, t.status),
     index("people_org_email_idx").on(t.organizationId, t.email),
     index("people_org_phone_idx").on(t.organizationId, t.phone),
+    uniqueIndex("people_org_membership_number_uq").on(t.organizationId, t.membershipNumber).where(sql`${t.membershipNumber} is not null`),
     index("people_name_trgm_idx").using(
       "gin",
       sql`(lower(${t.firstName} || ' ' || ${t.lastName})) gin_trgm_ops`,
@@ -1074,6 +1085,25 @@ export const pushSubscriptions = pgTable(
   (t) => [uniqueIndex("push_subscriptions_endpoint_uq").on(t.endpoint), index("push_subscriptions_user_idx").on(t.userId)],
 );
 
+/** A profile field a church adds for itself, e.g. "Baptised?" or "Department". */
+export const customFields = pgTable(
+  "custom_fields",
+  {
+    id: id(),
+    organizationId: orgId(),
+    label: text("label").notNull(),
+    /** "text" | "number" | "date" | "select" | "yes_no" */
+    type: text("type").notNull(),
+    /** The choices, for "select". */
+    options: text("options").array().notNull().default(sql`'{}'::text[]`),
+    position: integer("position").notNull().default(0),
+    /** Hidden from forms; values already entered are kept. */
+    archivedAt: ts("archived_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("custom_fields_org_idx").on(t.organizationId, t.position)],
+);
+
 /* ───────────────────────── Activity & audit ───────────────────────── */
 
 export const activities = pgTable(
@@ -1535,4 +1565,5 @@ export const TENANT_TABLES = [
   "announcement_reads",
   "payments",
   "promo_redemptions",
+  "custom_fields",
 ] as const;

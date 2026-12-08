@@ -56,8 +56,8 @@ function Wizard({ slug, onAgain }: { slug: string; onAgain: () => void }) {
           <FileUp className="size-6 text-sand-400" />
           <span className="text-sm font-medium">Choose a CSV file</span>
           <span className="max-w-xl text-xs text-sand-500">
-            Only first_name is required. KOIN also reads last_name, preferred_name, email, phone, whatsapp_opt_in, status, gender, date_of_birth, marital_status, wedding_anniversary,
-            address, city, first_visit, joined, faith_decision, sunday_school_class, house_fellowship, ministries, tags and notes. A KOIN export can be imported as is.
+            Only first_name is required. KOIN also reads last_name, preferred_name, email, phone, whatsapp_opt_in, status, membership_number, gender, date_of_birth, marital_status, wedding_anniversary,
+            address, city, first_visit, joined, faith_decision, sunday_school_class, house_fellowship, ministries, tags and notes, plus a column for each of your church&apos;s profile fields (named as in an export). A KOIN export can be imported as is.
           </span>
           <input type="file" name="file" accept=".csv,text/csv" required className="mt-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-ink file:px-3 file:py-1.5 file:text-ivory" />
         </label>

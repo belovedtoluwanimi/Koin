@@ -15,6 +15,8 @@ import { rateLimit } from "@/server/rate-limit";
 import { updateOrganizationProfile, updateOrganizationSettings } from "@/server/services/organizations";
 import { ValidationError } from "@/server/errors";
 import { updateChurchSecurity } from "@/server/services/security";
+import * as customFields from "@/server/services/custom-fields";
+import * as membership from "@/server/services/membership";
 
 const slugOf = (fd: FormData) => str(fd, "slug");
 const refresh = (slug: string, path: string) => revalidatePath(`/w/${slug}${path}`, "layout");
@@ -178,6 +180,52 @@ export async function ministriesAction(_: ActionState, fd: FormData): Promise<Ac
     await updateOrganizationSettings(ctx, { ministries });
     refresh(ctx.org.slug, "/admin/organization");
     return "Ministries saved.";
+  });
+}
+
+/* ─────────────── Profile fields & membership numbers ─────────────── */
+
+export async function customFieldAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const ctx = await requireOrg(slugOf(fd), "organization.manage");
+    const id = str(fd, "id") || null;
+    const intent = str(fd, "intent");
+    if (id && (intent === "archive" || intent === "restore")) {
+      await customFields.setCustomFieldArchived(ctx, id, intent === "archive");
+      refresh(ctx.org.slug, "");
+      return intent === "archive" ? "Field hidden. Values already entered are kept." : "Field restored.";
+    }
+    if (id && (intent === "up" || intent === "down")) {
+      await customFields.moveCustomField(ctx, id, intent);
+      refresh(ctx.org.slug, "");
+      return;
+    }
+    await customFields.saveCustomField(ctx, id, {
+      label: str(fd, "label"),
+      type: str(fd, "type") as "text",
+      options: str(fd, "options")
+        .split(/\r?\n/)
+        .map((o) => o.trim())
+        .filter(Boolean),
+    });
+    refresh(ctx.org.slug, "");
+    return id ? "Field saved." : "Field added.";
+  });
+}
+
+export async function membershipSettingsAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const ctx = await requireOrg(slugOf(fd), "organization.manage");
+    if (str(fd, "intent") === "number") {
+      const n = await membership.numberCurrentMembers(ctx);
+      refresh(ctx.org.slug, "");
+      return n ? `Gave numbers to ${n} ${n === 1 ? "member" : "members"}.` : "Every member already has a number.";
+    }
+    const next = Number(str(fd, "next"));
+    if (!Number.isInteger(next) || next < 1) throw new ValidationError("The next number must be a whole number, 1 or more.", { next: ["1 or more"] });
+    await membership.saveMembershipSettings(ctx, { prefix: str(fd, "prefix"), auto: bool(fd, "auto"), next });
+    refresh(ctx.org.slug, "");
+    return "Membership numbers saved.";
   });
 }
 

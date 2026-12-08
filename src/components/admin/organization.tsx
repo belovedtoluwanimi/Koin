@@ -13,6 +13,7 @@ import { KoinMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input, Select, SubmitButton, Switch, Textarea, type ActionState } from "@/components/ui/form";
 import { STAGE_MILESTONE_LABELS, STAGE_MILESTONES, type StageMilestone } from "@/lib/constants";
+import { compressImage } from "@/lib/compress-image";
 import { cn } from "@/lib/utils";
 import { ActionForm, Hidden } from "./kit";
 
@@ -178,7 +179,7 @@ export function LogoForm({ slug, logoUrl, action = logoAction, compact }: { slug
                 setPreparing(true);
                 try {
                   // Phone photos are often several MB; shrink in the browser so the upload is small and fast.
-                  const small = await compressImage(f);
+                  const small = await compressImage(f, { name: "logo" });
                   const dt = new DataTransfer();
                   dt.items.add(small);
                   input.files = dt.files;
@@ -371,25 +372,6 @@ export type AutomationConfig = {
   dueInHours: number;
   notify: boolean;
 };
-
-/** Resizes an image to fit 512×512 and re-encodes it (WebP, falling back to JPEG) under ~450 KB. */
-async function compressImage(file: File): Promise<File> {
-  if (!file.type.startsWith("image/")) throw new Error("not an image");
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 512 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  for (const [type, ext] of [["image/webp", "webp"], ["image/jpeg", "jpg"]] as const) {
-    for (const quality of [0.9, 0.8, 0.65, 0.5]) {
-      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, type, quality));
-      if (blob && blob.type === type && blob.size <= 450 * 1024) return new File([blob], `logo.${ext}`, { type });
-    }
-  }
-  throw new Error("could not compress");
-}
 
 /** What to say at each journey stage. Shown on the call list; {{first_name}} becomes their name. */
 export function ScriptsForm({ slug, stages }: { slug: string; stages: { id: string; name: string; script: string | null; isFinal: boolean }[] }) {

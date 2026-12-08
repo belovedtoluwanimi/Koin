@@ -305,9 +305,13 @@ export async function mergePeople(ctx: Ctx, keepId: string, otherId: string) {
     const takeEmail = !a.email && !!b.email;
     const sameEmail = !!a.email && !!b.email && a.email.toLowerCase() === b.email.toLowerCase();
     const fill = <K extends keyof typeof a>(k: K) => (a[k] ?? b[k]) as (typeof a)[K];
+    // A membership number is unique, so the duplicate gives up its number before the kept record takes it.
+    if (!a.membershipNumber && b.membershipNumber) await tx.update(people).set({ membershipNumber: null }).where(eq(people.id, b.id));
     await tx
       .update(people)
       .set({
+        membershipNumber: fill("membershipNumber"),
+        custom: { ...b.custom, ...a.custom },
         preferredName: fill("preferredName"),
         email: fill("email"),
         phone: fill("phone"),

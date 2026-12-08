@@ -1,10 +1,86 @@
 "use client";
 import { SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { Field, Input, Select, SubmitButton } from "@/components/ui/form";
 import { Badge } from "@/components/ui/primitives";
 
-type Values = Partial<Record<"q" | "status" | "tag" | "group" | "ministry" | "age" | "gender" | "dateField" | "from" | "to", string>>;
+type Values = Partial<Record<"q" | "status" | "tag" | "group" | "ministry" | "age" | "gender" | "dateField" | "field" | "value" | "from" | "to", string>>;
+type CustomOption = { id: string; label: string; type: string; options: string[] };
+
+/** Filter by one of the church's own fields: pick the field, then the answer. */
+function CustomFieldFilter({ fields, field: initialField, value: initialValue }: { fields: CustomOption[]; field?: string; value?: string }) {
+  const [fieldId, setFieldId] = useState(fields.some((f) => f.id === initialField) ? initialField! : "");
+  const f = fields.find((x) => x.id === fieldId);
+  const exact = !!initialValue && initialValue !== "*" && initialValue !== "-";
+  const [mode, setMode] = useState(exact ? "=" : (initialValue ?? "*"));
+  return (
+    <>
+      <Field label="Profile field">
+        {(p) => (
+          <Select {...p} name="field" value={fieldId} onChange={(e) => setFieldId(e.target.value)}>
+            <option value="">Any</option>
+            {fields.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.label}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      {f && (f.type === "select" || f.type === "yes_no") && (
+        <Field label={f.label}>
+          {(p) => (
+            <Select {...p} key={f.id} name="value" defaultValue={f.id === initialField ? initialValue : "*"}>
+              <option value="*">Filled in</option>
+              <option value="-">Blank</option>
+              {f.type === "yes_no" ? (
+                <>
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </>
+              ) : (
+                f.options.map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
+                ))
+              )}
+            </Select>
+          )}
+        </Field>
+      )}
+      {f && f.type !== "select" && f.type !== "yes_no" && (
+        <>
+          <Field label={f.label}>
+            {(p) => (
+              <Select {...p} value={mode} onChange={(e) => setMode(e.target.value)} name={mode === "=" ? undefined : "value"}>
+                <option value="*">Filled in</option>
+                <option value="-">Blank</option>
+                <option value="=">Is exactly…</option>
+              </Select>
+            )}
+          </Field>
+          {mode === "=" && (
+            <Field label="Value">
+              {(p) => (
+                <Input
+                  {...p}
+                  key={f.id}
+                  name="value"
+                  required
+                  type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"}
+                  step={f.type === "number" ? "any" : undefined}
+                  defaultValue={exact && f.id === initialField ? initialValue : ""}
+                />
+              )}
+            </Field>
+          )}
+        </>
+      )}
+    </>
+  );
+}
 
 /** The People list's extra filters: a plain GET form, so filtered lists can be bookmarked and shared. */
 export function PeopleFilters({
@@ -17,7 +93,7 @@ export function PeopleFilters({
 }: {
   base: string;
   values: Values;
-  options: { groups: { id: string; name: string }[]; ministries: string[]; tags: string[]; ageBands: { key: string; label: string }[] };
+  options: { groups: { id: string; name: string }[]; ministries: string[]; tags: string[]; ageBands: { key: string; label: string }[]; fields?: CustomOption[] };
   advanced: boolean;
   clearHref: string;
   matches: number;
@@ -100,6 +176,7 @@ export function PeopleFilters({
             </Field>
             <Field label="From">{(p) => <Input {...p} type="date" name="from" defaultValue={values.from ?? ""} />}</Field>
             <Field label="To">{(p) => <Input {...p} type="date" name="to" defaultValue={values.to ?? ""} />}</Field>
+            {!!options.fields?.length && <CustomFieldFilter fields={options.fields} field={values.field} value={values.value} />}
             <div className="flex items-end gap-2 sm:col-span-3 lg:col-span-4">
               <SubmitButton size="sm">
                 Show

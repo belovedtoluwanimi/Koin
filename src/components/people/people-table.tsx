@@ -14,6 +14,7 @@ import { cn, relative } from "@/lib/utils";
 export type PeopleRow = {
   id: string;
   name: string;
+  photo?: string | null;
   status: string;
   phone: string | null;
   email: string | null;
@@ -228,7 +229,7 @@ export function PeopleTable({
                 <td className={cn("py-3", selectable ? "px-3" : "px-5")}>
                   {archived ? (
                     <span className="flex items-center gap-3">
-                      <Avatar name={p.name} size="sm" />
+                      <Avatar name={p.name} src={p.photo} size="sm" />
                       <span className="min-w-0">
                         <span className="block truncate font-medium text-ink">{p.name}</span>
                         {p.merged && <span className="block text-xs text-sand-500">Merged into another record</span>}
@@ -236,7 +237,7 @@ export function PeopleTable({
                     </span>
                   ) : (
                     <Link href={`${base}/${p.id}`} className="flex items-center gap-3 after:absolute after:inset-0">
-                      <Avatar name={p.name} size="sm" />
+                      <Avatar name={p.name} src={p.photo} size="sm" />
                       <span className="min-w-0">
                         <span className="block truncate font-medium text-ink">{p.name}</span>
                         {p.detail && <span className="block truncate text-xs text-sand-500">{p.detail}</span>}
@@ -268,7 +269,7 @@ export function PeopleTable({
             {selectable && <span className="pl-1">{check(p)}</span>}
             {archived ? (
               <div className="flex flex-1 items-center gap-3 rounded-lg border border-sand-200 bg-surface p-3.5 shadow-card">
-                <Avatar name={p.name} />
+                <Avatar name={p.name} src={p.photo} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-medium">{p.name}</span>
                   <span className="block truncate text-[13px] text-sand-500">{p.merged ? "Merged into another record" : `Archived ${relative(p.archivedAt)}`}</span>
@@ -277,7 +278,7 @@ export function PeopleTable({
               </div>
             ) : (
               <Link href={`${base}/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg border border-sand-200 bg-surface p-3.5 shadow-card active:bg-sand-50">
-                <Avatar name={p.name} />
+                <Avatar name={p.name} src={p.photo} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-medium">{p.name}</span>
                   <span className="block truncate text-[13px] text-sand-500">{[p.phone ?? p.email ?? "No contact details", p.detail].filter(Boolean).join(" · ")}</span>

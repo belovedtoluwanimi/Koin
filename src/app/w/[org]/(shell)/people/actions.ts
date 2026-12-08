@@ -8,6 +8,8 @@ import { recordActivity } from "@/server/services/activity";
 import { addPerson } from "@/server/services/followup";
 import * as people from "@/server/services/people";
 import * as tools from "@/server/services/people-tools";
+import { ValidationError } from "@/server/errors";
+import { setPersonPhoto } from "@/server/services/membership";
 
 /** People feed the overview, reports and follow-up, so refresh the whole workspace. */
 const refreshWorkspace = (slug: string) => revalidatePath(`/w/${slug}`, "layout");
@@ -37,7 +39,28 @@ function personFromForm(fd: FormData) {
     whatsappOptIn: bool(fd, "whatsappOptIn"),
     // Only present on the full form (not the compact quick-add).
     ...(fd.has("maritalStatus") ? { maritalStatus: str(fd, "maritalStatus") as "single", weddingAnniversary: str(fd, "weddingAnniversary") } : {}),
+    ...(fd.has("membershipNumber") ? { membershipNumber: str(fd, "membershipNumber") } : {}),
+    // The church's own fields, named "custom.<fieldId>". Only sent when the form showed them.
+    ...(fd.has("customShown")
+      ? { custom: Object.fromEntries([...fd.entries()].filter(([k, v]) => k.startsWith("custom.") && typeof v === "string").map(([k, v]) => [k.slice(7), String(v)])) }
+      : {}),
   };
+}
+
+export async function personPhotoAction(slug: string, personId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "people.edit");
+    if (bool(fd, "remove")) {
+      await setPersonPhoto(ctx, personId, null);
+      return "Photo removed.";
+    }
+    const f = fd.get("photo");
+    if (!(f instanceof File) || f.size === 0) throw new ValidationError("Choose a photo to upload.");
+    await setPersonPhoto(ctx, personId, f);
+    return "Photo saved.";
+  });
+  refreshWorkspace(slug);
+  return res;
 }
 
 export async function createPersonAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {
@@ -131,7 +154,7 @@ export async function commitImportAction(slug: string, _: ActionState, fd: FormD
   return res;
 }
 
-const FILTER_KEYS = ["q", "status", "tag", "group", "ministry", "age", "gender", "dateField", "from", "to"] as const;
+const FILTER_KEYS = ["q", "status", "tag", "group", "ministry", "age", "gender", "dateField", "field", "value", "from", "to"] as const;
 
 /** Bulk changes from the People list: the ticked people, or everyone matching the filter. */
 export async function bulkPeopleAction(slug: string, _: ActionState, fd: FormData): Promise<ActionState> {

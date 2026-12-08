@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input, SubmitButton, type ActionState } from "@/components/ui/form";
 import { Dialog, DialogClose, DialogContent, DialogTrigger, Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/overlay";
 import { toast } from "@/components/ui/toast";
-import { PersonForm, type PersonDefaults } from "./person-form";
+import { PersonForm, type FormCustomField, type PersonDefaults } from "./person-form";
 
 export function EditPersonButton({
   slug,
@@ -14,12 +14,16 @@ export function EditPersonButton({
   team,
   ministries,
   defaults,
+  customFields,
+  autoNumber,
 }: {
   slug: string;
   personId: string;
   team: { id: string; name: string }[];
   ministries: string[];
   defaults: PersonDefaults;
+  customFields?: FormCustomField[];
+  autoNumber?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const save = async (prev: ActionState, fd: FormData) => {
@@ -38,7 +42,7 @@ export function EditPersonButton({
         </Button>
       </DialogTrigger>
       <DialogContent title="Edit profile" size="lg">
-        <PersonForm action={save} team={team} ministries={ministries} defaults={defaults} submitLabel="Save changes" />
+        <PersonForm action={save} team={team} ministries={ministries} defaults={defaults} customFields={customFields} autoNumber={autoNumber} submitLabel="Save changes" />
       </DialogContent>
     </Dialog>
   );

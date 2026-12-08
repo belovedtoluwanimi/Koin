@@ -28,7 +28,44 @@ export type PersonDefaults = Partial<{
   whatsappOptOutAt?: Date | string | null;
   maritalStatus: string | null;
   weddingAnniversary: string | null;
+  membershipNumber: string | null;
+  custom: Record<string, string | number | boolean>;
 }>;
+
+/** One of the church's own profile fields, as the form shows it. */
+export type FormCustomField = { id: string; label: string; type: string; options: string[] };
+
+function CustomInput({ field, value, error }: { field: FormCustomField; value: string | number | boolean | undefined; error?: string[] }) {
+  const name = `custom.${field.id}`;
+  const text = value === undefined ? "" : field.type === "yes_no" ? (value ? "yes" : "no") : String(value);
+  return (
+    <Field label={field.label} optional error={error}>
+      {(p) =>
+        field.type === "select" || field.type === "yes_no" ? (
+          <Select {...p} name={name} defaultValue={text}>
+            <option value="">—</option>
+            {(field.type === "yes_no" ? ["yes", "no"] : field.options).map((o) => (
+              <option key={o} value={o}>
+                {field.type === "yes_no" ? (o === "yes" ? "Yes" : "No") : o}
+              </option>
+            ))}
+            {/* A choice that's since been removed stays selectable, so saving doesn't lose it silently. */}
+            {field.type === "select" && text && !field.options.includes(text) && <option value={text}>{text}</option>}
+          </Select>
+        ) : (
+          <Input
+            {...p}
+            name={name}
+            type={field.type === "date" ? "date" : field.type === "number" ? "number" : "text"}
+            step={field.type === "number" ? "any" : undefined}
+            maxLength={field.type === "text" ? 300 : undefined}
+            defaultValue={text}
+          />
+        )
+      }
+    </Field>
+  );
+}
 
 export function PersonForm({
   action,
@@ -37,6 +74,8 @@ export function PersonForm({
   ministries,
   submitLabel,
   compact,
+  customFields = [],
+  autoNumber,
 }: {
   action: (s: ActionState, fd: FormData) => Promise<ActionState>;
   defaults?: PersonDefaults;
@@ -44,6 +83,9 @@ export function PersonForm({
   ministries: string[];
   submitLabel: string;
   compact?: boolean;
+  customFields?: FormCustomField[];
+  /** The church numbers new members automatically. */
+  autoNumber?: boolean;
 }) {
   const [state, formAction] = useActionState(action, undefined);
   const fe = state?.fieldErrors;
@@ -148,7 +190,24 @@ export function PersonForm({
               )}
             </Field>
             <DateParts name="weddingAnniversary" label="Wedding anniversary" defaultValue={defaults.weddingAnniversary} error={fe?.weddingAnniversary} />
+            <Field
+              label="Membership number"
+              optional
+              hint={autoNumber && !defaults.membershipNumber ? "Leave blank: they get the next number when they become a member." : undefined}
+              error={fe?.membershipNumber}
+            >
+              {(p) => <Input {...p} name="membershipNumber" maxLength={30} defaultValue={defaults.membershipNumber ?? ""} />}
+            </Field>
           </div>
+          {customFields.length > 0 && (
+            <fieldset className="grid gap-4 sm:grid-cols-2">
+              <legend className="mb-2 text-[13px] font-medium text-sand-700">More about them</legend>
+              <input type="hidden" name="customShown" value="1" />
+              {customFields.map((f) => (
+                <CustomInput key={f.id} field={f} value={defaults.custom?.[f.id]} error={fe?.[`custom.${f.id}`]} />
+              ))}
+            </fieldset>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Address" optional>
               {(p) => <Input {...p} name="address" defaultValue={defaults.address ?? ""} autoComplete="street-address" />}

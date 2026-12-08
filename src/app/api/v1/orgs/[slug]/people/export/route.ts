@@ -10,7 +10,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
     const ctx = await requireOrg(slug, "people.export", { allowWhileDeleting: true });
     const { ip } = await clientInfo();
     const u = new URL(req.url).searchParams;
-    const f = Object.fromEntries(["q", "status", "tag", "group", "ministry", "age", "gender", "dateField", "from", "to"].map((k) => [k, u.get(k) ?? undefined]));
+    const f = Object.fromEntries(["q", "status", "tag", "group", "ministry", "age", "gender", "dateField", "field", "value", "from", "to"].map((k) => [k, u.get(k) ?? undefined]));
     const csv = await exportPeopleCsv(ctx, ip, f);
     return new Response(csv, {
       headers: {

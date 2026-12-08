@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AccessDenied } from "@/components/app/access-denied";
 import { LogoForm, MinistriesForm, OrgProfileForm, ScriptsForm, SettingsForm, StagesEditor } from "@/components/admin/organization";
+import { MembershipNumbersForm, ProfileFieldsEditor } from "@/components/admin/profile-fields";
 import { PublicLinks } from "@/components/admin/public-links";
 import { Section } from "@/components/admin/section";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,8 @@ import { fileUrl } from "@/lib/files";
 import { requireOrgPage } from "@/server/authz/context";
 import { env } from "@/server/env";
 import { listStages } from "@/server/services/followup";
+import { listCustomFields } from "@/server/services/custom-fields";
+import { membershipSettings } from "@/server/services/membership";
 import { getOrganizationProfile } from "@/server/services/organizations";
 
 export const metadata: Metadata = { title: "Church settings" };
@@ -19,7 +22,12 @@ export default async function OrganizationPage({ params }: { params: Promise<{ o
   const { org: slug } = await params;
   const ctx = await requireOrgPage(slug);
   if (!ctx.can("organization.manage")) return <AccessDenied what="church settings" />;
-  const [{ org, settings }, stages] = await Promise.all([getOrganizationProfile(ctx), listStages(ctx)]);
+  const [{ org, settings }, stages, fields, members] = await Promise.all([
+    getOrganizationProfile(ctx),
+    listStages(ctx),
+    listCustomFields(ctx, { includeArchived: true }),
+    membershipSettings(ctx),
+  ]);
 
   return (
     <>
@@ -52,6 +60,12 @@ export default async function OrganizationPage({ params }: { params: Promise<{ o
         </Section>
         <Section title="Ministries" description="Used to tag people and organise your teams.">
           <MinistriesForm slug={slug} selected={settings.ministries} options={DEFAULT_MINISTRIES} />
+        </Section>
+        <Section id="fields" title="Profile fields" description="Your church's own questions on each person's profile. They show in the person form, the People filters and the CSV export.">
+          <ProfileFieldsEditor slug={slug} fields={fields} />
+        </Section>
+        <Section id="membership" title="Membership numbers" description="A number for each member, shown on their profile and searchable from People.">
+          <MembershipNumbersForm slug={slug} settings={members} />
         </Section>
         <Section id="journey" title="Follow-up journey" description="The stages a visitor moves through as they connect with your church.">
           <StagesEditor slug={slug} stages={stages.map((s) => ({ id: s.id, name: s.name, milestone: s.milestone }))} />

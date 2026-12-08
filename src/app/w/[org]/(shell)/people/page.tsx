@@ -9,14 +9,16 @@ import { PeopleTable, type PeopleRow } from "@/components/people/people-table";
 import { Button } from "@/components/ui/button";
 import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { requireOrgPage } from "@/server/authz/context";
+import { listCustomFields } from "@/server/services/custom-fields";
+import { fileUrl } from "@/lib/files";
 import { getOrganizationProfile } from "@/server/services/organizations";
 import { AGE_BANDS, listAssignableTeam, listPeople, peopleStatusCounts } from "@/server/services/people";
 import { peopleFilterOptions } from "@/server/services/people-tools";
 
 export const metadata = { title: "People" };
 
-type SP = { q?: string; status?: string; tag?: string; group?: string; ministry?: string; age?: string; gender?: string; dateField?: string; from?: string; to?: string; page?: string; view?: string };
-const FILTERS = ["q", "status", "tag", "group", "ministry", "age", "gender", "dateField", "from", "to"] as const;
+type SP = { q?: string; status?: string; tag?: string; group?: string; ministry?: string; age?: string; gender?: string; dateField?: string; field?: string; value?: string; from?: string; to?: string; page?: string; view?: string };
+const FILTERS = ["q", "status", "tag", "group", "ministry", "age", "gender", "dateField", "field", "value", "from", "to"] as const;
 
 export default async function PeoplePage({ params, searchParams }: { params: Promise<{ org: string }>; searchParams: Promise<SP> }) {
   const { org } = await params;
@@ -31,13 +33,17 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
   const canEdit = ctx.can("people.edit");
   const canArchive = ctx.can("people.delete");
 
-  const [counts, result, team, profile, options] = await Promise.all([
+  const [counts, result, team, profile, options, fields] = await Promise.all([
     peopleStatusCounts(ctx),
     listPeople(ctx, { ...filter, archived, page, pageSize: 25 }),
     ctx.can("people.create") || canEdit ? listAssignableTeam(ctx) : [],
     ctx.can("people.create") ? getOrganizationProfile(ctx) : null,
     peopleFilterOptions(ctx),
+    listCustomFields(ctx),
   ]);
+  const addButton = (
+    <AddPersonButton slug={org} team={team} ministries={profile?.settings.ministries ?? []} customFields={fields} autoNumber={profile?.settings.membershipAuto} />
+  );
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const qs = (o: Partial<SP>) => {
     const p = new URLSearchParams();
@@ -45,12 +51,13 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
     const s = p.toString();
     return s ? `${base}?${s}` : base;
   };
-  const advanced = ["group", "ministry", "age", "gender", "from", "to", "tag"].some((k) => filter[k as keyof typeof filter]);
+  const advanced = ["group", "ministry", "age", "gender", "from", "to", "tag", "field"].some((k) => filter[k as keyof typeof filter]);
   const filtered = Object.values(filter).some(Boolean);
   const exportQs = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][]).toString();
   const rows: PeopleRow[] = result.rows.map((p) => ({
     id: p.id,
     name: `${p.preferredName || p.firstName} ${p.lastName}`.trim(),
+    photo: fileUrl(p.photoFileId),
     status: p.status,
     phone: p.phone,
     email: p.email,
@@ -82,7 +89,7 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
                     <Upload /> Import
                   </Link>
                 </Button>
-                <AddPersonButton slug={org} team={team} ministries={profile?.settings.ministries ?? []} />
+                {addButton}
               </>
             )}
           </>
@@ -103,16 +110,16 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
             ...(canArchive ? [{ key: "archived", label: "Archived", href: `${base}?view=archived` }] : []),
           ]}
         />
-        <SearchForm defaultValue={sp.q} placeholder="Search by name, phone or email" hidden={{ ...filter, q: undefined, view: archived ? "archived" : undefined }} />
+        <SearchForm defaultValue={sp.q} placeholder="Search by name, phone, email or member no." hidden={{ ...filter, q: undefined, view: archived ? "archived" : undefined }} />
       </div>
 
       {!archived && (
         <PeopleFilters
           base={base}
           values={sp}
-          options={{ groups: options.groups, ministries: options.ministries, tags: options.tags, ageBands: AGE_BANDS.map((x) => ({ key: x.key, label: x.label })) }}
+          options={{ groups: options.groups, ministries: options.ministries, tags: options.tags, ageBands: AGE_BANDS.map((x) => ({ key: x.key, label: x.label })), fields }}
           advanced={advanced}
-          clearHref={qs({ group: undefined, ministry: undefined, age: undefined, gender: undefined, dateField: undefined, from: undefined, to: undefined, tag: undefined, page: undefined })}
+          clearHref={qs({ group: undefined, ministry: undefined, age: undefined, gender: undefined, dateField: undefined, field: undefined, value: undefined, from: undefined, to: undefined, tag: undefined, page: undefined })}
           matches={result.total}
         />
       )}
@@ -128,7 +135,7 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
               icon={<UsersRound />}
               title="No people have been added yet"
               description="Import or add your first person."
-              action={ctx.can("people.create") ? <AddPersonButton slug={org} team={team} ministries={profile?.settings.ministries ?? []} /> : null}
+              action={ctx.can("people.create") ? addButton : null}
             />
           )}
         </Card>

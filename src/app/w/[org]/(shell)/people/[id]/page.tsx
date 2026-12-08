@@ -10,6 +10,9 @@ import { TaskActions } from "@/components/followup/task-actions";
 import { MessageComposer } from "@/components/messages/composer";
 import { toWhatsAppNumber } from "@/lib/phone";
 import { HouseholdCard } from "@/components/people/household-card";
+import { PersonPhoto } from "@/components/people/person-photo";
+import { fileUrl } from "@/lib/files";
+import { formatCustomValue, listCustomFields } from "@/server/services/custom-fields";
 import { AttendanceButton, EditPersonButton, PersonMenu } from "@/components/people/profile-actions";
 import { Button } from "@/components/ui/button";
 import { Avatar, Badge, Card, CardHeader, Progress } from "@/components/ui/primitives";
@@ -84,6 +87,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
       return r?.status === "connected";
     }),
   ]);
+  const fields = await listCustomFields(ctx);
   const fu = followUp?.followUp;
   const placeOptions = await placementOptions(ctx);
   const pendingTasks = followUp?.tasks.filter((t) => t.status === "pending") ?? [];
@@ -156,6 +160,11 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   if (person.gender) overview.push(["Gender", label(person.gender)]);
   if (person.city) overview.push(["Area", person.city]);
   if (person.address) overview.push(["Address", person.address]);
+  if (person.membershipNumber) overview.unshift(["Membership number", <span key="no" className="font-mono tabular">{person.membershipNumber}</span>]);
+  for (const f of fields) {
+    const v = formatCustomValue(f, person.custom[f.id]);
+    if (v) overview.push([f.label, v]);
+  }
 
   return (
     <div className="animate-rise">
@@ -165,7 +174,11 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
 
       <header className="mb-6 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
-          <Avatar name={name} size="xl" className="max-sm:size-16 max-sm:text-xl" />
+          {ctx.can("people.edit") ? (
+            <PersonPhoto slug={org} personId={id} name={name} src={fileUrl(person.photoFileId)} />
+          ) : (
+            <Avatar name={name} src={fileUrl(person.photoFileId)} size="xl" className="max-sm:size-16 max-sm:text-xl" />
+          )}
           <div className="min-w-0">
             <h1 className="text-[26px] font-semibold tracking-tight sm:text-[30px]">{name}</h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -209,6 +222,8 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
                 team={team}
                 ministries={settings?.settings.ministries ?? []}
                 defaults={{ ...person, tags: person.tags, ministries: person.ministries }}
+                customFields={fields}
+                autoNumber={settings?.settings.membershipAuto}
               />
             </>
           )}

@@ -23,6 +23,7 @@ import {
 import { NotFoundError, ValidationError } from "@/server/errors";
 import { recordActivity } from "./activity";
 import { audit } from "./audit";
+import { cleanCustomValues, customColumn, customValueToText, listCustomFields, resolveCustomValues, type CustomField, type CustomValues } from "./custom-fields";
 import { assertWithinLimit } from "./limits";
 
 /* ─────────────────────────── Validation ─────────────────────────── */
@@ -79,6 +80,15 @@ export const personInput = z.object({
     .enum(["single", "married", "engaged", "widowed", "divorced", "separated", ""])
     .transform((v) => v || null)
     .nullish(),
+  /** Unique in the church. Blank clears it. */
+  membershipNumber: z
+    .string()
+    .trim()
+    .max(30, "Keep the membership number under 30 characters")
+    .transform((v) => v || null)
+    .nullish(),
+  /** The church's own fields as typed: { [fieldId]: text }. Checked against the fields in resolveCustomValues. */
+  custom: z.record(z.string(), z.string()).optional(),
 });
 export type PersonInput = z.input<typeof personInput>;
 
@@ -128,6 +138,7 @@ export function personSearchCondition(q: string): SQL | undefined {
     ilike(people.preferredName, like),
     ilike(people.email, like),
     ilike(people.phone, like),
+    ilike(people.membershipNumber, like),
   );
 }
 
@@ -141,6 +152,9 @@ export type PeopleFilter = {
   gender?: string;
   /** Which date `from`/`to` apply to. */
   dateField?: string;
+  /** A custom field and the value it must have ("*" = filled in, "-" = blank). */
+  field?: string;
+  value?: string;
   from?: string;
   to?: string;
   archived?: boolean;
@@ -179,10 +193,19 @@ export function peopleWhere(orgId: string, f: PeopleFilter) {
       : groupId
         ? sql`exists (select 1 from ${groupMembers} gm where gm.person_id = ${q(people.id)} and gm.group_id = ${groupId})`
         : undefined,
+    customFieldCondition(f.field, f.value),
     f.from && DATE_RE.test(f.from) ? sql`${dateCol} >= ${f.from}::date` : undefined,
     f.to && DATE_RE.test(f.to) ? sql`${dateCol} <= ${f.to}::date` : undefined,
     f.q ? personSearchCondition(f.q) : undefined,
   );
+}
+
+function customFieldCondition(field: string | undefined, value: string | undefined) {
+  if (!field || !z.uuid().safeParse(field).success || !value) return undefined;
+  const v = value.trim().slice(0, 100);
+  if (v === "*") return sql`coalesce(${people.custom} ->> ${field}, '') <> ''`;
+  if (v === "-") return sql`coalesce(${people.custom} ->> ${field}, '') = ''`;
+  return sql`lower(${people.custom} ->> ${field}) = ${v.toLowerCase()}`;
 }
 
 export async function listPeople(ctx: Ctx, f: PeopleFilter = {}) {
@@ -284,12 +307,15 @@ export async function getPersonProfile(ctx: Ctx, id: string) {
 export async function createPerson(ctx: Ctx, raw: PersonInput, tx?: Tx) {
   ctx.require("people.create");
   const input = personInput.parse(raw);
+  const { custom: rawCustom, ...fields } = input;
   const exec = async (t: Tx) => {
     await assertWithinLimit(t, ctx.orgId, "people");
     await assertTeamMember(t, ctx.orgId, input.assignedLeaderId);
+    await assertMemberNumberFree(t, ctx.orgId, fields.membershipNumber);
+    const custom = rawCustom ? await resolveCustomValues(t, ctx.orgId, rawCustom) : undefined;
     const [p] = await t
       .insert(people)
-      .values({ ...input, organizationId: ctx.orgId, createdById: ctx.userId })
+      .values({ ...fields, ...(custom ? { custom } : {}), organizationId: ctx.orgId, createdById: ctx.userId })
       .returning();
     await recordActivity(t, ctx, {
       personId: p!.id,
@@ -303,6 +329,17 @@ export async function createPerson(ctx: Ctx, raw: PersonInput, tx?: Tx) {
     return p!;
   };
   return tx ? exec(tx) : ctx.run(exec);
+}
+
+/** Membership numbers are unique within a church. */
+async function assertMemberNumberFree(tx: Tx, orgId: string, num: string | null | undefined, exceptId?: string) {
+  if (!num) return;
+  const [taken] = await tx
+    .select({ id: people.id, firstName: people.firstName, lastName: people.lastName, preferredName: people.preferredName })
+    .from(people)
+    .where(and(eq(people.organizationId, orgId), eq(people.membershipNumber, num), exceptId ? sql`${people.id} <> ${exceptId}` : undefined))
+    .limit(1);
+  if (taken) throw new ValidationError(`Membership number ${num} already belongs to ${displayName(taken)}.`, { membershipNumber: ["Already used"] });
 }
 
 /** A faith decision recorded with a date in the last 30 days (not an old date typed in or imported). */
@@ -322,15 +359,18 @@ export async function updatePerson(ctx: Ctx, id: string, raw: Partial<PersonInpu
   const parsed = personInput.partial().parse(raw);
   // Only the fields that were sent: zod fills in defaults (status, tags…) for missing ones.
   const input = Object.fromEntries(Object.entries(parsed).filter(([k]) => k in raw)) as typeof parsed;
+  const { custom: rawCustom, ...fields } = input;
   return ctx.run(async (tx) => {
     const before = await findPersonOrThrow(tx, ctx.orgId, id);
     await assertTeamMember(tx, ctx.orgId, input.assignedLeaderId);
+    if (fields.membershipNumber !== undefined) await assertMemberNumberFree(tx, ctx.orgId, fields.membershipNumber, id);
     // A STOP reply can only be undone by the person (replying START), not by an edit.
-    if (before.whatsappOptOutAt && input.whatsappOptIn) input.whatsappOptIn = false;
+    if (before.whatsappOptOutAt && fields.whatsappOptIn) fields.whatsappOptIn = false;
+    const custom = rawCustom ? await resolveCustomValues(tx, ctx.orgId, rawCustom, before.custom as CustomValues) : undefined;
     const [p] = await tx
       .update(people)
       // A new phone number clears a "wrong number" flag.
-      .set({ ...input, ...(input.phone !== undefined && input.phone !== before.phone ? { phoneFlaggedAt: null } : {}) })
+      .set({ ...fields, ...(custom ? { custom } : {}), ...(fields.phone !== undefined && fields.phone !== before.phone ? { phoneFlaggedAt: null } : {}) })
       .where(and(eq(people.id, id), eq(people.organizationId, ctx.orgId)))
       .returning();
     const faith = input.faithDecisionAt && input.faithDecisionAt !== before.faithDecisionAt && recentDecision(input.faithDecisionAt) ? input.faithDecisionAt : null;
@@ -465,6 +505,7 @@ export const IMPORT_COLUMNS = [
   "phone",
   "whatsapp_opt_in",
   "status",
+  "membership_number",
   "gender",
   "date_of_birth",
   "marital_status",
@@ -489,6 +530,17 @@ const list = (v: string) =>
     .split(/[;|]/)
     .map((t) => t.trim())
     .filter(Boolean);
+/** The CSV column for each of the church's own fields (avoiding the built-in names). */
+export function customColumns(fields: CustomField[]) {
+  const used = new Set<string>(IMPORT_COLUMNS);
+  return fields.map((field) => {
+    let column = customColumn(field.label);
+    if (used.has(column)) column = `field_${column}`;
+    while (used.has(column)) column = `${column}_`;
+    used.add(column);
+    return { field, column };
+  });
+}
 const GENDERS: Record<string, string> = { f: "female", female: "female", woman: "female", m: "male", male: "male", man: "male" };
 
 export async function previewImport(ctx: Ctx, csv: string) {
@@ -505,6 +557,9 @@ export async function previewImport(ctx: Ctx, csv: string) {
     // apostrophe so they aren't read as formulas — strip it back off.
     return i >= 0 ? (r[i] ?? "").trim().replace(/^'(?=[=+\-@])/, "") : "";
   };
+
+  const fields = await ctx.run((tx) => listCustomFields(ctx, { tx }));
+  const extra = customColumns(fields);
 
   // Classes and fellowships are matched by name (any capitalisation).
   const groupRows = await ctx.run((tx) =>
@@ -539,6 +594,8 @@ export async function previewImport(ctx: Ctx, csv: string) {
       ministries: list(col(r, "ministries")),
       tags: list(col(r, "tags")),
       notes: col(r, "notes"),
+      membershipNumber: col(r, "membership_number", "member_number", "membership_no"),
+      ...(extra.length ? { custom: Object.fromEntries(extra.map((c) => [c.field.id, col(r, c.column)])) } : {}),
     };
     const placed: { id: string; name: string }[] = [];
     const placeWarnings: string[] = [];
@@ -556,7 +613,10 @@ export async function previewImport(ctx: Ctx, csv: string) {
     return {
       line: idx + 2,
       data,
-      errors: res.success ? [] : res.error.issues.map((i) => `${i.path.join(".") || "row"}: ${i.message}`),
+      errors: [
+        ...(res.success ? [] : res.error.issues.map((i) => `${i.path.join(".") || "row"}: ${i.message}`)),
+        ...Object.values(cleanCustomValues(fields, data.custom ?? {}).errors),
+      ],
       groups: placed,
       warnings: placeWarnings,
     };
@@ -580,8 +640,24 @@ export async function previewImport(ctx: Ctx, csv: string) {
         ),
       ),
   );
+  const numbers = parsed.map((p) => (p.data.membershipNumber || "").trim()).filter(Boolean);
+  const takenNumbers = numbers.length
+    ? await ctx.run((tx) =>
+        tx
+          .select({ num: people.membershipNumber, firstName: people.firstName, lastName: people.lastName })
+          .from(people)
+          .where(and(eq(people.organizationId, ctx.orgId), inArray(people.membershipNumber, numbers))),
+      )
+    : [];
   const seen = new Map<string, number>();
   for (const row of parsed) {
+    const num = (row.data.membershipNumber || "").trim();
+    const owner = num && takenNumbers.find((t) => t.num === num);
+    if (owner) row.errors.push(`Membership number ${num} already belongs to ${`${owner.firstName} ${owner.lastName}`.trim()}`);
+    if (num) {
+      if (seen.has(`n:${num}`)) row.errors.push(`Membership number ${num} is also on line ${seen.get(`n:${num}`)}`);
+      else seen.set(`n:${num}`, row.line);
+    }
     const email = (row.data.email || "").toLowerCase();
     const phone = (row.data.phone || "").replace(/[\s().-]/g, "");
     const match = existing.find((e) => (email && e.email === email) || (phone && e.phone === phone));
@@ -605,7 +681,11 @@ export async function commitImport(ctx: Ctx, csv: string) {
   if (valid.length === 0) throw new ValidationError("There are no new, valid people to import.");
   await ctx.run(async (tx) => {
     await assertWithinLimit(tx, ctx.orgId, "people", valid.length);
-    const values = valid.map((r) => ({ ...personInput.parse(r.data), organizationId: ctx.orgId, createdById: ctx.userId }));
+    const fields = await listCustomFields(ctx, { tx });
+    const values = valid.map((r) => {
+      const { custom, ...rest } = personInput.parse(r.data);
+      return { ...rest, custom: cleanCustomValues(fields, custom ?? {}).values, organizationId: ctx.orgId, createdById: ctx.userId };
+    });
     const ids: string[] = [];
     for (let i = 0; i < values.length; i += 500) {
       const rows = await tx.insert(people).values(values.slice(i, i + 500)).returning({ id: people.id });
@@ -648,6 +728,8 @@ export async function exportPeopleCsv(ctx: Ctx, ip?: string, filter: PeopleFilte
         phone: people.phone,
         whatsappOptIn: people.whatsappOptIn,
         status: people.status,
+        membershipNumber: people.membershipNumber,
+        custom: people.custom,
         gender: people.gender,
         dateOfBirth: people.dateOfBirth,
         maritalStatus: people.maritalStatus,
@@ -676,7 +758,8 @@ export async function exportPeopleCsv(ctx: Ctx, ip?: string, filter: PeopleFilte
       ip,
     );
     // Pastoral notes are never exported (the import accepts them, for moving from another system).
-    const header = IMPORT_COLUMNS.filter((c) => c !== "notes");
+    const extra = customColumns(await listCustomFields(ctx, { tx }));
+    const header = [...IMPORT_COLUMNS.filter((c) => c !== "notes"), ...extra.map((c) => c.column)];
     const lines = rows.map((r) =>
       [
         r.firstName,
@@ -686,6 +769,7 @@ export async function exportPeopleCsv(ctx: Ctx, ip?: string, filter: PeopleFilte
         r.phone,
         r.whatsappOptIn ? "yes" : "no",
         r.status,
+        r.membershipNumber,
         r.gender,
         exportDate(r.dateOfBirth),
         r.maritalStatus,
@@ -699,6 +783,7 @@ export async function exportPeopleCsv(ctx: Ctx, ip?: string, filter: PeopleFilte
         groupOf(r.id, "house_fellowship"),
         (r.ministries ?? []).join(";"),
         r.tags.join(";"),
+        ...extra.map((c) => customValueToText(c.field, (r.custom as CustomValues)[c.field.id])),
       ]
         .map(csvCell)
         .join(","),
