@@ -11,6 +11,9 @@ import { cn, formatDate, formatDateTime, relative } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
 import { NotFoundError } from "@/server/errors";
 import { getCase } from "@/server/services/care";
+import { caseAppointments, careTeam, presentAppointments } from "@/server/services/care-appointments";
+import { AppointmentItem, BookAppointmentButton } from "@/components/care/appointments";
+import { toWhatsAppNumber } from "@/lib/phone";
 import { listAssignableTeam } from "@/server/services/people";
 
 export const metadata = { title: "Care case" };
@@ -26,9 +29,20 @@ export default async function CasePage({ params }: { params: Promise<{ org: stri
     if (e instanceof NotFoundError) notFound();
     throw e;
   }
-  const team = await listAssignableTeam(ctx);
   const c = data.case;
   const resolved = c.status === "resolved";
+  const canEdit = ctx.can("care.edit");
+  const [team, counsellors, appts] = await Promise.all([listAssignableTeam(ctx), canEdit ? careTeam(ctx) : [], caseAppointments(ctx, c.id)]);
+  const present = (rows: typeof appts.upcoming) =>
+    presentAppointments(rows, {
+      timezone: ctx.org.timezone,
+      churchName: ctx.org.name,
+      firstName: data.person.firstName,
+      waNumber: toWhatsAppNumber(data.person.phone, ctx.org.country, ctx.org.timezone),
+    });
+  const upcoming = present(appts.upcoming);
+  const past = present(appts.past);
+  const counsellorDefault = counsellors.some((m) => m.id === ctx.userId) ? ctx.userId : counsellors.some((m) => m.id === c.assignedToId) ? c.assignedToId : null;
 
   return (
     <div className="animate-rise">
@@ -105,6 +119,41 @@ export default async function CasePage({ params }: { params: Promise<{ org: stri
         </Card>
 
         <div className="flex flex-col gap-6">
+          <Card id="appointments">
+            <CardHeader
+              title="Appointments"
+              action={
+                !resolved && canEdit ? (
+                  <BookAppointmentButton slug={org} caseId={c.id} team={counsellors} defaults={{ startsAt: "", durationMinutes: 60, mode: "in_person", location: null, counsellorId: counsellorDefault }} />
+                ) : undefined
+              }
+            />
+            <div className="flex flex-col gap-3 px-5 pb-5">
+              {upcoming.length === 0 && past.length === 0 ? (
+                <p className="text-sm text-sand-500">No appointments yet.</p>
+              ) : (
+                <>
+                  {upcoming.length > 0 && (
+                    <ul className="flex flex-col gap-2" aria-label="Upcoming appointments">
+                      {upcoming.map((a) => (
+                        <AppointmentItem key={a.id} slug={org} caseId={c.id} a={a} team={counsellors} canEdit={canEdit} />
+                      ))}
+                    </ul>
+                  )}
+                  {past.length > 0 && (
+                    <details open={upcoming.length === 0 || past.some((a) => a.status === "scheduled")}>
+                      <summary className="cursor-pointer text-[13px] font-medium text-sand-600">Earlier ({past.length})</summary>
+                      <ul className="mt-2 flex flex-col gap-2" aria-label="Earlier appointments">
+                        {past.map((a) => (
+                          <AppointmentItem key={a.id} slug={org} caseId={c.id} a={a} team={counsellors} canEdit={canEdit} />
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </>
+              )}
+            </div>
+          </Card>
           <Card>
             <CardHeader title="Details" />
             <dl className="flex flex-col gap-3.5 px-5 pb-5 text-sm">

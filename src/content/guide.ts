@@ -205,9 +205,11 @@ export const GUIDE: GuideGroup[] = [
           { title: "Open a case", detail: "Care → “Open care case”. Choose the person, write a short respectful summary in “What's going on?”, then choose Category, Priority, “Next action”, “By when” and who to assign. Press “Open care case”." },
           { title: "Keep notes private", detail: "The first note is private by default (“Keep this note private”). Only people allowed to read pastoral notes can see private notes." },
           { title: "Update the case", detail: "Add an update after each visit or call. Change the status (Open, Assigned, In progress, Waiting) and the next action." },
+          { title: "Book a counselling appointment", detail: "On the case, under Appointments, press “Book appointment”: when, how long, in person, by phone or by video call, where (or the link), and the counsellor. The counsellor is told, and they and the case's carer get a reminder the day before. “Remind them” opens WhatsApp with a short reminder for the person that doesn't say why you're meeting." },
+          { title: "After the appointment", detail: "Press “It happened” or “They didn't come”, then add a note about how it went. “Change” moves an upcoming appointment (KOIN won't double-book a counsellor) and “Cancel” calls it off. Care → “Appointments” lists what's coming up for the whole care team; “My appointments” shows just yours." },
           { title: "Escalate or resolve", detail: "“Escalate” sends a serious case to a pastor and marks it high priority. “Resolve” closes it with how it was resolved; “Reopen” brings it back." },
         ],
-        tips: ["Care Team members see only cases given to them."],
+        tips: ["Care Team members see only cases given to them, or where they're booked as the counsellor.", "Appointments are as private as the case: only the care team can see them."],
       },
       {
         id: "prayer",

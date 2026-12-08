@@ -6,6 +6,7 @@ import { automations, organizations, users, type AutomationStep } from "@/server
 import { appUrl, sendEmail } from "@/server/email";
 import { scanAbsences } from "./absence";
 import { sendClassReminders } from "./discipleship-classes";
+import { sendAppointmentReminders } from "./care-appointments";
 import { notifyTodaysCelebrations } from "./celebrations";
 import { sendReportReminders } from "./group-reports";
 import { fireDailyTriggers, runDelayedStep, runStep } from "./automation-engine";
@@ -89,6 +90,7 @@ export async function runPeriodicChecks() {
   let absences = 0;
   let reportReminders = 0;
   let classReminders = 0;
+  let appointmentReminders = 0;
   for (const o of orgs) {
     overdue += await processOverdueTasks(systemCtx(o.id));
     escalated += await processEscalations(systemCtx(o.id));
@@ -96,9 +98,10 @@ export async function runPeriodicChecks() {
     absences += (await scanAbsences(systemCtx(o.id))).opened;
     reportReminders += await sendReportReminders(systemCtx(o.id));
     classReminders += await sendClassReminders(systemCtx(o.id));
+    appointmentReminders += await sendAppointmentReminders(systemCtx(o.id));
     await fireDailyTriggers(systemCtx(o.id));
   }
-  return { organizations: orgs.length, overdueNotified: overdue, escalated, celebrationsNotified: celebrations, absenceReviewsOpened: absences, reportReminders, classReminders };
+  return { organizations: orgs.length, overdueNotified: overdue, escalated, celebrationsNotified: celebrations, absenceReviewsOpened: absences, reportReminders, classReminders, appointmentReminders };
 }
 
 /** Escalates late follow-ups in every church. Cheap, so the frequent job endpoint runs it too. */
@@ -108,6 +111,7 @@ export async function runEscalations() {
     escalated += await processEscalations(systemCtx(o.id));
     // Class reminders are cheap and time-sensitive, so the frequent run sends them too.
     await sendClassReminders(systemCtx(o.id));
+    await sendAppointmentReminders(systemCtx(o.id));
   }
   return escalated;
 }

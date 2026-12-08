@@ -803,6 +803,36 @@ export const careNotes = pgTable(
   (t) => [index("care_notes_case_idx").on(t.caseId, t.createdAt)],
 );
 
+/** A counselling appointment on a care case. Seen only by those who can see the case, and the counsellor. */
+export const careAppointments = pgTable(
+  "care_appointments",
+  {
+    id: id(),
+    organizationId: orgId(),
+    caseId: uuid("case_id")
+      .notNull()
+      .references(() => careCases.id, { onDelete: "cascade" }),
+    counsellorId: uuid("counsellor_id").references(() => users.id, { onDelete: "set null" }),
+    startsAt: ts("starts_at").notNull(),
+    durationMinutes: integer("duration_minutes").notNull().default(60),
+    /** "in_person" | "phone" | "video" */
+    mode: text("mode").notNull().default("in_person"),
+    /** A room, an address, a phone number or a video link. */
+    location: text("location"),
+    /** "scheduled" | "done" | "missed" | "cancelled" */
+    status: text("status").notNull().default("scheduled"),
+    reminderSentAt: ts("reminder_sent_at"),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("care_appointments_case_idx").on(t.caseId, t.startsAt),
+    index("care_appointments_org_starts_idx").on(t.organizationId, t.startsAt),
+    index("care_appointments_counsellor_idx").on(t.counsellorId, t.startsAt),
+  ],
+);
+
 /* ─────────────────────────── Discipleship ─────────────────────────── */
 
 export const discipleshipPathways = pgTable("discipleship_pathways", {
@@ -1566,4 +1596,5 @@ export const TENANT_TABLES = [
   "payments",
   "promo_redemptions",
   "custom_fields",
+  "care_appointments",
 ] as const;

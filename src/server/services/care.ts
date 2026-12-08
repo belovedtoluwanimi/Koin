@@ -3,7 +3,8 @@ import { and, asc, count, desc, eq, inArray, isNull, lt, ne, or, sql, type SQL }
 import { z } from "zod";
 import type { Ctx } from "@/server/authz/context";
 import type { Tx } from "@/server/db";
-import { careCases, careNotes, people, users } from "@/server/db/schema";
+import { careAppointments, careCases, careNotes, people, users } from "@/server/db/schema";
+import { q } from "@/server/db/sql";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 import { fireTrigger } from "./automation-engine";
 import { recordActivity } from "./activity";
@@ -14,7 +15,7 @@ import { assertTeamMember, displayName, findPersonOrThrow } from "./people";
 /**
  * Which cases the viewer may see:
  *  - care.view_all → every case
- *  - care.view     → cases assigned or escalated to them
+ *  - care.view     → cases assigned or escalated to them, or with an appointment they counsel
  * Returned as SQL so lists, search, reports and the attention engine all
  * share exactly the same rule.
  */
@@ -23,7 +24,12 @@ export function careVisibility(ctx: Ctx): SQL | undefined {
   if (ctx.can("care.view") && ctx.userId) {
     return and(
       eq(careCases.organizationId, ctx.orgId),
-      or(eq(careCases.assignedToId, ctx.userId), eq(careCases.escalatedToId, ctx.userId)),
+      or(
+        eq(careCases.assignedToId, ctx.userId),
+        eq(careCases.escalatedToId, ctx.userId),
+        // A counsellor sees the cases they have (not cancelled) appointments on.
+        sql`exists (select 1 from ${careAppointments} ca where ca.case_id = ${q(careCases.id)} and ca.counsellor_id = ${ctx.userId} and ca.status <> 'cancelled')`,
+      ),
     );
   }
   return undefined;
@@ -149,7 +155,7 @@ export async function getCase(ctx: Ctx, id: string) {
     }
     return {
       case: { ...c, assigneeName: nameOf(c.assignedToId), escalatedToName: nameOf(c.escalatedToId), openedByName: nameOf(c.openedById) },
-      person: { id: person.id, name: displayName(person), phone: person.phone, email: person.email },
+      person: { id: person.id, name: displayName(person), firstName: person.preferredName || person.firstName, phone: person.phone, email: person.email },
       notes,
       hiddenPrivateNotes: hiddenPrivate,
       canPrivate,

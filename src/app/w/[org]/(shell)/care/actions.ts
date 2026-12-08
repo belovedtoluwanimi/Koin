@@ -6,6 +6,7 @@ import { act, bool, str } from "@/server/action";
 import { requireOrg } from "@/server/authz/context";
 import { zonedInputToDate } from "@/lib/utils";
 import * as care from "@/server/services/care";
+import * as appointments from "@/server/services/care-appointments";
 
 const refresh = (slug: string, id?: string) => {
   revalidatePath(`/w/${slug}/care`);
@@ -100,5 +101,47 @@ export async function addNoteAction(slug: string, id: string, _: ActionState, fd
     return "Note added.";
   });
   refresh(slug, id);
+  return res;
+}
+
+/* ─────────────── Appointments ─────────────── */
+
+function appointmentFromForm(fd: FormData, timeZone: string) {
+  return {
+    startsAt: whenInput(str(fd, "startsAt"), timeZone) ?? "",
+    durationMinutes: str(fd, "durationMinutes") || 60,
+    mode: (str(fd, "mode") || "in_person") as "in_person",
+    location: str(fd, "location"),
+    counsellorId: str(fd, "counsellorId"),
+  };
+}
+
+export async function bookAppointmentAction(slug: string, caseId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "care.edit");
+    await appointments.scheduleAppointment(ctx, caseId, appointmentFromForm(fd, ctx.org.timezone));
+    return "Appointment booked.";
+  });
+  refresh(slug, caseId);
+  return res;
+}
+
+export async function updateAppointmentAction(slug: string, caseId: string, id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "care.edit");
+    await appointments.updateAppointment(ctx, id, appointmentFromForm(fd, ctx.org.timezone));
+    return "Appointment saved.";
+  });
+  refresh(slug, caseId);
+  return res;
+}
+
+export async function appointmentStatusAction(slug: string, caseId: string, id: string, status: appointments.AppointmentStatus): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "care.edit");
+    await appointments.setAppointmentStatus(ctx, id, status);
+    return { done: "Marked as done.", missed: "Marked as missed.", cancelled: "Appointment cancelled.", scheduled: "Back on the schedule." }[status];
+  });
+  refresh(slug, caseId);
   return res;
 }
