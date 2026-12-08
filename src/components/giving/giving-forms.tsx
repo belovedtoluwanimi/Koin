@@ -25,7 +25,7 @@ function CurrencySelect(props: ComponentProps<"select">) {
 function MethodSelect(props: ComponentProps<"select">) {
   return (
     <Select {...props} name="method" defaultValue={props.defaultValue ?? "transfer"}>
-      {DONATION_METHODS.map((m) => (
+      {DONATION_METHODS.filter((m) => m !== "online").map((m) => (
         <option key={m} value={m}>
           {label(m)}
         </option>

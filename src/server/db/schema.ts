@@ -92,7 +92,7 @@ export const messageStatus = pgEnum("message_status", [
   "failed",
   "not_sent",
 ]);
-export const integrationProvider = pgEnum("integration_provider", ["whatsapp", "email", "sms"]);
+export const integrationProvider = pgEnum("integration_provider", ["whatsapp", "email", "sms", "paystack"]);
 export const integrationStatus = pgEnum("integration_status", ["connected", "disconnected", "error"]);
 export const automationTrigger = pgEnum("automation_trigger", [
   "visitor_created",
@@ -113,7 +113,7 @@ export const taskOutcome = pgEnum("task_outcome", ["reached", "messaged", "visit
 export const jobStatus = pgEnum("job_status", ["pending", "running", "done", "failed"]);
 export const householdRole = pgEnum("household_role", ["head", "spouse", "child", "other"]);
 export const eventRegistrationStatus = pgEnum("event_registration_status", ["registered", "attended", "cancelled"]);
-export const donationMethod = pgEnum("donation_method", ["cash", "transfer", "card", "other"]);
+export const donationMethod = pgEnum("donation_method", ["cash", "transfer", "card", "other", "online"]);
 export const broadcastStatus = pgEnum("broadcast_status", ["draft", "sending", "sent"]);
 
 /* ─────────────────────────── Global tables ─────────────────────────── */
@@ -1445,6 +1445,36 @@ export const donations = pgTable(
   ],
 );
 
+/**
+ * A gift started on the church's public give page and paid through the church's own Paystack.
+ * It becomes a donation once Paystack confirms it (from the return page or the webhook, whichever
+ * comes first; never twice).
+ */
+export const onlineGifts = pgTable(
+  "online_gifts",
+  {
+    id: id(),
+    organizationId: orgId(),
+    reference: text("reference").notNull(),
+    fundId: uuid("fund_id")
+      .notNull()
+      .references(() => funds.id, { onDelete: "restrict" }),
+    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
+    currency: text("currency").notNull().default("NGN"),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    phone: text("phone"),
+    /** "pending" | "paid" | "failed" */
+    status: text("status").notNull().default("pending"),
+    /** Set when the giver matched exactly one person in People. */
+    personId: uuid("person_id").references(() => people.id, { onDelete: "set null" }),
+    donationId: uuid("donation_id").references(() => donations.id, { onDelete: "set null" }),
+    paidAt: ts("paid_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("online_gifts_reference_uq").on(t.reference), index("online_gifts_org_idx").on(t.organizationId, t.createdAt)],
+);
+
 /* ──────────────────────────── Broadcasts ──────────────────────────── */
 
 /** A one-to-many message. Individual deliveries are `messages` rows carrying `broadcast_id`. */
@@ -1601,4 +1631,5 @@ export const TENANT_TABLES = [
   "promo_redemptions",
   "custom_fields",
   "care_appointments",
+  "online_gifts",
 ] as const;

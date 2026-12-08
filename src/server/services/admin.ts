@@ -510,7 +510,7 @@ export async function sendWhatsAppTest(ctx: OrgContext, rawPhone: string) {
   return `+${to}`;
 }
 
-export async function disconnectIntegration(ctx: OrgContext, provider: "whatsapp" | "sms") {
+export async function disconnectIntegration(ctx: OrgContext, provider: "whatsapp" | "sms" | "paystack") {
   ctx.require("integrations.manage");
   await ctx.run(async (tx) => {
     await tx

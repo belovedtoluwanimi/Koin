@@ -222,7 +222,7 @@ function filterWhere(ctx: Ctx, f: DonationFilter): SQL | undefined {
   return and(
     eq(donations.organizationId, ctx.orgId),
     f.fundId && uuid.safeParse(f.fundId).success ? eq(donations.fundId, f.fundId) : undefined,
-    f.method && (METHODS as readonly string[]).includes(f.method) ? eq(donations.method, f.method as (typeof METHODS)[number]) : undefined,
+    f.method && ([...METHODS, "online"] as string[]).includes(f.method) ? eq(donations.method, f.method as (typeof METHODS)[number] | "online") : undefined,
     valid(f.from) ? gte(donations.receivedAt, valid(f.from)!) : undefined,
     valid(f.to) ? lte(donations.receivedAt, valid(f.to)!) : undefined,
     f.personId && uuid.safeParse(f.personId).success ? eq(donations.personId, f.personId) : undefined,

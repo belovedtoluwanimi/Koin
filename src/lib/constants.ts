@@ -123,7 +123,7 @@ export const DEFAULT_FUNDS = ["Tithe", "Offering", "Building", "Welfare", "Missi
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 export const MARITAL_STATUSES = ["single", "married", "engaged", "widowed", "divorced", "separated"] as const;
 export const HOUSEHOLD_ROLES = ["head", "spouse", "child", "other"] as const;
-export const DONATION_METHODS = ["cash", "transfer", "card", "other"] as const;
+export const DONATION_METHODS = ["cash", "transfer", "card", "other", "online"] as const;
 export const REGISTRATION_STATUSES = ["registered", "attended", "cancelled"] as const;
 
 export const DEFAULT_MINISTRIES = [
@@ -250,6 +250,7 @@ export const LABELS: Record<string, string> = {
   // giving
   cash: "Cash",
   transfer: "Bank transfer",
+  online: "Online (Paystack)",
   card: "Card / POS",
 };
 export const label = (key: string | null | undefined) => (key ? (LABELS[key] ?? key) : "");

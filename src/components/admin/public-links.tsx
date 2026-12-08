@@ -4,10 +4,11 @@ import { Card } from "@/components/ui/primitives";
 import { CopyField } from "./kit";
 
 /** Server component: public form links with QR codes rendered on the server. */
-export async function PublicLinks({ baseUrl, slug, enabled }: { baseUrl: string; slug: string; enabled: boolean }) {
+export async function PublicLinks({ baseUrl, slug, enabled, giving = false }: { baseUrl: string; slug: string; enabled: boolean; giving?: boolean }) {
   const links = [
     { key: "connect", title: "Connect card", description: "For visitors on Sunday. Starts their follow-up journey.", url: `${baseUrl}/c/${slug}/connect` },
     { key: "prayer", title: "Prayer request", description: "Anyone can share a request — anonymously if they wish.", url: `${baseUrl}/c/${slug}/prayer` },
+    ...(giving ? [{ key: "give", title: "Give online", description: "Tithes and offerings, paid into your church's own Paystack.", url: `${baseUrl}/c/${slug}/give` }] : []),
   ];
   const withQr = await Promise.all(
     links.map(async (l) => ({

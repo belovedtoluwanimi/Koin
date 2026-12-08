@@ -14,6 +14,7 @@ import { env } from "@/server/env";
 import { listStages } from "@/server/services/followup";
 import { listCustomFields } from "@/server/services/custom-fields";
 import { membershipSettings } from "@/server/services/membership";
+import { publicGiving } from "@/server/services/online-giving";
 import { getOrganizationProfile } from "@/server/services/organizations";
 
 export const metadata: Metadata = { title: "Church settings" };
@@ -79,7 +80,7 @@ export default async function OrganizationPage({ params }: { params: Promise<{ o
           </Button>
         </Section>
         <Section id="forms" title="Public forms & QR codes" description="Print the QR codes on your bulletin or screens. Responses go straight into your follow-up and prayer inboxes.">
-          <PublicLinks baseUrl={env().NEXT_PUBLIC_APP_URL.replace(/\/$/, "")} slug={slug} enabled={settings.publicFormsEnabled} />
+          <PublicLinks baseUrl={env().NEXT_PUBLIC_APP_URL.replace(/\/$/, "")} slug={slug} enabled={settings.publicFormsEnabled} giving={!!(await publicGiving(ctx.orgId))} />
         </Section>
       </div>
 

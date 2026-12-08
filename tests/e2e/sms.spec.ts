@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { db, login } from "./helpers";
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
-const MOCK_PORT = PORT + 898;
+const MOCK_PORT = PORT + 897;
 type Sent = { to: string; from: string; sms: string; channel: string };
 let sent: Sent[] = [];
 let server: Server;

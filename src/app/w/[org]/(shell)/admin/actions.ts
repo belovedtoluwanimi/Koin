@@ -18,6 +18,7 @@ import { updateChurchSecurity } from "@/server/services/security";
 import * as customFields from "@/server/services/custom-fields";
 import * as membership from "@/server/services/membership";
 import * as sms from "@/server/services/sms";
+import { connectGiving } from "@/server/services/online-giving";
 
 const slugOf = (fd: FormData) => str(fd, "slug");
 const refresh = (slug: string, path: string) => revalidatePath(`/w/${slug}${path}`, "layout");
@@ -289,10 +290,11 @@ export async function testWhatsAppAction(_: ActionState, fd: FormData): Promise<
 export async function disconnectAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return act(async () => {
     const ctx = await requireOrg(slugOf(fd), "integrations.manage");
-    const sms = str(fd, "provider") === "sms";
-    await admin.disconnectIntegration(ctx, sms ? "sms" : "whatsapp");
+    const p = str(fd, "provider");
+    const provider = p === "sms" || p === "paystack" ? p : "whatsapp";
+    await admin.disconnectIntegration(ctx, provider);
     refresh(ctx.org.slug, "/admin/integrations");
-    return `${sms ? "SMS" : "WhatsApp"} disconnected. Credentials were deleted.`;
+    return `${{ sms: "SMS", paystack: "Online giving", whatsapp: "WhatsApp" }[provider]} disconnected. Credentials were deleted.`;
   });
 }
 
@@ -378,5 +380,16 @@ export async function churchSecurityAction(_: ActionState, fd: FormData): Promis
     await updateChurchSecurity(ctx, { requireTwoFactor: str(fd, "requireTwoFactor"), idleTimeoutMinutes: str(fd, "idleTimeoutMinutes") });
     refresh(ctx.org.slug, "/admin/security");
     return "Security settings saved.";
+  });
+}
+
+export async function connectGivingAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const ctx = await requireOrg(slugOf(fd), "integrations.manage");
+    const mode = await connectGiving(ctx, { secretKey: str(fd, "secretKey") });
+    refresh(ctx.org.slug, "/admin/integrations");
+    return mode === "test"
+      ? "Paystack connected in test mode. Gifts use Paystack's test cards and no real money moves."
+      : "Paystack connected. Now add the webhook URL below in your Paystack settings.";
   });
 }

@@ -12,6 +12,7 @@ import { publicRegistrationInput, registerPublic } from "@/server/services/event
 import { createVisitor } from "@/server/services/followup";
 import { findPublicOrganization } from "@/server/services/organizations";
 import { phoneSchema } from "@/server/services/people";
+import { startGift } from "@/server/services/online-giving";
 import { createPrayer } from "@/server/services/prayer";
 import * as checkin from "@/server/services/checkin";
 
@@ -224,5 +225,18 @@ export async function checkinFirstTimeAction(_: ActionState, fd: FormData): Prom
       whatsappOptIn: bool(fd, "whatsappOptIn"),
     });
     return { data: r };
+  });
+}
+
+/** Starts an online gift and hands back the church's own Paystack payment page. */
+export async function startGiftAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const org = await findPublicOrganization(str(fd, "slug"));
+    if (!org) throw new NotFoundError("This page isn't available.");
+    const { ip } = await clientInfo();
+    await rateLimit(`give:${org.slug}:${ip}`, 10, 3600);
+    if (str(fd, "website").trim() !== "") throw new ValidationError("Please try again.");
+    const url = await startGift(org, { fundId: str(fd, "fundId"), amount: str(fd, "amount"), name: str(fd, "name"), email: str(fd, "email"), phone: str(fd, "phone") });
+    return { message: "Taking you to Paystack…", data: { url } };
   });
 }

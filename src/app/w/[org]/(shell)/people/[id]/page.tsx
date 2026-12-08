@@ -466,9 +466,14 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
                     : `No gifts recorded in ${giving.year}`
                 }
                 action={
-                  <Link href={`${base}/giving?person=${id}`} className="text-[13px] font-medium text-emerald-700 hover:underline">
-                    All giving
-                  </Link>
+                  <span className="flex gap-3">
+                    <Link href={`${base}/giving/statement?person=${id}&year=${giving.year}`} className="text-[13px] font-medium text-emerald-700 hover:underline">
+                      Statement
+                    </Link>
+                    <Link href={`${base}/giving?person=${id}`} className="text-[13px] font-medium text-emerald-700 hover:underline">
+                      All giving
+                    </Link>
+                  </span>
                 }
               />
               {giving.recent.length > 0 && (

@@ -70,6 +70,11 @@ export default async function GivingPage({ params, searchParams }: { params: Pro
                 </a>
               </Button>
             )}
+            {person && (
+              <Button variant="secondary" asChild>
+                <Link href={`${base}/statement?person=${person.person.id}&year=${today.slice(0, 4)}`}>Giving statement</Link>
+              </Button>
+            )}
             {manage && activeFunds.length > 0 && <OfferingBatchButton slug={org} funds={activeFunds} today={today} />}
             {manage && activeFunds.length > 0 && (
               <RecordGiftButton
