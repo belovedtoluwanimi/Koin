@@ -36,5 +36,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/w/:path*", "/app", "/onboarding", "/account/:path*", "/platform"],
+  matcher: ["/w/:path*", "/app", "/onboarding", "/account/:path*", "/platform", "/networks/:path*"],
 };

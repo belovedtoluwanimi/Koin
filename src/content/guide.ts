@@ -366,6 +366,19 @@ export const GUIDE: GuideGroup[] = [
         ],
       },
       {
+        id: "networks",
+        title: "Branches and networks",
+        who: "Pastors and administrators of churches with branches",
+        intro: "A network groups several churches, such as a church and its branches, so their leaders can see combined numbers in one place. Each church's people and records stay private to that church.",
+        steps: [
+          { title: "Start a network", detail: "Administration → Network → “Start the network”. Your church is its first church, and you become a network admin." },
+          { title: "Add your other churches", detail: "Copy the join link from the network's page and send it to each church's administrator. They open it while signed in, see exactly what the network can see, and choose “Join”. A church can only be in one network." },
+          { title: "What the network sees", detail: "For each church and in total, this month: people, new people, first-timers, Sunday attendance, how many are in a group, open care cases, new prayer requests and giving. Never names, contact details, notes or prayer requests. “Download (CSV)” saves the table." },
+          { title: "Find it again", detail: "Network admins see their networks in the church switcher at the top left. Add other admins on the network's page: they must already be on the team of one of its churches." },
+          { title: "Leaving", detail: "A church's administrator can leave in Administration → Network at any time, and a network admin can remove a church. The network stops seeing its numbers straight away. If the link gets shared too widely, “Make a new link” stops the old one working." },
+        ],
+      },
+      {
         id: "messages",
         title: "Messages and WhatsApp",
         who: "Anyone who sends messages",

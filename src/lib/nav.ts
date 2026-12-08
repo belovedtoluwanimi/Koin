@@ -30,6 +30,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: "/admin/team", label: "Team", icon: "team", any: ["users.manage"] },
   { href: "/admin/roles", label: "Roles & Permissions", icon: "shield", any: ["roles.manage", "permissions.manage"] },
   { href: "/admin/organization", label: "Church settings", icon: "building", any: ["organization.manage"] },
+  { href: "/admin/network", label: "Network", icon: "network", any: ["organization.manage"] },
   { href: "/admin/automations", label: "Automations", icon: "workflow", any: ["automations.manage"] },
   { href: "/admin/integrations", label: "Integrations", icon: "plug", any: ["integrations.manage"] },
   { href: "/admin/billing", label: "Billing", icon: "card", any: ["billing.manage"] },

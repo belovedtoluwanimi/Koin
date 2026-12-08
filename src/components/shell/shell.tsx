@@ -2,7 +2,7 @@
 import { Toaster } from "@/components/ui/toast";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 import { Dialog as RDialog } from "radix-ui";
-import { Bell, BookOpen, Check, ChevronsUpDown, LockKeyhole, LogOut, Plus, Settings, UserRound, X } from "lucide-react";
+import { Bell, BookOpen, Check, ChevronsUpDown, LockKeyhole, LogOut, Network, Plus, Settings, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { startTransition, useState, type ReactNode } from "react";
 import { signOutAction } from "@/app/(auth)/actions";
@@ -27,7 +27,9 @@ function OrgBadge({ org, className }: { org: Org; className?: string }) {
   );
 }
 
-function WorkspaceSwitcher({ current, orgs }: { current: Org; orgs: Org[] }) {
+type NetworkLink = { slug: string; name: string };
+
+function WorkspaceSwitcher({ current, orgs, networks = [] }: { current: Org; orgs: Org[]; networks?: NetworkLink[] }) {
   return (
     <Menu>
       <MenuTrigger className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-sand-200/50">
@@ -49,6 +51,20 @@ function WorkspaceSwitcher({ current, orgs }: { current: Org; orgs: Org[] }) {
             </Link>
           </MenuItem>
         ))}
+        {networks.length > 0 && (
+          <>
+            <MenuSeparator />
+            <MenuLabel>Your networks</MenuLabel>
+            {networks.map((n) => (
+              <MenuItem key={n.slug} asChild>
+                <Link href={`/networks/${n.slug}`}>
+                  <Network />
+                  <span className="flex-1 truncate">{n.name}</span>
+                </Link>
+              </MenuItem>
+            ))}
+          </>
+        )}
         <MenuSeparator />
         <MenuItem asChild>
           <Link href="/onboarding">
@@ -125,7 +141,7 @@ function Bell_({ unread }: { unread: number }) {
   );
 }
 
-export function Shell({ org, orgs, unread, banner, children }: { org: Org; orgs: Org[]; unread: number; banner?: ReactNode; children: ReactNode }) {
+export function Shell({ org, orgs, networks, unread, banner, children }: { org: Org; orgs: Org[]; networks?: NetworkLink[]; unread: number; banner?: ReactNode; children: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
 
   return (
@@ -136,7 +152,7 @@ export function Shell({ org, orgs, unread, banner, children }: { org: Org; orgs:
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[260px] flex-col border-r border-sand-200 bg-sand-100/60 lg:flex print:hidden">
         <div className="p-3">
-          <WorkspaceSwitcher current={org} orgs={orgs} />
+          <WorkspaceSwitcher current={org} orgs={orgs} networks={networks} />
         </div>
         <div className="flex-1 overflow-y-auto px-3 pt-2 pb-4 scrollbar-none">
           <SidebarNav />
@@ -158,7 +174,7 @@ export function Shell({ org, orgs, unread, banner, children }: { org: Org; orgs:
             <RDialog.Description className="sr-only">All sections of your workspace</RDialog.Description>
             <div className="flex items-center gap-2 p-3">
               <div className="flex-1">
-                <WorkspaceSwitcher current={org} orgs={orgs} />
+                <WorkspaceSwitcher current={org} orgs={orgs} networks={networks} />
               </div>
               <RDialog.Close className="grid size-10 place-items-center rounded-md text-sand-500" aria-label="Close navigation">
                 <X className="size-5" />

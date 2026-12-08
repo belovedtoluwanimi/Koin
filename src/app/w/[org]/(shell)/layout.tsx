@@ -6,6 +6,7 @@ import { WorkspaceProvider } from "@/components/shell/workspace-context";
 import { fileUrl } from "@/lib/files";
 import { listMyOrganizations, requireOrgPage } from "@/server/authz/context";
 import { unreadAnnouncements } from "@/server/services/announcements";
+import { myNetworks } from "@/server/services/networks";
 import { unreadCount } from "@/server/services/notifications";
 import { unreadPlatformAnnouncements } from "@/server/services/platform-announcements";
 import Link from "next/link";
@@ -15,7 +16,7 @@ export default async function WorkspaceLayout({ children, params }: { children: 
   const { org: slug } = await params;
   const ctx = await requireOrgPage(slug);
   if (!ctx.org.onboarded && ctx.can("organization.manage")) redirect(`/w/${slug}/setup`);
-  const [orgs, unread, news, koin] = await Promise.all([listMyOrganizations(ctx.user.id), unreadCount(ctx), unreadAnnouncements(ctx), unreadPlatformAnnouncements(ctx)]);
+  const [orgs, unread, news, koin, networks] = await Promise.all([listMyOrganizations(ctx.user.id), unreadCount(ctx), unreadAnnouncements(ctx), unreadPlatformAnnouncements(ctx), myNetworks(ctx.user.id)]);
   const toOrg = (o: { slug: string; name: string; logoFileId: string | null }) => ({ slug: o.slug, name: o.name, logoUrl: fileUrl(o.logoFileId) });
 
   return (
@@ -25,6 +26,7 @@ export default async function WorkspaceLayout({ children, params }: { children: 
       <Shell
         org={toOrg(ctx.org)}
         orgs={orgs.map(toOrg)}
+        networks={networks}
         unread={unread}
         banner={
           ctx.org.demo || ctx.user.isDemo ? (

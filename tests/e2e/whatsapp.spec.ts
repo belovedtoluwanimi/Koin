@@ -83,7 +83,10 @@ test("WhatsApp Business: connect, test, send automatically with template fallbac
   sent = [];
   await signIn(page, "admin@gracecity.demo");
   await page.goto("/w/grace-city/admin/integrations");
+  // Wait for the page (it streams in) before checking whether an earlier run left WhatsApp connected.
   const disconnect = page.getByRole("button", { name: "Disconnect", exact: true });
+  const connect = page.getByRole("button", { name: "Verify & connect", exact: true });
+  await expect(disconnect.or(connect).first()).toBeVisible();
   if (await disconnect.isVisible()) {
     await disconnect.click();
     await page.getByRole("button", { name: "Disconnect" }).last().click();

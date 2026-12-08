@@ -248,7 +248,41 @@ export const organizations = pgTable("organizations", {
   deletionReminderSentAt: ts("deletion_reminder_sent_at"),
   /** The public demo church (/demo): read-only for everyone, rebuilt every night. */
   isDemo: boolean("is_demo").notNull().default(false),
+  /** The network (group of branches) this church belongs to. Its admins see combined counts only. */
+  networkId: uuid("network_id").references(() => networks.id, { onDelete: "set null" }),
+  networkJoinedAt: ts("network_joined_at"),
 });
+
+/**
+ * A network: several churches (branches) under one leadership. Global, not tenant data: it holds no
+ * personal information. Its admins see combined counts for its churches; each church's own data stays
+ * behind that church's row-level security, and a church joins only when its own administrator agrees.
+ */
+export const networks = pgTable("networks", {
+  id: id(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  /** The link a church's administrator opens to join. Changing it stops old links working. */
+  joinToken: text("join_token").notNull().unique(),
+  createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const networkAdmins = pgTable(
+  "network_admins",
+  {
+    networkId: uuid("network_id")
+      .notNull()
+      .references(() => networks.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    addedById: uuid("added_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.networkId, t.userId] })],
+);
 
 /* ─────────────────────── Tenant: access control ─────────────────────── */
 
