@@ -7,6 +7,8 @@ import Link from "next/link";
 import { startTransition, useState, type ReactNode } from "react";
 import { signOutAction } from "@/app/(auth)/actions";
 import { KoinLogo, KoinMark } from "@/components/brand/logo";
+import { LanguagePicker } from "@/components/language-picker";
+import { useT } from "@/i18n/client";
 import { Avatar } from "@/components/ui/primitives";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/overlay";
 import { cn } from "@/lib/utils";
@@ -30,18 +32,19 @@ function OrgBadge({ org, className }: { org: Org; className?: string }) {
 type NetworkLink = { slug: string; name: string };
 
 function WorkspaceSwitcher({ current, orgs, networks = [] }: { current: Org; orgs: Org[]; networks?: NetworkLink[] }) {
+  const t = useT();
   return (
     <Menu>
       <MenuTrigger className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-sand-200/50">
         <OrgBadge org={current} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold text-ink">{current.name}</span>
-          <span className="block text-[11px] text-sand-500">KOIN workspace</span>
+          <span className="block text-[11px] text-sand-500">{t("shell.workspace")}</span>
         </span>
         <ChevronsUpDown className="size-4 text-sand-400" />
       </MenuTrigger>
       <MenuContent align="start" className="w-64">
-        <MenuLabel>Your churches</MenuLabel>
+        <MenuLabel>{t("shell.yourChurches")}</MenuLabel>
         {orgs.map((o) => (
           <MenuItem key={o.slug} asChild>
             <Link href={`/w/${o.slug}`}>
@@ -54,7 +57,7 @@ function WorkspaceSwitcher({ current, orgs, networks = [] }: { current: Org; org
         {networks.length > 0 && (
           <>
             <MenuSeparator />
-            <MenuLabel>Your networks</MenuLabel>
+            <MenuLabel>{t("shell.yourNetworks")}</MenuLabel>
             {networks.map((n) => (
               <MenuItem key={n.slug} asChild>
                 <Link href={`/networks/${n.slug}`}>
@@ -68,7 +71,7 @@ function WorkspaceSwitcher({ current, orgs, networks = [] }: { current: Org; org
         <MenuSeparator />
         <MenuItem asChild>
           <Link href="/onboarding">
-            <Plus /> Create another church
+            <Plus /> {t("shell.createChurch")}
           </Link>
         </MenuItem>
       </MenuContent>
@@ -77,12 +80,13 @@ function WorkspaceSwitcher({ current, orgs, networks = [] }: { current: Org; org
 }
 
 function UserMenu({ compact }: { compact?: boolean }) {
+  const t = useT();
   const ws = useWorkspace();
   return (
     <Menu>
       <MenuTrigger
         className={cn("flex items-center gap-2.5 rounded-lg text-left transition-colors hover:bg-sand-200/50", compact ? "p-1" : "w-full p-1.5")}
-        aria-label="Account menu"
+        aria-label={t("shell.accountMenu")}
       >
         <Avatar name={ws.userName} size="sm" />
         {!compact && <span className="min-w-0 flex-1 truncate text-sm font-medium text-sand-800">{ws.userName}</span>}
@@ -90,33 +94,38 @@ function UserMenu({ compact }: { compact?: boolean }) {
       <MenuContent align={compact ? "end" : "start"} className="w-56">
         <MenuItem asChild>
           <Link href={ws.href("/account")}>
-            <UserRound /> Your account
+            <UserRound /> {t("shell.account")}
           </Link>
         </MenuItem>
         <MenuItem asChild>
           <Link href={ws.href("/account#notifications")}>
-            <Settings /> Notification settings
+            <Settings /> {t("shell.notificationSettings")}
           </Link>
         </MenuItem>
         <MenuItem asChild>
           <Link href="/account/security">
-            <LockKeyhole /> Security
+            <LockKeyhole /> {t("shell.security")}
           </Link>
         </MenuItem>
         <MenuItem asChild>
           <a href="/guide" target="_blank" rel="noopener">
-            <BookOpen /> Help &amp; guide
+            <BookOpen /> {t("shell.help")}
           </a>
         </MenuItem>
         <MenuSeparator />
         <div className="px-1.5 py-1">
-          <p className="px-1 pb-1.5 text-xs font-medium text-sand-500">Appearance</p>
+          <p className="px-1 pb-1.5 text-xs font-medium text-sand-500">{t("theme.appearance")}</p>
           <ThemeSwitcher compact className="w-full" />
+        </div>
+        {/* Keys typed in the select shouldn't drive the menu's type-ahead. */}
+        <div className="px-1.5 py-1" onKeyDown={(e) => e.stopPropagation()}>
+          <p className="px-1 pb-1 text-xs font-medium text-sand-500">{t("lang.label")}</p>
+          <LanguagePicker className="px-1" />
         </div>
         <MenuSeparator />
         {/* Called directly: a <form> inside the menu unmounts before it can submit. */}
         <MenuItem onSelect={() => startTransition(() => signOutAction())}>
-          <LogOut /> Sign out
+          <LogOut /> {t("common.signOut")}
         </MenuItem>
       </MenuContent>
     </Menu>
@@ -124,11 +133,12 @@ function UserMenu({ compact }: { compact?: boolean }) {
 }
 
 function Bell_({ unread }: { unread: number }) {
+  const t = useT();
   const ws = useWorkspace();
   return (
     <Link
       href={ws.href("/notifications")}
-      aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+      aria-label={unread ? t("shell.notificationsUnread", { count: unread }) : t("shell.notifications")}
       className="relative grid size-10 place-items-center rounded-md text-sand-600 hover:bg-sand-100 hover:text-ink"
     >
       <Bell className="size-5" strokeWidth={1.8} />
@@ -142,12 +152,13 @@ function Bell_({ unread }: { unread: number }) {
 }
 
 export function Shell({ org, orgs, networks, unread, banner, children }: { org: Org; orgs: Org[]; networks?: NetworkLink[]; unread: number; banner?: ReactNode; children: ReactNode }) {
+  const t = useT();
   const [drawer, setDrawer] = useState(false);
 
   return (
     <div className="min-h-dvh bg-sand-50">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-md focus:bg-ink focus:px-3 focus:py-2 focus:text-ivory">
-        Skip to content
+        {t("shell.skip")}
       </a>
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[260px] flex-col border-r border-sand-200 bg-sand-100/60 lg:flex print:hidden">
@@ -160,7 +171,7 @@ export function Shell({ org, orgs, networks, unread, banner, children }: { org: 
         <div className="border-t border-sand-200 p-3">
           <UserMenu />
           <p className="mt-3 flex items-center gap-1.5 px-1.5 text-[11px] text-sand-400">
-            <KoinMark className="size-3" /> KOIN · Church connection
+            <KoinMark className="size-3" /> {t("shell.tagline")}
           </p>
         </div>
       </aside>
@@ -170,13 +181,13 @@ export function Shell({ org, orgs, networks, unread, banner, children }: { org: 
         <RDialog.Portal>
           <RDialog.Overlay className="fixed inset-0 z-50 bg-ink/30 data-[state=open]:animate-fade-in lg:hidden" />
           <RDialog.Content className="fixed inset-y-0 left-0 z-50 flex w-[86vw] max-w-[320px] flex-col bg-sand-50 shadow-pop data-[state=open]:animate-fade-in lg:hidden">
-            <RDialog.Title className="sr-only">Navigation</RDialog.Title>
-            <RDialog.Description className="sr-only">All sections of your workspace</RDialog.Description>
+            <RDialog.Title className="sr-only">{t("shell.navigation")}</RDialog.Title>
+            <RDialog.Description className="sr-only">{t("shell.navigationDesc")}</RDialog.Description>
             <div className="flex items-center gap-2 p-3">
               <div className="flex-1">
                 <WorkspaceSwitcher current={org} orgs={orgs} networks={networks} />
               </div>
-              <RDialog.Close className="grid size-10 place-items-center rounded-md text-sand-500" aria-label="Close navigation">
+              <RDialog.Close className="grid size-10 place-items-center rounded-md text-sand-500" aria-label={t("shell.closeNav")}>
                 <X className="size-5" />
               </RDialog.Close>
             </div>

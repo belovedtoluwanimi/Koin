@@ -23,7 +23,7 @@ export const PERSONAS = {
     name: "Pastor David Okonkwo",
     short: "Pastor David",
     role: "Senior pastor",
-    sees: "The whole church at a glance: who's new, who's drifting, prayer and care, giving and reports.",
+    sees: "The whole church at a glance: who's new, who's drifting, prayer and care, and reports.",
   },
   followup: {
     email: `ada@${DOMAIN}`,

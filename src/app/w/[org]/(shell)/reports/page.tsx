@@ -4,7 +4,6 @@ import { AccessDenied } from "@/components/app/access-denied";
 import { FilterTabs } from "@/components/app/filters";
 import { Input, SubmitButton } from "@/components/ui/form";
 import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui/primitives";
-import { formatMoney } from "@/lib/money";
 import { REPORT_PRESETS, RETURN_RATE_DEFINITION } from "@/lib/report-period";
 import { cn, formatDate } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
@@ -65,7 +64,6 @@ function Bars({ data, label }: { data: Trend; label: string }) {
 function cell(v: Cell, kind?: Column["kind"]) {
   if (v === null || v === undefined || v === "") return kind ? "—" : "";
   if (kind === "percent") return `${v}%`;
-  if (kind === "money") return formatMoney(Math.round(Number(v) * 100), "NGN");
   return typeof v === "number" ? v.toLocaleString() : v;
 }
 

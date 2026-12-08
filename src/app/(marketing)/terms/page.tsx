@@ -40,7 +40,7 @@ export default function TermsPage() {
         {
           title: "The service",
           body: [
-            "KOIN is church connection software: a people directory, visitor follow-up, pastoral care, prayer, discipleship, groups, attendance, events, giving records and messaging by WhatsApp and email.",
+            "KOIN is church connection software: a people directory, visitor follow-up, pastoral care, prayer, discipleship, groups, attendance, events, serving rotas and messaging by WhatsApp and email.",
             "We may improve, change or retire features. If we remove something your church relies on, we will tell you in advance where we reasonably can.",
           ],
         },

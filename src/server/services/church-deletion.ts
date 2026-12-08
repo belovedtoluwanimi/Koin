@@ -6,7 +6,6 @@ import { verifyPassword } from "@/server/auth/crypto";
 import type { OrgContext } from "@/server/authz/context";
 import { runAsSystem, type Tx } from "@/server/db";
 import {
-  donations,
   files,
   groups,
   organizationMemberships,
@@ -22,6 +21,7 @@ import {
 import { appUrl, sendEmail } from "@/server/email";
 import { ForbiddenError, ValidationError } from "@/server/errors";
 import { audit } from "./audit";
+import { deleteStoredFiles } from "./files";
 
 /**
  * Deleting a church, the way most services do it:
@@ -66,7 +66,6 @@ export async function deletionSummary(ctx: OrgContext) {
       people: await n(tx.select({ n: count() }).from(people).where(and(eq(people.organizationId, org), isNull(people.deletedAt)))),
       team: await n(tx.select({ n: count() }).from(organizationMemberships).where(and(eq(organizationMemberships.organizationId, org), eq(organizationMemberships.status, "active")))),
       groups: await n(tx.select({ n: count() }).from(groups).where(and(eq(groups.organizationId, org), isNull(groups.deletedAt)))),
-      donations: await n(tx.select({ n: count() }).from(donations).where(eq(donations.organizationId, org))),
       files: await n(tx.select({ n: count() }).from(files).where(eq(files.organizationId, org))),
       payments: await n(tx.select({ n: count() }).from(payments).where(and(eq(payments.organizationId, org), eq(payments.status, "success")))),
       /** When it would be erased if the owner asked today. */
@@ -147,7 +146,7 @@ export async function requestDeletion(ctx: OrgContext, raw: unknown) {
   await mailAll(
     team,
     `${ctx.org.name} will be deleted on ${formatDate(scheduledFor)}`,
-    `${ctx.user.name} has asked for ${ctx.org.name}'s KOIN workspace to be deleted.\n\nThe workspace is now closed. On ${formatDate(scheduledFor)} all of its information (people, follow-up, care, prayer, groups, attendance, giving, messages and files) will be permanently erased.\n\nChanged your mind? The church's owner can cancel the deletion until then, and everything will be just as it was:\n${appUrl(`/w/${ctx.org.slug}/deleting`)}\n\nAny paid plan has stopped renewing and the saved card has been removed.`,
+    `${ctx.user.name} has asked for ${ctx.org.name}'s KOIN workspace to be deleted.\n\nThe workspace is now closed. On ${formatDate(scheduledFor)} all of its information (people, follow-up, care, prayer, groups, attendance, messages and files) will be permanently erased.\n\nChanged your mind? The church's owner can cancel the deletion until then, and everything will be just as it was:\n${appUrl(`/w/${ctx.org.slug}/deleting`)}\n\nAny paid plan has stopped renewing and the saved card has been removed.`,
   );
   return scheduledFor;
 }
@@ -178,6 +177,8 @@ export async function cancelDeletion(ctx: OrgContext) {
  * emptied in passes so references between them never block the delete.
  */
 async function eraseChurch(orgId: string) {
+  // Pictures in file storage go too (the rows that point at them are erased below).
+  const stored = await runAsSystem((tx) => tx.select({ key: files.storageKey }).from(files).where(eq(files.organizationId, orgId)));
   await runAsSystem(async (tx) => {
     const keep = new Set<string>(["payments"]);
     let left = TENANT_TABLES.filter((t) => !keep.has(t)).reverse();
@@ -215,6 +216,7 @@ async function eraseChurch(orgId: string) {
       })
       .where(eq(organizations.id, orgId));
   });
+  await deleteStoredFiles(stored.map((f) => f.key));
 }
 
 /** Daily: reminds owners 3 days before, and erases churches whose date has come. Safe to repeat. */

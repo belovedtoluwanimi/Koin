@@ -3,7 +3,6 @@ import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-
 import { z } from "zod";
 import { WEEKDAYS } from "@/lib/constants";
 import { addDays, lastWeekday } from "@/lib/dates";
-import { parseAmount } from "@/lib/money";
 import { systemCtx, type Ctx } from "@/server/authz/context";
 import type { Tx } from "@/server/db";
 import {
@@ -19,7 +18,7 @@ import {
   users,
   type ReportVisitor,
 } from "@/server/db/schema";
-import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
+import { ForbiddenError, ValidationError } from "@/server/errors";
 import { churchCalendar } from "./calendar";
 import { createVisitor } from "./followup";
 import { canLead, groupVisibility, loadGroup, oversees, writeGroupAttendance } from "./groups";
@@ -80,8 +79,6 @@ export async function getReportForm(ctx: Ctx, groupId: string, date?: string | n
       members,
       present: presentRows.map((p) => p.personId),
       report: report ?? null,
-      // Giving in KOIN is recorded in naira for now.
-      currency: "NGN",
     };
   });
 }
@@ -94,7 +91,6 @@ export const reportInput = z.object({
   visitors: z.array(visitorRow).max(20).default([]),
   testimonies: z.string().trim().max(4000).nullish(),
   prayerPoints: z.string().trim().max(4000).nullish(),
-  offering: z.string().trim().max(30).nullish(),
   notes: z.string().trim().max(4000).nullish(),
   needsAttention: z.string().trim().max(2000).nullish(),
 });
@@ -112,12 +108,6 @@ export async function submitGroupReport(ctx: Ctx, groupId: string, raw: z.input<
     const { today } = await churchCalendar(tx, ctx.orgId);
     if (input.meetingDate > today) throw new ValidationError("The meeting date can't be in the future.", { meetingDate: ["Not in the future"] });
     if (input.meetingDate < addDays(today, -60)) throw new ValidationError("Reports can be sent for meetings in the last 60 days.", { meetingDate: ["Within 60 days"] });
-    let offeringMinor: number | null = null;
-    if (input.met && input.offering) {
-      offeringMinor = parseAmount(input.offering);
-      if (offeringMinor === null) throw new ValidationError("Enter the offering as a number, e.g. 15000.", { offering: ["A number"] });
-    }
-
     const present = input.met ? await writeGroupAttendance(ctx, tx, g, input.meetingDate, input.presentIds) : await writeGroupAttendance(ctx, tx, g, input.meetingDate, []);
 
     const [existing] = await tx.select().from(groupReports).where(and(eq(groupReports.groupId, g.id), eq(groupReports.meetingDate, input.meetingDate)));
@@ -148,18 +138,13 @@ export async function submitGroupReport(ctx: Ctx, groupId: string, raw: z.input<
       visitors,
       testimonies: input.met ? input.testimonies || null : null,
       prayerPoints: input.prayerPoints || null,
-      offeringMinor,
       notes: input.notes || null,
       needsAttention: input.needsAttention || null,
       submittedById: ctx.userId,
       submittedAt: new Date(),
     };
     const [report] = existing
-      ? await tx
-          .update(groupReports)
-          .set({ ...values, ...(offeringMinor !== existing.offeringMinor ? { offeringConfirmedAt: null, offeringConfirmedById: null } : {}) })
-          .where(eq(groupReports.id, existing.id))
-          .returning()
+      ? await tx.update(groupReports).set(values).where(eq(groupReports.id, existing.id)).returning()
       : await tx.insert(groupReports).values({ organizationId: ctx.orgId, groupId: g.id, meetingDate: input.meetingDate, ...values }).returning();
 
     if (input.needsAttention && input.needsAttention !== existing?.needsAttention) {
@@ -220,7 +205,6 @@ export async function weeklyReportStatus(ctx: Ctx, weeksAgo = 0, kind?: string) 
       reported: items.filter((i) => i.status === "reported" || i.status === "did_not_meet").length,
       present: items.reduce((a, i) => a + (i.report?.present ?? 0), 0),
       visitors: items.reduce((a, i) => a + (i.report?.visitors.length ?? 0), 0),
-      offeringMinor: items.reduce((a, i) => a + (i.report?.offeringMinor ?? 0), 0),
     };
     return { start, end, today, items, totals };
   });
@@ -287,18 +271,6 @@ export async function sendReportReminders(ctx: Ctx) {
       });
     }
     return due.length;
-  });
-}
-
-/** Finance confirms the offering a leader reported. */
-export async function confirmOffering(ctx: Ctx, reportId: string) {
-  ctx.require("giving.manage");
-  if (!z.uuid().safeParse(reportId).success) throw new NotFoundError("We couldn't find that report.");
-  await ctx.run(async (tx) => {
-    const [r] = await tx.select().from(groupReports).where(and(eq(groupReports.id, reportId), eq(groupReports.organizationId, ctx.orgId)));
-    if (!r) throw new NotFoundError("We couldn't find that report.");
-    if (!r.offeringMinor) throw new ValidationError("This report has no offering to confirm.");
-    await tx.update(groupReports).set({ offeringConfirmedAt: new Date(), offeringConfirmedById: ctx.userId }).where(eq(groupReports.id, r.id));
   });
 }
 

@@ -47,7 +47,7 @@ describe("discipleship classes", () => {
     expect(await classes.setClassPresence(C.owner, id, ada.id, true)).toBe(1);
     expect(await classes.setClassPresence(C.owner, id, ada.id, true)).toBe(1);
     await expect(classes.setClassPresence(C.owner, id, outsider.id, true)).rejects.toBeInstanceOf(ValidationError);
-    const viewer = await C.member("finance", "Finance Person");
+    const viewer = await C.member("followup_team", "Follow-Up Volunteer");
     await expect(classes.setClassPresence(viewer, id, ben.id, true)).rejects.toBeInstanceOf(ForbiddenError);
 
     const [row] = await runInTenant(C.orgId, null, (tx) => tx.select().from(attendance).where(eq(attendance.sessionId, id)));

@@ -2,7 +2,6 @@
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import {
-  connectGivingAction,
   connectSmsAction,
   connectWhatsAppAction,
   disconnectAction,
@@ -165,32 +164,6 @@ export function DisconnectSms({ slug }: { slug: string }) {
       triggerVariant="danger"
       title="Disconnect SMS?"
       description="Your Termii API key will be deleted, and KOIN stops sending SMS. Messages already sent stay in each person's history."
-      confirmLabel="Disconnect"
-    />
-  );
-}
-
-/* ─────────────── Online giving (the church's own Paystack) ─────────────── */
-
-export function GivingConnectForm({ slug, connected }: { slug: string; connected: boolean }) {
-  return (
-    <ActionForm action={connectGivingAction} values={{ slug }} submit={connected ? "Replace secret key" : "Verify & connect Paystack"}>
-      <Field label="Paystack secret key" hint="Paystack dashboard → Settings → API Keys & Webhooks. Use sk_test_… to try it out first. Stored encrypted; never shown again.">
-        {(p) => <Input {...p} name="secretKey" type="password" required autoComplete="off" placeholder="sk_live_…" />}
-      </Field>
-    </ActionForm>
-  );
-}
-
-export function DisconnectGiving({ slug }: { slug: string }) {
-  return (
-    <ConfirmAction
-      action={disconnectAction}
-      values={{ slug, provider: "paystack" }}
-      trigger="Disconnect Paystack"
-      triggerVariant="danger"
-      title="Turn off online giving?"
-      description="Your Paystack secret key will be deleted and the give page stops taking gifts. Gifts already recorded stay in Giving."
       confirmLabel="Disconnect"
     />
   );

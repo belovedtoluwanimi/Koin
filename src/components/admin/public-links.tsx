@@ -4,12 +4,11 @@ import { Card } from "@/components/ui/primitives";
 import { CopyField } from "./kit";
 
 /** Server component: public form links with QR codes rendered on the server. */
-export async function PublicLinks({ baseUrl, slug, enabled, giving = false, memberApp = false }: { baseUrl: string; slug: string; enabled: boolean; giving?: boolean; memberApp?: boolean }) {
+export async function PublicLinks({ baseUrl, slug, enabled, memberApp = false }: { baseUrl: string; slug: string; enabled: boolean; memberApp?: boolean }) {
   const links = [
     { key: "connect", title: "Connect card", description: "For visitors on Sunday. Starts their follow-up journey.", url: `${baseUrl}/c/${slug}/connect` },
     { key: "prayer", title: "Prayer request", description: "Anyone can share a request — anonymously if they wish.", url: `${baseUrl}/c/${slug}/prayer` },
-    ...(memberApp ? [{ key: "members", title: "Member app", description: "Members sign in with a code to see news, events, their groups, prayer and giving.", url: `${baseUrl}/m/${slug}` }] : []),
-    ...(giving ? [{ key: "give", title: "Give online", description: "Tithes and offerings, paid into your church's own Paystack.", url: `${baseUrl}/c/${slug}/give` }] : []),
+    ...(memberApp ? [{ key: "members", title: "Member app", description: "Members sign in with a code to see news, events, their groups and prayer.", url: `${baseUrl}/m/${slug}` }] : []),
   ];
   const withQr = await Promise.all(
     links.map(async (l) => ({

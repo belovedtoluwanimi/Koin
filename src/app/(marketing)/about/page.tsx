@@ -99,7 +99,7 @@ export default function AboutPage() {
               ["Pastors", "See who needs you next, and the care, prayer and growth of the whole church at a glance.", "prayer", "A woman praying", "center"],
               ["Follow-up teams", "Know exactly whom to call this week, and what was said last time.", "welcome", "Two women smiling as they greet each other", "center"],
               ["Group leaders", "Take attendance, see your members and notice when someone drifts.", "bible-study", "People doing a Bible study together", "center"],
-              ["Administrators", "One calm, secure place for people, groups, events and giving records.", "women-gathering", "Women in vibrant African attire gathered together", "center 30%"],
+              ["Administrators", "One calm, secure place for people, groups, events and attendance.", "women-gathering", "Women in vibrant African attire gathered together", "center 30%"],
             ] as const
           ).map(([t, b, photo, alt, pos]) => (
             <li key={t}>

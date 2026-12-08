@@ -1,27 +1,43 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LanguagePicker } from "@/components/language-picker";
 import { PageTitle, Section, Tile } from "@/components/member/bits";
 import { ProfileChangeForm, SignOut } from "@/components/member/forms";
 import { memberProfile, EDITABLE } from "@/server/member/data";
+import { getT } from "@/i18n/server";
+import type { MessageKey } from "@/i18n/messages/en";
+import { memberChurch } from "@/server/member/auth";
 import { requireMember } from "@/server/member/page";
 
-export const metadata: Metadata = { title: "Me" };
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const c = await memberChurch((await params).slug);
+  return { title: (await getT(c?.language))("member.nav.me") };
+}
+
+const FIELD_LABELS: Record<keyof typeof EDITABLE, MessageKey> = {
+  preferredName: "member.me.preferredName",
+  phone: "form.phone",
+  email: "form.email",
+  address: "form.address",
+  city: "form.city",
+  householdAddress: "member.me.householdAddress",
+};
 
 export default async function MemberMePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const m = await requireMember(slug);
-  const { person, memberNumber, household, pending } = await memberProfile(m);
+  const [{ person, memberNumber, household, pending }, t] = await Promise.all([memberProfile(m), getT(m.church.language)]);
   const rows: [string, string | null][] = [
-    ["Name", `${person.firstName} ${person.lastName ?? ""}`.trim()],
-    ["Preferred name", person.preferredName],
-    ["Phone", person.phone],
-    ["Email", person.email],
-    ["Address", person.address],
-    ["City", person.city],
+    [t("member.me.name"), `${person.firstName} ${person.lastName ?? ""}`.trim()],
+    [t("member.me.preferredName"), person.preferredName],
+    [t("form.phone"), person.phone],
+    [t("form.email"), person.email],
+    [t("form.address"), person.address],
+    [t("form.city"), person.city],
   ];
+  const fieldLabel = (f: string) => (f in FIELD_LABELS ? t(FIELD_LABELS[f as keyof typeof EDITABLE]) : f);
   return (
     <>
-      <PageTitle>Me</PageTitle>
+      <PageTitle>{t("member.nav.me")}</PageTitle>
       <Tile>
         <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-2 text-[15px]">
           {rows.map(([k, v]) => (
@@ -32,7 +48,7 @@ export default async function MemberMePage({ params }: { params: Promise<{ slug:
           ))}
           {memberNumber && (
             <div className="contents">
-              <dt className="text-sand-500">Member no.</dt>
+              <dt className="text-sand-500">{t("member.me.memberNo")}</dt>
               <dd className="tabular">{memberNumber}</dd>
             </div>
           )}
@@ -40,15 +56,15 @@ export default async function MemberMePage({ params }: { params: Promise<{ slug:
       </Tile>
       {pending && (
         <p className="mt-3 rounded-md bg-info-soft px-4 py-3 text-[14px] text-info" data-testid="pending-changes">
-          Waiting for the church office to check:{" "}
-          {pending.changes.map((c) => `${EDITABLE[c.field as keyof typeof EDITABLE] ?? c.field} → ${c.to ?? "(blank)"}`).join("; ")}
+          {t("member.me.pending")}{" "}
+          {pending.changes.map((c) => `${fieldLabel(c.field)} → ${c.to ?? t("member.me.blank")}`).join("; ")}
         </p>
       )}
       <div className="mt-4">
         <ProfileChangeForm slug={slug} person={person} householdAddress={household ? household.address : undefined} />
       </div>
 
-      <Section title="My household">
+      <Section title={t("member.me.household")}>
         {household ? (
           <Tile>
             <p className="font-semibold">{household.name}</p>
@@ -62,14 +78,12 @@ export default async function MemberMePage({ params }: { params: Promise<{ slug:
             </ul>
           </Tile>
         ) : (
-          <p className="text-[15px] text-sand-500">Your household isn&apos;t set up yet. Tell the church office who lives with you, using “Anything else?” above.</p>
+          <p className="text-[15px] text-sand-500">{t("member.me.noHousehold")}</p>
         )}
       </Section>
 
-      <Section title="My giving">
-        <Link href={`/m/${slug}/giving`} className="text-[15px] font-medium text-emerald-700 hover:underline">
-          See what I&apos;ve given and download a statement
-        </Link>
+      <Section title={t("lang.label")}>
+        <LanguagePicker className="text-[15px]" />
       </Section>
 
       <div className="mt-10">

@@ -111,13 +111,14 @@ describe("duplicates and merge", () => {
         { organizationId: C.orgId, personId: dupe.id, kind: "group", groupId: g.id, date: "2026-06-01" },
         { organizationId: C.orgId, personId: dupe.id, kind: "group", groupId: g.id, date: "2026-06-08" },
       ]);
-      const [f] = await tx.select().from(funds).where(eq(funds.organizationId, C.orgId)).limit(1);
+      // Giving records from before giving left KOIN still follow the person.
+      const [f] = await tx.insert(funds).values({ organizationId: C.orgId, name: "Tithe" }).returning();
       await tx.insert(donations).values({ organizationId: C.orgId, personId: dupe.id, fundId: f!.id, amountMinor: 500000, receivedAt: "2026-06-01" });
     });
     expect((await tools.possibleDuplicatesOf(C.owner, keep.id)).map((d) => d.id)).toEqual([dupe.id]);
 
     const preview = await tools.mergePreview(C.owner, keep.id, dupe.id);
-    expect(preview.other.holds).toMatchObject({ attendance: 2, groups: 1, gifts: 1 });
+    expect(preview.other.holds).toMatchObject({ attendance: 2, groups: 1 });
 
     await tools.mergePeople(C.owner, keep.id, dupe.id);
     const k = await row(C, keep.id);

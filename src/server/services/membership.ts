@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Ctx } from "@/server/authz/context";
 import { files, organizationSettings, people } from "@/server/db/schema";
 import { audit } from "./audit";
-import { uploadImage } from "./files";
+import { deleteStoredFiles, uploadImage } from "./files";
 import { displayName, findPersonOrThrow } from "./people";
 
 /* ─────────────────────────── Membership numbers ─────────────────────────── */
@@ -74,18 +74,24 @@ export async function numberCurrentMembers(ctx: Ctx) {
 /** Sets (or, with null, removes) a person's photo. The old photo is deleted. */
 export async function setPersonPhoto(ctx: Ctx, personId: string, file: File | null) {
   ctx.require("people.edit");
-  return ctx.run(async (tx) => {
+  const removed: (string | null)[] = [];
+  const id = await ctx.run(async (tx) => {
     const p = await findPersonOrThrow(tx, ctx.orgId, personId);
     // Photos are private: only signed-in members of this church can load them.
     const id = file ? await uploadImage(ctx, file, { isPublic: false, purpose: `photo of ${displayName(p)}`, tx }) : null;
     await tx.update(people).set({ photoFileId: id }).where(and(eq(people.id, personId), eq(people.organizationId, ctx.orgId)));
     // The old photo goes, unless another record still uses it (a merged duplicate keeps a copy of the link).
     if (p.photoFileId) {
-      await tx
+      const gone = await tx
         .delete(files)
-        .where(and(eq(files.id, p.photoFileId), eq(files.organizationId, ctx.orgId), sql`not exists (select 1 from people o where o.photo_file_id = ${p.photoFileId} and o.id <> ${personId})`));
+        .where(and(eq(files.id, p.photoFileId), eq(files.organizationId, ctx.orgId), sql`not exists (select 1 from people o where o.photo_file_id = ${p.photoFileId} and o.id <> ${personId})`))
+        .returning({ storageKey: files.storageKey });
+      removed.push(...gone.map((g) => g.storageKey));
     }
     if (!file) await audit(tx, ctx, { action: "person.photo_removed", summary: `Removed the photo of ${displayName(p)}`, resourceType: "person", resourceId: personId });
     return id;
   });
+  // Only once the change is saved: then the old photo can go from file storage too.
+  await deleteStoredFiles(removed);
+  return id;
 }

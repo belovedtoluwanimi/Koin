@@ -121,14 +121,6 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
-    module: "giving",
-    label: "Giving",
-    permissions: [
-      { key: "giving.view", label: "View giving", description: "See donations, fund totals and personal giving history.", sensitive: true },
-      { key: "giving.manage", label: "Record giving", description: "Record gifts and offerings, manage funds and export giving.", sensitive: true },
-    ],
-  },
-  {
     module: "reports",
     label: "Reports",
     permissions: [{ key: "reports.view", label: "View reports", description: "See church-wide reports for modules they can access." }],
@@ -170,7 +162,6 @@ export type SystemRoleKey =
   | "prayer_team"
   | "discipleship_leader"
   | "group_leader"
-  | "finance"
   | "followup_team"
   | "sunday_school_superintendent"
   | "sunday_school_teacher"
@@ -256,11 +247,6 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; description: st
     name: "House Fellowship Leader",
     description: "Leads a house fellowship: its members, attendance and messages.",
     permissions: ["groups.view", "messages.send"],
-  },
-  finance: {
-    name: "Finance",
-    description: "Records tithes, offerings and gifts and keeps giving records accurate.",
-    permissions: ["people.view", "giving.view", "giving.manage"],
   },
 };
 

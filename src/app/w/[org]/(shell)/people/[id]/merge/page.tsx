@@ -15,7 +15,6 @@ export const metadata: Metadata = { title: "Merge duplicates" };
 const HOLDS = [
   ["attendance", "Attendance records"],
   ["groups", "Groups"],
-  ["gifts", "Gifts"],
   ["followUps", "Follow-up journeys"],
   ["care", "Care cases"],
   ["prayer", "Prayer requests"],
@@ -56,7 +55,7 @@ export default async function MergePage({ params, searchParams }: { params: Prom
       <PageHeader
         eyebrow={<Link href={`${base}/${id}`} className="hover:underline">Back to the profile</Link>}
         title="Merge duplicate records"
-        description="Everything linked to the second record moves to the one you keep: attendance, groups, gifts, follow-up, care, prayer, discipleship, messages and the timeline. Blank details are filled in from the second record. This can't be undone."
+        description="Everything linked to the second record moves to the one you keep: attendance, groups, follow-up, care, prayer, discipleship, messages and the timeline. Blank details are filled in from the second record. This can't be undone."
       />
       <Card className="overflow-x-auto">
         <table className="w-full text-sm">

@@ -2,7 +2,7 @@
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runInTenant } from "@/server/db";
-import { announcements, donations, funds, groupMembers, groups, integrations, memberChangeRequests, messages, notifications, organizationSettings, people } from "@/server/db/schema";
+import { announcements, groupMembers, groups, integrations, memberChangeRequests, messages, notifications, organizationSettings, people } from "@/server/db/schema";
 import { encryptJson } from "@/server/encryption";
 import { createPerson } from "@/server/services/people";
 import { makeChurch, type TestChurch } from "../support/factory";
@@ -127,10 +127,10 @@ describe("member app sign-in", () => {
 });
 
 describe("member app data", () => {
-  it("shows only what was sent to members, and only their own groups, prayers and giving", async () => {
+  it("shows only what was sent to members, and only their own groups and prayers", async () => {
     const { C, church } = await setupChurch("Member Data");
     const me = await createPerson(C.owner, { firstName: "Efe", email: "efe@example.test" });
-    const other = await createPerson(C.owner, { firstName: "Other", email: "other@example.test" });
+    await createPerson(C.owner, { firstName: "Other", email: "other@example.test" });
     await runInTenant(C.orgId, null, async (tx) => {
       await tx.insert(announcements).values([
         { organizationId: C.orgId, title: "Team only", body: "Staff meeting", isPublic: false },
@@ -139,18 +139,10 @@ describe("member app data", () => {
       const [g] = await tx.insert(groups).values({ organizationId: C.orgId, name: "Lekki Fellowship", kind: "house_fellowship", meetingDay: "Wednesday" }).returning();
       await tx.insert(groups).values({ organizationId: C.orgId, name: "Not mine" });
       await tx.insert(groupMembers).values({ organizationId: C.orgId, groupId: g!.id, personId: me.id });
-      const [f] = await tx.select().from(funds).where(eq(funds.organizationId, C.orgId)).limit(1);
-      await tx.insert(donations).values([
-        { organizationId: C.orgId, personId: me.id, fundId: f!.id, amountMinor: 500_000, receivedAt: `${new Date().getFullYear()}-01-05` },
-        { organizationId: C.orgId, personId: other.id, fundId: f!.id, amountMinor: 900_000, receivedAt: `${new Date().getFullYear()}-01-05` },
-      ]);
     });
     const m = await signIn(C, church, "efe@example.test");
     expect((await data.memberAnnouncements(m)).map((a) => a.title)).toEqual(["Harvest Sunday"]);
     expect((await data.memberGroups(m)).map((g) => g.name)).toEqual(["Lekki Fellowship"]);
-    const giving = await data.memberGiving(m);
-    expect(giving.rows).toHaveLength(1);
-    expect(giving.totals).toEqual([{ currency: "NGN", total: 500_000 }]);
 
     await data.submitPrayer(m, { body: "Please pray for my exams", privacy: "private", urgent: false });
     const mine = await data.memberPrayers(m);

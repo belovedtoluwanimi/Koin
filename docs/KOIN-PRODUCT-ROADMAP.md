@@ -292,12 +292,8 @@
 
 | Item | Size |
 |---|---|
-| Children's check-in with pickup codes, allergy alerts and an authorised-guardian list, to Planning Center's standard | XL |
 | Event tickets and payments; waiting lists; QR check-in | L |
 | Prepaid messaging credit | M |
-| Pledges and campaigns | M |
-| Department budget requests and approvals | L |
-| Two-person offering counts; gifts that can't be edited, only corrected | M |
 | Asset register; room and facility bookings | M |
 | Cell multiplication suggestions | M |
 | Moving files out of Postgres into object storage | M |
@@ -312,7 +308,7 @@
 - **Plan placement of new features**, a proposal for the owner to confirm:
   - **Free:** call outcomes, absence review and weekly fellowship reports, because they are the core promise.
   - **Starter and above:** automation studio.
-  - **Growth and above:** SMS, online giving and branches.
+  - **Growth and above:** SMS and branches.
 - **Rule:** no plan limit is shown for a feature that isn't built.
 
 ---

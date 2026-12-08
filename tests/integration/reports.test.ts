@@ -26,7 +26,7 @@ describe("reports", () => {
         .returning();
       await tx.insert(groupMembers).values({ organizationId: C.orgId, groupId: g!.id, personId: member.id });
       await tx.insert(attendance).values({ organizationId: C.orgId, personId: member.id, kind: "group", groupId: g!.id, date: today });
-      await tx.insert(groupReports).values({ organizationId: C.orgId, groupId: g!.id, meetingDate: today, met: true, present: 6, visitors: [{ name: "A", phone: null, personId: null }, { name: "B", phone: null, personId: null }], offeringMinor: 250000 });
+      await tx.insert(groupReports).values({ organizationId: C.orgId, groupId: g!.id, meetingDate: today, met: true, present: 6, visitors: [{ name: "A", phone: null, personId: null }, { name: "B", phone: null, personId: null }] });
       return g!;
     });
 
@@ -39,7 +39,7 @@ describe("reports", () => {
     const byKey = Object.fromEntries(tables.map((t) => [t.key, t]));
     expect(Object.keys(byKey)).toEqual(["services", "groups", "group_reports", "outcomes", "workers", "absence"]);
 
-    expect(byKey.group_reports!.rows[0]).toMatchObject({ group: "Ikeja Fellowship", expected: 4, reports: 1, missing: 3, average: 6, visitors: 2, offering: 2500 });
+    expect(byKey.group_reports!.rows[0]).toMatchObject({ group: "Ikeja Fellowship", expected: 4, reports: 1, missing: 3, average: 6, visitors: 2 });
     expect(byKey.groups!.rows.find((r) => r.group === g.name)).toMatchObject({ members: 1, meetings: 1, people: 1, reach: 100 });
     expect(byKey.outcomes!.rows.find((r) => r.outcome === "No answer")).toMatchObject({ count: 1, contact: "No" });
     expect(byKey.workers!.rows.find((r) => r.worker === "Tola Worker")).toMatchObject({ completed: 1, reached: 0, reachRate: 0 });

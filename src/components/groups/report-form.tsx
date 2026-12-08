@@ -14,7 +14,6 @@ type Values = {
   visitors: { name: string; phone: string }[];
   testimonies: string;
   prayerPoints: string;
-  offering: string;
   notes: string;
   needsAttention: string;
 };
@@ -195,9 +194,6 @@ export function ReportForm({
           </Field>
           <Field label="Prayer points" optional>
             {(p) => <Textarea {...p} name="prayerPoints" rows={3} value={v.prayerPoints} onChange={(e) => update({ prayerPoints: e.target.value })} />}
-          </Field>
-          <Field label="Offering (₦)" hint="If you took one. Finance confirms it when it's handed in." optional>
-            {(p) => <Input {...p} name="offering" inputMode="decimal" placeholder="e.g. 15000" value={v.offering} onChange={(e) => update({ offering: e.target.value })} />}
           </Field>
         </>
       ) : (

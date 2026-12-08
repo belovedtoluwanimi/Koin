@@ -52,10 +52,9 @@ describe("weekly group reports", () => {
       presentIds: [a.id],
       visitors: [{ name: "Chika Obi", phone: "+234 803 812 0001" }],
       prayerPoints: "Jobs for two members",
-      offering: "15,000",
       needsAttention: "Bayo's mother is in hospital",
     });
-    expect(r.report).toMatchObject({ present: 1, offeringMinor: 1_500_000, prayerPoints: "Jobs for two members" });
+    expect(r.report).toMatchObject({ present: 1, prayerPoints: "Jobs for two members" });
     const came = await runInTenant(C.orgId, null, (tx) => tx.select().from(attendance).where(and(eq(attendance.groupId, g.id), eq(attendance.date, today))));
     expect(came.map((x) => x.personId)).toEqual([a.id]);
     const visitorId = r.report.visitors[0]!.personId!;
@@ -86,7 +85,6 @@ describe("weekly group reports", () => {
     const today = todayIn(C.owner.org.timezone);
     await expect(gr.submitGroupReport(mine, g.id, { meetingDate: today })).rejects.toThrow();
     await expect(gr.submitGroupReport(other, g.id, { meetingDate: addDays(today, 1) })).rejects.toThrow(/future/);
-    await expect(gr.submitGroupReport(other, g.id, { meetingDate: today, offering: "lots" })).rejects.toThrow(/offering/);
     const noMeeting = await gr.submitGroupReport(other, g.id, { meetingDate: today, met: false, notes: "Public holiday", presentIds: [] });
     expect(noMeeting.report).toMatchObject({ met: false, present: 0 });
   });
@@ -129,17 +127,5 @@ describe("weekly group reports", () => {
     expect(await gr.sendReportReminders(systemCtx(C.orgId))).toBe(1);
     await gr.submitGroupReport(leader, g.id, { meetingDate: yesterday });
     expect(await gr.sendReportReminders(systemCtx(C.orgId))).toBe(0);
-  });
-
-  it("only finance can confirm an offering", async () => {
-    const C = await makeChurch("Reports offering");
-    const leader = await C.member("house_fellowship_leader", "Giver");
-    const finance = await C.member("finance", "Finance");
-    const g = await fellowship(C, "Delta", leader.userId, "Sunday");
-    const { report } = await gr.submitGroupReport(leader, g.id, { meetingDate: todayIn(C.owner.org.timezone), offering: "5000" });
-    await expect(gr.confirmOffering(leader, report.id)).rejects.toBeInstanceOf(ForbiddenError);
-    await gr.confirmOffering(finance, report.id);
-    const week = await gr.weeklyReportStatus(C.owner);
-    expect(week.items[0]!.report!.offeringConfirmedAt).toBeInstanceOf(Date);
   });
 });

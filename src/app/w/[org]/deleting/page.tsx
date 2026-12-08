@@ -40,7 +40,7 @@ export default async function DeletingPage({ params }: { params: Promise<{ org: 
               <>
                 <p className="flex gap-3">
                   <CalendarClock className="mt-0.5 size-4 shrink-0 text-sand-500" />
-                  <span>Changed your mind? Cancel the deletion and everything comes back just as it was: people, follow-up, groups, giving and settings.</span>
+                  <span>Changed your mind? Cancel the deletion and everything comes back just as it was: people, follow-up, groups and settings.</span>
                 </p>
                 <CancelDeletionButton slug={org} />
                 <div className="border-t border-sand-100 pt-5">
@@ -50,10 +50,6 @@ export default async function DeletingPage({ params }: { params: Promise<{ org: 
                       Keep a copy before it&apos;s erased:{" "}
                       <a href={`/api/v1/orgs/${org}/people/export`} className="text-emerald-700 hover:underline">
                         people (CSV)
-                      </a>{" "}
-                      ·{" "}
-                      <a href={`/api/v1/orgs/${org}/giving/export`} className="text-emerald-700 hover:underline">
-                        giving (CSV)
                       </a>
                     </span>
                   </p>

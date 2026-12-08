@@ -5,7 +5,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const file = await getFileForRequest(id);
   // Same response for "missing" and "not allowed" so ids can't be probed.
   if (!file) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
-  return new Response(new Uint8Array(file.data), {
+  return new Response(file.data as Uint8Array<ArrayBuffer>, {
     headers: {
       "Content-Type": file.contentType,
       "Content-Length": String(file.data.length),

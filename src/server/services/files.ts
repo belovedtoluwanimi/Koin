@@ -1,16 +1,20 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import type { Tx } from "@/server/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { Ctx } from "@/server/authz/context";
 import { getSessionUser } from "@/server/auth/session";
 import { runAsSystem, runAsUser } from "@/server/db";
 import { files, organizationMemberships } from "@/server/db/schema";
 import { ValidationError } from "@/server/errors";
+import { deleteObject, getObject, putObject, storageConfigured } from "@/server/storage";
 import { audit } from "./audit";
 import { assertWithinLimit } from "./limits";
 
 export const MAX_IMAGE_BYTES = 512 * 1024;
+
+const keyFor = (orgId: string, fileId: string) => `${orgId}/${fileId}`;
 
 /** Detects the real image type from magic bytes. SVG is deliberately not accepted (script injection risk). */
 export function sniffImageType(buf: Buffer): "image/png" | "image/jpeg" | "image/webp" | null {
@@ -26,13 +30,18 @@ export async function uploadImage(ctx: Ctx, file: File | null, opts: { isPublic:
   const max = opts.maxBytes ?? MAX_IMAGE_BYTES;
   if (file.size > max) throw new ValidationError(`That image is larger than ${max >= 1024 * 1024 ? `${Math.round(max / (1024 * 1024))} MB` : `${Math.round(max / 1024)} KB`}. Try a smaller version.`);
   const data = Buffer.from(await file.arrayBuffer());
+  const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength) as Uint8Array<ArrayBuffer>;
   const contentType = sniffImageType(data);
   if (!contentType) throw new ValidationError("Upload a PNG, JPEG or WebP image.");
   const exec = async (tx: Tx) => {
     await assertWithinLimit(tx, ctx.orgId, "storageMb", Math.ceil(data.length / (1024 * 1024)));
+    // With file storage set up, the file goes to the bucket and only its details stay in the database.
+    const id = randomUUID();
+    const storageKey = storageConfigured() ? keyFor(ctx.orgId, id) : null;
+    if (storageKey) await putObject(storageKey, bytes, contentType);
     const [row] = await tx
       .insert(files)
-      .values({ organizationId: ctx.orgId, uploadedById: ctx.userId, contentType, sizeBytes: data.length, isPublic: opts.isPublic, data })
+      .values({ id, organizationId: ctx.orgId, uploadedById: ctx.userId, contentType, sizeBytes: data.length, isPublic: opts.isPublic, data: storageKey ? null : data, storageKey })
       .returning({ id: files.id });
     await audit(tx, ctx, { action: "file.uploaded", summary: `Uploaded ${opts.purpose}`, resourceType: "file", resourceId: row!.id });
     return row!.id;
@@ -48,13 +57,13 @@ export async function getFileForRequest(id: string) {
   if (!z.uuid().safeParse(id).success) return null;
   const [file] = await runAsSystem((tx) =>
     tx
-      .select({ id: files.id, orgId: files.organizationId, contentType: files.contentType, isPublic: files.isPublic, data: files.data })
+      .select({ id: files.id, orgId: files.organizationId, contentType: files.contentType, isPublic: files.isPublic, data: files.data, storageKey: files.storageKey })
       .from(files)
       .where(eq(files.id, id))
       .limit(1),
   );
   if (!file) return null;
-  if (file.isPublic) return file;
+  if (file.isPublic) return withContent(file);
   const user = await getSessionUser();
   if (!user) return null;
   const [m] = await runAsUser(user.id, (tx) =>
@@ -70,5 +79,47 @@ export async function getFileForRequest(id: string) {
       )
       .limit(1),
   );
-  return m ? file : null;
+  return m ? withContent(file) : null;
+}
+
+/** Fetches the file's bytes from wherever it is. */
+async function withContent<T extends { data: Buffer | null; storageKey: string | null; contentType: string; isPublic: boolean }>(file: T) {
+  const data = file.data ? new Uint8Array(file.data) : file.storageKey ? await getObject(file.storageKey) : null;
+  return data ? { contentType: file.contentType, isPublic: file.isPublic, data } : null;
+}
+
+/** Removes files from file storage after their rows are deleted (best effort: a leftover is harmless). */
+export async function deleteStoredFiles(keys: (string | null)[]) {
+  for (const k of keys) if (k) await deleteObject(k);
+}
+
+/**
+ * Moves files still kept in the database into file storage, a few at a time. Run by the frequent job
+ * once file storage is set up; safe to run repeatedly and alongside itself.
+ */
+export async function moveFilesToStorage(limit = 25) {
+  if (!storageConfigured()) return 0;
+  const pending = await runAsSystem((tx) =>
+    tx
+      .select({ id: files.id, orgId: files.organizationId, contentType: files.contentType, data: files.data })
+      .from(files)
+      .where(isNull(files.storageKey))
+      .limit(limit),
+  );
+  let moved = 0;
+  for (const f of pending) {
+    if (!f.data) continue;
+    const key = keyFor(f.orgId, f.id);
+    try {
+      await putObject(key, new Uint8Array(f.data) as Uint8Array<ArrayBuffer>, f.contentType);
+    } catch (e) {
+      console.error(`[koin:files] couldn't move ${f.id} to file storage`, e);
+      break; // Storage is unhappy: try again next run.
+    }
+    const [done] = await runAsSystem((tx) =>
+      tx.update(files).set({ storageKey: key, data: null }).where(and(eq(files.id, f.id), isNull(files.storageKey))).returning({ id: files.id }),
+    );
+    if (done) moved++;
+  }
+  return moved;
 }

@@ -50,6 +50,11 @@ export default async function GroupsPage({ params }: { params: Promise<{ org: st
                 <Link href={`/w/${org}/groups/placement`}>Placement</Link>
               </Button>
             )}
+            {ctx.can("people.view") && overseen.some((k) => k !== "sunday_school") && (
+              <Button asChild variant="secondary">
+                <Link href={`/w/${org}/groups/multiply`}>Ready to multiply</Link>
+              </Button>
+            )}
             {ctx.can("groups.create") && <NewGroupButton slug={org} team={team} canChangeLeaders={manage || overseen.length > 0} kinds={kinds} />}
           </>
         }

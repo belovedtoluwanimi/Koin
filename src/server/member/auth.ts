@@ -29,7 +29,7 @@ const TOUCH_MS = 10 * 60 * 1000;
 
 const cookiePath = (slug: string) => `/m/${slug}`;
 
-export type Church = { id: string; slug: string; name: string; country: string | null; timezone: string; logoFileId: string | null; city: string | null };
+export type Church = { id: string; slug: string; name: string; country: string | null; timezone: string; logoFileId: string | null; city: string | null; language: string };
 
 /** A church whose member app is on (and that isn't closing). */
 export const memberChurch = cache(async (slug: string): Promise<Church | null> => {
@@ -44,6 +44,7 @@ export const memberChurch = cache(async (slug: string): Promise<Church | null> =
         timezone: organizations.timezone,
         logoFileId: organizations.logoFileId,
         city: organizations.city,
+        language: organizations.language,
         deletedAt: organizations.deletedAt,
         closing: organizations.deletionScheduledFor,
         on: organizationSettings.memberAppEnabled,
@@ -55,7 +56,7 @@ export const memberChurch = cache(async (slug: string): Promise<Church | null> =
       .limit(1),
   );
   if (!org || org.deletedAt || org.closing || !org.on || org.demo) return null;
-  return { id: org.id, slug: org.slug, name: org.name, country: org.country, timezone: org.timezone, logoFileId: org.logoFileId, city: org.city };
+  return { id: org.id, slug: org.slug, name: org.name, country: org.country, timezone: org.timezone, logoFileId: org.logoFileId, city: org.city, language: org.language };
 });
 
 /** Exactly one person in the directory with this email, or (for a phone number) this number. */

@@ -20,10 +20,10 @@ export function ChurchHeader({ slug, name, logoFileId, city, href }: { slug: str
   );
 }
 
-export function PoweredBy() {
+export function PoweredBy({ text }: { text: string }) {
   return (
     <p className="flex items-center justify-center gap-1.5 text-[12px] text-sand-400">
-      <KoinMark className="size-3" /> Powered by KOIN · Your details are only shared with your church&apos;s team.
+      <KoinMark className="size-3" /> {text}
     </p>
   );
 }

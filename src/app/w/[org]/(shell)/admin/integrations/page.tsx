@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import { HandCoins, Mail, MessageCircle, Smartphone } from "lucide-react";
+import { Mail, MessageCircle, Smartphone } from "lucide-react";
 import { AccessDenied } from "@/components/app/access-denied";
 import {
   CopyValue,
-  DisconnectGiving,
   DisconnectSms,
-  GivingConnectForm,
   DisconnectWhatsApp,
   SmsConnectForm,
   SmsSettingsForm,
@@ -20,7 +18,6 @@ import { requireOrgPage } from "@/server/authz/context";
 import { appUrl, emailConfigured } from "@/server/email";
 import { env } from "@/server/env";
 import { listIntegrations } from "@/server/services/admin";
-import { givingIntegrationStatus } from "@/server/services/online-giving";
 import { smsPlanStatus } from "@/server/services/sms";
 
 export const metadata: Metadata = { title: "Integrations" };
@@ -44,8 +41,7 @@ export default async function IntegrationsPage({ params }: { params: Promise<{ o
   const { org } = await params;
   const ctx = await requireOrgPage(org);
   if (!ctx.can("integrations.manage")) return <AccessDenied what="integrations" />;
-  const [rows, smsPlan, giving] = await Promise.all([listIntegrations(ctx), smsPlanStatus(ctx), givingIntegrationStatus(ctx)]);
-  const giveUrl = appUrl(`/c/${org}/give`);
+  const [rows, smsPlan] = await Promise.all([listIntegrations(ctx), smsPlanStatus(ctx)]);
   const sms = rows.find((r) => r.provider === "sms");
   const smsOn = sms?.status === "connected";
   const wa = rows.find((r) => r.provider === "whatsapp");
@@ -217,66 +213,6 @@ export default async function IntegrationsPage({ params }: { params: Promise<{ o
             smsPlan.included && (
               <div className="mt-5 border-t border-sand-100 pt-5">
                 <SmsConnectForm slug={org} />
-              </div>
-            )
-          )}
-        </Card>
-        <Card className="p-5 sm:p-6" id="giving">
-          <Head
-            icon={<HandCoins />}
-            title="Online giving"
-            status={
-              giving.connected ? (
-                <Badge tone="emerald" dot>
-                  {giving.info.mode === "test" ? "Connected (test mode)" : "Connected"}
-                </Badge>
-              ) : giving.included ? (
-                <Badge>Not connected</Badge>
-              ) : (
-                <Badge tone="warning">Growth plan and above</Badge>
-              )
-            }
-          >
-            {giving.connected ? (
-              <>
-                People give on your church&apos;s give page and pay through your own Paystack account ({giving.info.key}
-                {giving.info.balance && <>, balance when connected: {giving.info.balance}</>}). Paystack settles the money straight to your church&apos;s bank account; KOIN
-                never holds it. Each gift is checked with Paystack, then recorded in Giving with a receipt emailed to the giver.
-              </>
-            ) : giving.included ? (
-              <>
-                Connect your church&apos;s own{" "}
-                <a className="font-medium text-emerald-700 underline" href="https://paystack.com" target="_blank" rel="noopener noreferrer">
-                  Paystack
-                </a>{" "}
-                account to take tithes and offerings online by card, bank transfer or USSD. The money goes straight to your church; Paystack charges its own fees, and KOIN
-                takes nothing.
-              </>
-            ) : (
-              <>Online giving isn&apos;t part of the {giving.planName} plan. It comes with Growth and above: see Billing.</>
-            )}
-          </Head>
-          {giving.connected ? (
-            <div className="mt-5 flex flex-col gap-4 border-t border-sand-100 pt-5">
-              <CopyValue label="Give page" value={giveUrl} />
-              <div>
-                <CopyValue label="Webhook URL" value={giving.webhookUrl} />
-                <p className="mt-1.5 text-xs text-sand-500">
-                  Paste this into Paystack → Settings → API Keys &amp; Webhooks → Webhook URL ({giving.info.mode === "test" ? "Test" : "Live"}), so gifts are recorded even if
-                  the giver closes the page before coming back. If your Paystack account already sends webhooks somewhere else, gifts are still recorded when the giver
-                  returns to the thank-you page.
-                </p>
-              </div>
-              <p className="text-xs text-sand-500">The give page link and its QR code are also under Organization → Public links. Only active funds are offered.</p>
-              <GivingConnectForm slug={org} connected />
-              <div className="flex justify-end border-t border-sand-100 pt-5">
-                <DisconnectGiving slug={org} />
-              </div>
-            </div>
-          ) : (
-            giving.included && (
-              <div className="mt-5 border-t border-sand-100 pt-5">
-                <GivingConnectForm slug={org} connected={false} />
               </div>
             )
           )}

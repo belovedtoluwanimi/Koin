@@ -11,7 +11,7 @@ import { groupVisibility } from "./groups";
 import type { ReportsOverview } from "./reports";
 
 export type Cell = string | number | null;
-export type Column = { key: string; label: string; kind?: "number" | "percent" | "money" };
+export type Column = { key: string; label: string; kind?: "number" | "percent" };
 export type ReportTable = {
   key: string;
   title: string;
@@ -117,7 +117,7 @@ async function groupsTable(tx: Tx, ctx: Ctx, p: ReportPeriod, v: ReturnType<type
   };
 }
 
-/** Weekly reports per group: sent, missing, attendance, visitors and offering. */
+/** Weekly reports per group: sent, missing, attendance and visitors. */
 async function groupReportsTable(tx: Tx, ctx: Ctx, p: ReportPeriod, v: ReturnType<typeof groupVisibility>): Promise<ReportTable> {
   const rows = await tx
     .select({
@@ -129,7 +129,6 @@ async function groupReportsTable(tx: Tx, ctx: Ctx, p: ReportPeriod, v: ReturnTyp
       met: sql<number>`count(${groupReports.id}) filter (where ${groupReports.met})::int`,
       present: sql<number>`coalesce(sum(${groupReports.present}) filter (where ${groupReports.met}), 0)::int`,
       visitors: sql<number>`coalesce(sum(jsonb_array_length(${groupReports.visitors})), 0)::int`,
-      offering: sql<number>`coalesce(sum(${groupReports.offeringMinor}), 0)::bigint`.mapWith(Number),
       attention: sql<number>`count(${groupReports.id}) filter (where ${groupReports.needsAttention} is not null and ${groupReports.needsAttention} <> '')::int`,
     })
     .from(groups)
@@ -152,14 +151,13 @@ async function groupReportsTable(tx: Tx, ctx: Ctx, p: ReportPeriod, v: ReturnTyp
       notMet: r.reports - r.met,
       average: avg(r.present, r.met),
       visitors: r.visitors,
-      offering: r.offering / 100,
       attention: r.attention,
     };
   });
   return {
     key: "group_reports",
     title: "Weekly group reports",
-    description: "Expected reports come from each group's meeting day. Offering is as reported by leaders, before confirmation.",
+    description: "Expected reports come from each group's meeting day.",
     columns: [
       { key: "group", label: "Group" },
       { key: "leader", label: "Leader" },
@@ -169,7 +167,6 @@ async function groupReportsTable(tx: Tx, ctx: Ctx, p: ReportPeriod, v: ReturnTyp
       { key: "notMet", label: "Didn't meet", kind: "number" },
       { key: "average", label: "Average present", kind: "number" },
       { key: "visitors", label: "Visitors", kind: "number" },
-      { key: "offering", label: "Offering (NGN)", kind: "money" },
       { key: "attention", label: "Needs attention", kind: "number" },
     ],
     rows: out,
@@ -184,7 +181,6 @@ async function groupReportsTable(tx: Tx, ctx: Ctx, p: ReportPeriod, v: ReturnTyp
             notMet: sum(out, "notMet"),
             average: null,
             visitors: sum(out, "visitors"),
-            offering: sum(out, "offering"),
             attention: sum(out, "attention"),
           }
         : undefined,

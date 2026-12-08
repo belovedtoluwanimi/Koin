@@ -123,7 +123,7 @@ export function softwareLd() {
     applicationSubCategory: "Church management software",
     operatingSystem: "Web browser (desktop and mobile)",
     description:
-      "KOIN is a church management and relationship platform: visitor follow-up, WhatsApp messages, pastoral care, prayer requests, discipleship, Sunday school and house fellowships, attendance, events and giving, in one place.",
+      "KOIN is a church management and relationship platform: visitor follow-up, WhatsApp messages, pastoral care, prayer requests, discipleship, Sunday school and house fellowships, attendance, events and serving, in one place.",
     publisher: { "@id": ORG_ID },
     creator: { "@type": "Organization", name: "Grove Connect" },
     offers: {

@@ -26,9 +26,9 @@ async function setup(name: string) {
 describe("care appointments", () => {
   it("books with a counsellor who can see care, refuses clashes, tells the counsellor, and moves", async () => {
     const { C, carer, counsellor, caseId } = await setup("Appt Book");
-    const finance = await C.member("finance", "Finance F");
-    expect((await appts.careTeam(C.owner)).map((m) => m.name)).not.toContain("Finance F");
-    await expect(appts.scheduleAppointment(C.owner, caseId, { startsAt: inHours(48), counsellorId: finance.userId })).rejects.toBeInstanceOf(ValidationError);
+    const volunteer = await C.member("followup_team", "Volunteer V");
+    expect((await appts.careTeam(C.owner)).map((m) => m.name)).not.toContain("Volunteer V");
+    await expect(appts.scheduleAppointment(C.owner, caseId, { startsAt: inHours(48), counsellorId: volunteer.userId })).rejects.toBeInstanceOf(ValidationError);
 
     const id = await appts.scheduleAppointment(C.owner, caseId, { startsAt: inHours(48), durationMinutes: 60, mode: "in_person", location: "Office", counsellorId: counsellor.userId });
     // 30 minutes in overlaps; straight after doesn't.

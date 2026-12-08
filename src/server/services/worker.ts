@@ -8,12 +8,12 @@ import { scanAbsences } from "./absence";
 import { sendClassReminders } from "./discipleship-classes";
 import { sendAppointmentReminders } from "./care-appointments";
 import { sendServingReminders } from "./serving";
-import { releaseExpiredHolds } from "./event-tickets";
 import { notifyTodaysCelebrations } from "./celebrations";
 import { sendReportReminders } from "./group-reports";
 import { fireDailyTriggers, runDelayedStep, runStep } from "./automation-engine";
 import { processEscalations, processOverdueTasks } from "./followup";
 import { claimDueJobs, finishJob } from "./jobs";
+import { moveFilesToStorage } from "./files";
 import { deliverMessage } from "./messaging";
 import { deliverPush } from "./push";
 import { deliverTeamWhatsApp } from "./team-whatsapp";
@@ -94,7 +94,6 @@ export async function runPeriodicChecks() {
   let classReminders = 0;
   let appointmentReminders = 0;
   let servingReminders = 0;
-  let waitlistMoved = 0;
   for (const o of orgs) {
     overdue += await processOverdueTasks(systemCtx(o.id));
     escalated += await processEscalations(systemCtx(o.id));
@@ -105,9 +104,8 @@ export async function runPeriodicChecks() {
     appointmentReminders += await sendAppointmentReminders(systemCtx(o.id));
     servingReminders += await sendServingReminders(systemCtx(o.id));
     await fireDailyTriggers(systemCtx(o.id));
-    waitlistMoved += await releaseExpiredHolds(o.id);
   }
-  return { organizations: orgs.length, overdueNotified: overdue, escalated, celebrationsNotified: celebrations, absenceReviewsOpened: absences, reportReminders, classReminders, appointmentReminders, servingReminders, waitlistMoved };
+  return { organizations: orgs.length, overdueNotified: overdue, escalated, celebrationsNotified: celebrations, absenceReviewsOpened: absences, reportReminders, classReminders, appointmentReminders, servingReminders };
 }
 
 /** Escalates late follow-ups in every church. Cheap, so the frequent job endpoint runs it too. */
@@ -118,8 +116,8 @@ export async function runEscalations() {
     // Class reminders are cheap and time-sensitive, so the frequent run sends them too.
     await sendClassReminders(systemCtx(o.id));
     await sendAppointmentReminders(systemCtx(o.id));
-    // Unpaid holds last 30 minutes, so the waiting list should move soon after.
-    await releaseExpiredHolds(o.id);
   }
+  // Once file storage is set up, pictures still in the database move across a few at a time.
+  await moveFilesToStorage().catch((e) => console.error("[koin:files] move failed", e));
   return escalated;
 }

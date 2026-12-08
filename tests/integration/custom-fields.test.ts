@@ -138,7 +138,7 @@ describe("person photos", () => {
     expect(fileRows).toEqual([{ id: second, isPublic: false }]);
     expect(first).not.toBe(second);
     await expect(membership.setPersonPhoto(C.owner, p.id, new File([Buffer.from("not an image")], "x.png"))).rejects.toBeInstanceOf(ValidationError);
-    const viewer = await C.member("finance", "Finance F");
+    const viewer = await C.member("followup_team", "Volunteer V");
     await expect(membership.setPersonPhoto(viewer, p.id, png())).rejects.toBeInstanceOf(ForbiddenError);
     await membership.setPersonPhoto(C.owner, p.id, null);
     expect((await listPeople(C.owner, {})).rows[0]!.photoFileId).toBeNull();

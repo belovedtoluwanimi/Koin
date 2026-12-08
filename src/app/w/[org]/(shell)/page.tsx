@@ -4,7 +4,6 @@ import { Timeline } from "@/components/app/timeline";
 import { TrendBars } from "@/components/app/trend-bars";
 import { Avatar, Card, CardHeader, EmptyState } from "@/components/ui/primitives";
 import { label } from "@/lib/constants";
-import { formatMoney } from "@/lib/money";
 import { cn, daysFromNow, formatDate, greeting, plural, relative } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
 import { runInTenant } from "@/server/db";
@@ -333,22 +332,6 @@ function ChurchGlance({ base, kpis, celebrations }: { base: string; kpis: Dashbo
       <Kpi key="prayer" href={`${base}/prayer`} label="Prayer requests this month" value={kpis.prayer.newThisMonth.toLocaleString()} hint={`${kpis.prayer.answeredThisMonth} answered`} />
     ),
     celebrations !== null && <Kpi key="cel" href="#celebrations" label="Celebrations this week" value={celebrations.toLocaleString()} hint="Birthdays & anniversaries" />,
-    kpis.giving && (
-      <Kpi
-        key="giving"
-        href={`${base}/giving`}
-        label="Giving this month"
-        value={kpis.giving[0] ? formatMoney(kpis.giving[0].total, kpis.giving[0].currency, { compact: true }) : formatMoney(0)}
-        hint={
-          kpis.giving.length > 1
-            ? `+ ${kpis.giving
-                .slice(1)
-                .map((g) => formatMoney(g.total, g.currency, { compact: true }))
-                .join(", ")}`
-            : `Since ${formatDate(kpis.monthStart, { short: true })}`
-        }
-      />
-    ),
   ].filter(Boolean);
   if (!a && !kpis.funnel && cards.length === 0) return null;
   return (

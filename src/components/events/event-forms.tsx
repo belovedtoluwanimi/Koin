@@ -17,7 +17,6 @@ export type EventDefaults = Partial<{
   capacity: number | null;
   isPublic: boolean;
   registrationOpen: boolean;
-  price: string;
   waitlist: boolean;
 }>;
 
@@ -42,9 +41,6 @@ function EventForm({ slug, id, defaults = {} }: { slug: string; id: string | nul
         </Field>
         <Field label="Capacity" optional hint="Places, including guests. Leave empty for no limit." error={fe?.capacity}>
           {(p) => <Input {...p} name="capacity" type="number" inputMode="numeric" min={1} defaultValue={defaults.capacity ?? ""} />}
-        </Field>
-        <Field label="Ticket price (₦)" optional hint="Per place. Paid through your church's Paystack. Leave empty for a free event." error={fe?.price}>
-          {(p) => <Input {...p} name="price" inputMode="decimal" defaultValue={defaults.price ?? ""} placeholder="Free" />}
         </Field>
       </div>
       <Field label="Description" optional>
@@ -167,7 +163,7 @@ export function RegistrationActions({ slug, eventId, registrationId, status, nam
     return (
       <span className="flex items-center gap-1">
         <Button size="sm" variant="subtle" loading={pending} onClick={() => set("registered")} aria-label={`Confirm ${name}'s place`}>
-          <Check /> {status === "waitlisted" ? "Give a place" : "Mark as paid"}
+          <Check /> Give a place
         </Button>
         <Button size="icon-sm" variant="ghost" loading={pending} onClick={() => set("cancelled")} aria-label={`Cancel ${name}'s registration`}>
           <X />

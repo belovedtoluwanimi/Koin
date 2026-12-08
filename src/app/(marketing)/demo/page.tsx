@@ -23,7 +23,7 @@ export default function DemoPage() {
           Look around a church <em className="text-emerald-700">running on KOIN.</em>
         </Display>
         <Lede className="mt-6">
-          Grace City Church is a made-up church in Lagos with 1,842 people, new visitors, home cells, prayer requests and giving. Choose someone on its team to see KOIN the way they do. No sign-up needed.
+          Grace City Church is a made-up church in Lagos with 1,842 people, new visitors, home cells, prayer requests and events. Choose someone on its team to see KOIN the way they do. No sign-up needed.
         </Lede>
       </Container>
       <Container className="pb-12">

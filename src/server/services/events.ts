@@ -21,15 +21,10 @@ import { personInput, phoneSchema } from "./people";
  * events can be registered for at /c/[slug]/events. Capacity counts each
  * registrant plus their guests, and is enforced under a row lock.
  *
- * Paid events (a ticket price) take payment through the church's own Paystack (event-tickets.ts):
- * a registration waits as "pending_payment", holding its places until hold_until. When an event is
- * full and has a waiting list, people join it ("waitlisted") and are moved up, in order, as places
- * free. Every registration has a ticket code, shown as a QR code, for checking in at the door.
+ * When an event is full and has a waiting list, people join it ("waitlisted") and are moved up, in
+ * order, as places free. Every registration has a ticket code, shown as a QR code, for checking in
+ * at the door (event-tickets.ts). Tickets are free: the church handles any money separately.
  */
-
-/** How long a place is held while someone pays, and for someone offered a place from the waiting list. */
-export const CHECKOUT_HOLD_MINUTES = 30;
-export const OFFER_HOLD_HOURS = 24;
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const newTicketCode = () => Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
@@ -67,25 +62,11 @@ export const eventInput = z.object({
     .nullish(),
   isPublic: z.boolean().default(false),
   registrationOpen: z.boolean().default(true),
-  /** Ticket price per place, as typed ("2,500"); empty = free. */
-  price: z
-    .string()
-    .trim()
-    .nullish()
-    .transform((v, c) => {
-      if (!v) return null;
-      const n = Number(v.replace(/[,\s₦]/g, ""));
-      if (!Number.isFinite(n) || n < 0 || n > 10_000_000) {
-        c.addIssue({ code: "custom", message: "Enter a ticket price in naira, or leave it empty for a free event" });
-        return z.NEVER;
-      }
-      return n === 0 ? null : Math.round(n * 100);
-    }),
   waitlist: z.boolean().default(false),
 });
 
-/** A registration that holds places: registered, attended, or waiting for payment within its hold. */
-const holdsPlace = sql`(${q(eventRegistrations.status)} in ('registered', 'attended') or (${q(eventRegistrations.status)} = 'pending_payment' and ${q(eventRegistrations.holdUntil)} > now()))`;
+/** A registration that holds places: registered or attended. */
+const holdsPlace = sql`(${q(eventRegistrations.status)} in ('registered', 'attended'))`;
 /** Places taken: registrants plus guests who hold a place. */
 const placesTaken = sql<number>`(select coalesce(sum(1 + ${q(eventRegistrations.guests)}), 0)::int from ${eventRegistrations} where ${q(eventRegistrations.eventId)} = ${q(events.id)} and ${holdsPlace})`;
 const registeredCount = sql<number>`(select count(*)::int from ${eventRegistrations} where ${q(eventRegistrations.eventId)} = ${q(events.id)} and ${q(eventRegistrations.status)} in ('registered', 'attended'))`;
@@ -111,7 +92,6 @@ export async function listEvents(ctx: Ctx, scope: "upcoming" | "past" = "upcomin
         registered: registeredCount,
         attended: attendedCount,
         waitlisted: waitlistCount,
-        priceMinor: events.priceMinor,
       })
       .from(events)
       .where(and(eq(events.organizationId, ctx.orgId), isNull(events.deletedAt), scope === "upcoming" ? sql`${endOf} >= now()` : sql`${endOf} < now()`))
@@ -169,8 +149,6 @@ export async function getEvent(ctx: Ctx, id: string) {
         guests: eventRegistrations.guests,
         source: eventRegistrations.source,
         ticketCode: eventRegistrations.ticketCode,
-        holdUntil: eventRegistrations.holdUntil,
-        amountPaidMinor: eventRegistrations.amountPaidMinor,
         createdAt: eventRegistrations.createdAt,
       })
       .from(eventRegistrations)
@@ -183,32 +161,25 @@ export async function getEvent(ctx: Ctx, id: string) {
         asc(people.firstName),
         asc(people.lastName),
       );
-    const now = Date.now();
-    const holding = registrations.filter((r) => r.status === "registered" || r.status === "attended" || (r.status === "pending_payment" && r.holdUntil && r.holdUntil.getTime() > now));
     const confirmed = registrations.filter((r) => r.status === "registered" || r.status === "attended");
     return {
       event: e,
       registrations,
       stats: {
         registered: confirmed.length,
-        places: holding.reduce((s, r) => s + 1 + r.guests, 0),
+        places: confirmed.reduce((s, r) => s + 1 + r.guests, 0),
         attended: registrations.filter((r) => r.status === "attended").length,
         cancelled: registrations.filter((r) => r.status === "cancelled").length,
         waitlisted: registrations.filter((r) => r.status === "waitlisted").length,
-        awaitingPayment: registrations.filter((r) => r.status === "pending_payment").length,
-        paidMinor: registrations.reduce((s, r) => s + (r.status !== "cancelled" ? (r.amountPaidMinor ?? 0) : 0), 0),
       },
     };
   });
 }
 
-export async function saveEvent(ctx: Ctx, id: string | null, raw: z.input<typeof eventInput>, paystackReady?: (tx: Tx) => Promise<boolean>) {
+export async function saveEvent(ctx: Ctx, id: string | null, raw: z.input<typeof eventInput>) {
   ctx.require("events.manage");
   const input = eventInput.parse(raw);
   return ctx.run(async (tx) => {
-    if (input.price && !(paystackReady && (await paystackReady(tx)))) {
-      throw new ValidationError("To sell tickets, connect your church's Paystack first (Administration → Integrations → Online giving).", { price: ["Connect Paystack to sell tickets"] });
-    }
     const { timezone } = await churchCalendar(tx, ctx.orgId);
     const startsAt = zonedToUtc(input.startsAt, timezone);
     if (!startsAt) throw new ValidationError("Choose a valid start date and time.", { startsAt: ["Choose a valid start date and time."] });
@@ -224,14 +195,10 @@ export async function saveEvent(ctx: Ctx, id: string | null, raw: z.input<typeof
       capacity: input.capacity ?? null,
       isPublic: input.isPublic,
       registrationOpen: input.registrationOpen,
-      priceMinor: input.price,
       waitlist: input.waitlist,
     };
     if (id) {
       const e = await loadEvent(tx, ctx.orgId, id, true);
-      if (e.priceMinor !== values.priceMinor && (await tx.select({ id: eventRegistrations.id }).from(eventRegistrations).where(and(eq(eventRegistrations.eventId, e.id), ne(eventRegistrations.status, "cancelled"), sql`${eventRegistrations.paymentReference} is not null`)).limit(1)).length) {
-        throw new ValidationError("People have already paid for tickets, so the price can't change. Make a new event for a different price.", { price: ["Tickets already sold"] });
-      }
       await tx.update(events).set(values).where(and(eq(events.id, e.id), eq(events.organizationId, ctx.orgId)));
       // More places (or no limit) may let people off the waiting list.
       await promoteWaitlist(tx, ctx.orgId, e.id);
@@ -252,17 +219,16 @@ export async function archiveEvent(ctx: Ctx, id: string) {
   });
 }
 
-export type RegistrationOutcome = { id: string; already: boolean; status: "registered" | "attended" | "waitlisted" | "pending_payment"; ticketCode: string };
+export type RegistrationOutcome = { id: string; already: boolean; status: "registered" | "attended" | "waitlisted"; ticketCode: string };
 
 /**
  * Registers someone, or puts them on the waiting list when the event is full and has one.
- * Paid events from the public form or member app wait for payment (holding their places);
- * the team registering someone directly ("manual") confirms them straight away.
+ * The team registering someone directly ("manual") never puts them on the waiting list.
  */
 async function insertRegistration(
   tx: Tx,
   ctx: Ctx,
-  e: { id: string; title: string; capacity: number | null; priceMinor: number | null; waitlist: boolean },
+  e: { id: string; title: string; capacity: number | null; waitlist: boolean },
   personId: string,
   guests: number,
   source: "manual" | "public_form" | "qr" | "event",
@@ -272,31 +238,28 @@ async function insertRegistration(
     .from(eventRegistrations)
     .where(and(eq(eventRegistrations.eventId, e.id), eq(eventRegistrations.personId, personId)))
     .limit(1);
-  const live = existing && (existing.status === "registered" || existing.status === "attended" || existing.status === "waitlisted" || (existing.status === "pending_payment" && existing.holdUntil && existing.holdUntil > new Date()));
+  const live = existing && (existing.status === "registered" || existing.status === "attended" || existing.status === "waitlisted");
   if (existing && live) return { id: existing.id, already: true, status: existing.status as RegistrationOutcome["status"], ticketCode: existing.ticketCode! };
   const used = await placesUsed(tx, e.id, existing?.id);
-  const paid = !!e.priceMinor && source !== "manual";
   let status: RegistrationOutcome["status"];
-  if (fits(e, used, 1 + guests)) status = paid ? "pending_payment" : "registered";
+  if (fits(e, used, 1 + guests)) status = "registered";
   else if (e.waitlist && source !== "manual") status = "waitlisted";
   else {
     assertCapacity(e, used, 1 + guests);
     status = "registered";
   }
-  const holdUntil = status === "pending_payment" ? new Date(Date.now() + CHECKOUT_HOLD_MINUTES * 60_000) : null;
   let regId: string;
   let ticketCode: string;
   if (existing) {
     ticketCode = existing.ticketCode ?? newTicketCode();
-    // A fresh payment attempt gets a fresh reference (set when payment starts).
-    await tx.update(eventRegistrations).set({ status, guests, holdUntil, ticketCode, paymentReference: null, createdAt: status === "waitlisted" ? new Date() : existing.createdAt }).where(eq(eventRegistrations.id, existing.id));
+    await tx.update(eventRegistrations).set({ status, guests, holdUntil: null, ticketCode, createdAt: status === "waitlisted" ? new Date() : existing.createdAt }).where(eq(eventRegistrations.id, existing.id));
     regId = existing.id;
   } else {
     let row: { id: string; ticketCode: string | null } | undefined;
     for (let attempt = 0; !row && attempt < 5; attempt++) {
       [row] = await tx
         .insert(eventRegistrations)
-        .values({ organizationId: ctx.orgId, eventId: e.id, personId, guests, source, status, holdUntil, ticketCode: newTicketCode() })
+        .values({ organizationId: ctx.orgId, eventId: e.id, personId, guests, source, status, ticketCode: newTicketCode() })
         .onConflictDoNothing({ target: [eventRegistrations.organizationId, eventRegistrations.ticketCode] })
         .returning({ id: eventRegistrations.id, ticketCode: eventRegistrations.ticketCode });
     }
@@ -304,14 +267,14 @@ async function insertRegistration(
     regId = row.id;
     ticketCode = row.ticketCode!;
   }
-  const summary = status === "waitlisted" ? `Joined the waiting list for ${e.title}` : status === "pending_payment" ? `Started registering for ${e.title}` : `Registered for ${e.title}`;
+  const summary = status === "waitlisted" ? `Joined the waiting list for ${e.title}` : `Registered for ${e.title}`;
   await recordActivity(tx, ctx, { personId, type: "event.registered", summary, permission: "people.view", resourceType: "event", resourceId: e.id });
   return { id: regId, already: false, status, ticketCode };
 }
 
 /**
- * Moves people up from the waiting list, in the order they joined, while their party fits. Free events
- * confirm them; paid events hold their places for a day while they pay. Each is told with a link.
+ * Moves people up from the waiting list, in the order they joined, while their party fits, and
+ * registers them. Each is told with a link to their ticket.
  */
 export async function promoteWaitlist(tx: Tx, orgId: string, eventId: string) {
   const e = await loadEvent(tx, orgId, eventId, true);
@@ -328,11 +291,7 @@ export async function promoteWaitlist(tx: Tx, orgId: string, eventId: string) {
   for (const w of waiting) {
     if (!fits(e, used, 1 + w.guests)) continue;
     used += 1 + w.guests;
-    const paid = !!e.priceMinor;
-    await tx
-      .update(eventRegistrations)
-      .set({ status: paid ? "pending_payment" : "registered", holdUntil: paid ? new Date(Date.now() + OFFER_HOLD_HOURS * 3_600_000) : null, paymentReference: null })
-      .where(eq(eventRegistrations.id, w.id));
+    await tx.update(eventRegistrations).set({ status: "registered", holdUntil: null }).where(eq(eventRegistrations.id, w.id));
     moved.push(w);
   }
   if (moved.length) {
@@ -341,9 +300,7 @@ export async function promoteWaitlist(tx: Tx, orgId: string, eventId: string) {
     const when = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(e.startsAt);
     for (const w of moved) {
       const link = appUrl(`/c/${org!.slug}/ticket/${w.ticketCode}`);
-      const body = e.priceMinor
-        ? `Hi {{first_name}}, good news: a place has opened up for ${e.title} (${when}). It's held for you for ${OFFER_HOLD_HOURS} hours. Pay for your ticket here: ${link}`
-        : `Hi {{first_name}}, good news: a place has opened up for ${e.title} (${when}), and it's yours. Your ticket: ${link}`;
+      const body = `Hi {{first_name}}, good news: a place has opened up for ${e.title} (${when}), and it's yours. Your ticket: ${link}`;
       await tellPerson(tx, orgId, w.person, body, `A place for you at ${e.title}`);
     }
   }
@@ -395,7 +352,7 @@ export async function setRegistrationStatus(ctx: Ctx, registrationId: string, st
       .limit(1);
     if (!r) throw new NotFoundError("We couldn't find that registration.");
     const e = await loadEvent(tx, ctx.orgId, r.eventId, true);
-    const held = r.status === "registered" || r.status === "attended" || (r.status === "pending_payment" && !!r.holdUntil && r.holdUntil > new Date());
+    const held = r.status === "registered" || r.status === "attended";
     if (!held && s !== "cancelled") assertCapacity(e, await placesUsed(tx, e.id, r.id), 1 + r.guests);
     await tx.update(eventRegistrations).set({ status: s, holdUntil: null }).where(eq(eventRegistrations.id, r.id));
     if (s === "cancelled") await promoteWaitlist(tx, ctx.orgId, e.id);
@@ -432,8 +389,6 @@ export async function listPublicEvents(ctx: Ctx) {
         capacity: events.capacity,
         registrationOpen: events.registrationOpen,
         places: placesTaken,
-        priceMinor: events.priceMinor,
-        currency: events.currency,
         waitlist: events.waitlist,
       })
       .from(events)
@@ -457,8 +412,6 @@ export async function getPublicEvent(ctx: Ctx, id: string) {
         capacity: events.capacity,
         registrationOpen: events.registrationOpen,
         places: placesTaken,
-        priceMinor: events.priceMinor,
-        currency: events.currency,
         waitlist: events.waitlist,
       })
       .from(events)
@@ -504,7 +457,6 @@ export async function registerPublic(ctx: Ctx, eventId: string, raw: z.input<typ
       ),
     )
     .limit(1);
-  if (e.priceMinor && !email) throw new ValidationError("Leave your email so we can send your ticket and receipt.", { email: ["Needed for paid tickets"] });
   // Check capacity before creating anyone, so a full event (with no waiting list) doesn't create visitors.
   if (!e.waitlist) {
     const [existingReg] = match
@@ -548,7 +500,6 @@ export async function registerMember(orgId: string, eventId: string, personId: s
     if (!e.isPublic) throw new NotFoundError("We couldn't find that event.");
     if (!e.registrationOpen) throw new ValidationError("Registration for this event is closed.");
     if ((e.endsAt ?? e.startsAt) < new Date()) throw new ValidationError("This event has already taken place.");
-    if (e.priceMinor) throw new ValidationError("This event has paid tickets. Get yours on the church's event page.");
     return insertRegistration(tx, ctx, e, personId, guests, "public_form");
   });
 }
@@ -560,7 +511,7 @@ export async function cancelMemberRegistration(orgId: string, eventId: string, p
     const [r] = await tx
       .update(eventRegistrations)
       .set({ status: "cancelled", holdUntil: null })
-      .where(and(eq(eventRegistrations.eventId, eventId), eq(eventRegistrations.personId, personId), eq(eventRegistrations.organizationId, orgId), inArray(eventRegistrations.status, ["registered", "waitlisted", "pending_payment"])))
+      .where(and(eq(eventRegistrations.eventId, eventId), eq(eventRegistrations.personId, personId), eq(eventRegistrations.organizationId, orgId), inArray(eventRegistrations.status, ["registered", "waitlisted"])))
       .returning({ id: eventRegistrations.id });
     if (r) await promoteWaitlist(tx, orgId, eventId);
   });

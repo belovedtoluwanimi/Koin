@@ -128,6 +128,8 @@ export const users = pgTable("users", {
   phone: text("phone"),
   /** Appearance preference: "system" | "light" | "dark". */
   theme: text("theme").notNull().default("system"),
+  /** Interface language they chose (en, yo, ig, ha, fr); null = the church's, or their browser's. */
+  language: text("language"),
   lastLoginAt: ts("last_login_at"),
   /** Two-step verification: the authenticator secret, encrypted at rest. Set during setup, active once totpEnabledAt is set. */
   totpSecret: text("totp_secret"),
@@ -228,6 +230,8 @@ export const organizations = pgTable("organizations", {
   city: text("city"),
   country: text("country"),
   timezone: text("timezone").notNull().default("Africa/Lagos"),
+  /** Language of the church's public pages and member app, unless someone chooses their own. */
+  language: text("language").notNull().default("en"),
   phone: text("phone"),
   email: text("email"),
   website: text("website"),
@@ -401,7 +405,10 @@ export const files = pgTable("files", {
   sizeBytes: integer("size_bytes").notNull(),
   /** Public files (logos) may be served without authentication. */
   isPublic: boolean("is_public").notNull().default(false),
-  data: bytea("data").notNull(),
+  /** The file itself, while it's kept in the database (no file storage set up, or not moved yet). */
+  data: bytea("data"),
+  /** Where the file is in file storage (an S3-compatible bucket), once it's there. */
+  storageKey: text("storage_key"),
   createdAt: createdAt(),
 });
 

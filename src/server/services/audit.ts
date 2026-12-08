@@ -41,9 +41,6 @@ const KIND_LABELS: Record<string, string> = {
   person: "People",
   people: "People",
   report: "Reports and exports",
-  donation: "Giving",
-  giving: "Giving",
-  fund: "Giving",
   care: "Care",
   prayer: "Prayer",
   automation: "Automations",
@@ -63,7 +60,7 @@ const KIND_LABELS: Record<string, string> = {
   audit: "Audit log",
 };
 export const kindLabel = (kind: string) => KIND_LABELS[kind] ?? kind.charAt(0).toUpperCase() + kind.slice(1).replace(/_/g, " ");
-/** Every action prefix shown under one label, so "Giving" finds donation.*, giving.* and fund.* entries. */
+/** Every action prefix shown under one label, so "People" finds both person.* and people.* entries. */
 const kindsFor = (kind: string) => {
   const label = kindLabel(kind);
   return [...new Set([kind, ...Object.keys(KIND_LABELS).filter((k) => KIND_LABELS[k] === label)])];
@@ -72,7 +69,7 @@ const kindsFor = (kind: string) => {
 export type AuditFilters = {
   /** A team member's user id, or "system" for things KOIN did itself. */
   actor?: string;
-  /** An action prefix, e.g. "user" or "donation". */
+  /** An action prefix, e.g. "user" or "person". */
   kind?: string;
   /** Days (YYYY-MM-DD) in the church's time zone, inclusive. */
   from?: string;

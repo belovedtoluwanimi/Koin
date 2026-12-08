@@ -194,7 +194,7 @@ const getOrgContextCached = cache(async (slug: string) => {
   return loadOrgContext(user, slug);
 });
 
-/** Permissions that make someone a church "leader" for the two-step policy: they can change who sees what, or see money and the audit trail. */
+/** Permissions that make someone a church "leader" for the two-step policy: they can change who sees what, or see the audit trail. */
 export const LEADER_PERMISSIONS: PermissionKey[] = [
   "users.manage",
   "roles.manage",
@@ -203,7 +203,6 @@ export const LEADER_PERMISSIONS: PermissionKey[] = [
   "integrations.manage",
   "billing.manage",
   "audit.view",
-  "giving.manage",
 ];
 
 /**

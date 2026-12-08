@@ -7,7 +7,6 @@ import { AddAdminForm, RenameNetworkForm } from "@/components/networks/forms";
 import { KoinLogo } from "@/components/brand/logo";
 import { Card } from "@/components/ui/primitives";
 import { newJoinLinkAction, removeAdminAction, removeChurchAction } from "@/app/networks/actions";
-import { formatMoney } from "@/lib/money";
 import { listMyOrganizations, requireUserPage } from "@/server/authz/context";
 import { appUrl } from "@/server/email";
 import { networkAdminsOf, networkForAdmin, networkOverview, type BranchNumbers } from "@/server/services/networks";
@@ -16,7 +15,6 @@ export const metadata: Metadata = { title: "Network", robots: { index: false } }
 
 const n0 = (n: number) => n.toLocaleString("en");
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "–");
-const money = (g: { currency: string; total: number }[]) => (g.length ? g.map((x) => formatMoney(x.total, x.currency)).join(" + ") : "–");
 
 const COLUMNS: { label: string; hint: string; value: (r: Omit<BranchNumbers, "id" | "name" | "city">) => string }[] = [
   { label: "People", hint: "Everyone in the directory except inactive", value: (r) => n0(r.people) },
@@ -27,7 +25,6 @@ const COLUMNS: { label: string; hint: string; value: (r: Omit<BranchNumbers, "id
   { label: "In a group", hint: "Share of regulars and members in a group", value: (r) => pct(r.groupConnected, r.groupActive) },
   { label: "Open care", hint: "Open care cases", value: (r) => n0(r.careOpen) },
   { label: "Prayer", hint: "New prayer requests this month", value: (r) => n0(r.prayerNew) },
-  { label: "Giving", hint: "Recorded giving this month", value: (r) => money(r.giving) },
 ];
 
 /** A network's dashboard: combined numbers for its churches (counts only), and its settings. Network admins only. */

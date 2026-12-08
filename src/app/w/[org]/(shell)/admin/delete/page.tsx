@@ -33,7 +33,6 @@ export default async function DeleteChurchPage({ params }: { params: Promise<{ o
     [s.people, "people, with their follow-up, care notes, prayer requests, attendance and history"],
     [s.team, s.team === 1 ? "team member's access" : "team members' access"],
     [s.groups, "groups, classes and fellowships"],
-    [s.donations, "giving records"],
     [s.files, "pictures and files"],
   ] as const;
 
@@ -51,12 +50,8 @@ export default async function DeleteChurchPage({ params }: { params: Promise<{ o
                 <strong className="font-medium text-ink">Download your information.</strong> Keep a copy of your{" "}
                 <a href={`/api/v1/orgs/${org}/people/export`} className="text-emerald-700 hover:underline">
                   people (CSV)
-                </a>{" "}
-                and{" "}
-                <a href={`/api/v1/orgs/${org}/giving/export`} className="text-emerald-700 hover:underline">
-                  giving records (CSV)
                 </a>
-                . You can still download them while the church is waiting to be deleted.
+                . You can still download it while the church is waiting to be deleted.
               </span>
             </li>
             {plan && (

@@ -9,7 +9,7 @@ export const metadata: Metadata = pageMetadata({
   path: "/security",
   title: "Security & privacy",
   description:
-    "How KOIN protects people, pastoral care, prayer and giving records: isolated church data, server-side permissions, two-step verification and audit logs.",
+    "How KOIN protects people, pastoral care and prayer records: isolated church data, server-side permissions, two-step verification and audit logs.",
 });
 
 const SECTIONS: { title: string; points: string[] }[] = [

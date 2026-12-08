@@ -20,7 +20,7 @@ export const metadata: Metadata = pageMetadata({
   path: "/features",
   title: "Features",
   description:
-    "Church management features in one place: visitor follow-up, WhatsApp messages, pastoral care, prayer requests, discipleship, Sunday school and house fellowships, attendance, events and giving.",
+    "Church management features in one place: visitor follow-up, WhatsApp messages, pastoral care, prayer requests, discipleship, Sunday school and house fellowships, attendance, events and serving.",
 });
 
 const SCATTERED = [

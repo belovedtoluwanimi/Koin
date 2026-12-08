@@ -149,7 +149,6 @@ export type BranchNumbers = {
   groupActive: number;
   careOpen: number;
   prayerNew: number;
-  giving: { currency: string; total: number }[];
 };
 
 /**
@@ -178,12 +177,9 @@ export async function networkOverview(n: Network) {
       groupActive: k.groupConnection?.active ?? 0,
       careOpen: k.care?.open ?? 0,
       prayerNew: k.prayer?.newThisMonth ?? 0,
-      giving: k.giving ?? [],
     });
   }
   const sum = (f: (r: BranchNumbers) => number) => rows.reduce((s, r) => s + f(r), 0);
-  const giving = new Map<string, number>();
-  for (const r of rows) for (const g of r.giving) giving.set(g.currency, (giving.get(g.currency) ?? 0) + g.total);
   const total = {
     churches: rows.length,
     people: sum((r) => r.people),
@@ -195,7 +191,6 @@ export async function networkOverview(n: Network) {
     groupActive: sum((r) => r.groupActive),
     careOpen: sum((r) => r.careOpen),
     prayerNew: sum((r) => r.prayerNew),
-    giving: [...giving].map(([currency, t]) => ({ currency, total: t })),
   };
   return { rows, total };
 }

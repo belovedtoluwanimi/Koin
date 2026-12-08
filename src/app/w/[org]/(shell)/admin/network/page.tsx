@@ -48,7 +48,7 @@ export default async function NetworkPage({ params, searchParams }: { params: Pr
               <p className="font-medium text-ink">What the network can see</p>
               <p className="mt-1">
                 Its admins ({n.admins.map((a) => a.name).join(", ")}) see this church&apos;s <strong>numbers only</strong>: how many people, visitors and new people, Sunday attendance, how many are in groups,
-                open care cases, new prayer requests and the month&apos;s giving total. They never see names, contact details, notes or prayer requests, and they can&apos;t change anything here.
+                open care cases and new prayer requests. They never see names, contact details, notes or prayer requests, and they can&apos;t change anything here.
               </p>
             </div>
             <div className="mt-5 flex flex-wrap items-center gap-3">

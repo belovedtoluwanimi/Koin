@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, Globe, MapPin, ScanLine, Ticket, Users } from "lucide-react";
+import { CalendarDays, ChevronLeft, Globe, MapPin, ScanLine, Users } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/app/access-denied";
@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { AddRegistrationButton, CopyLinkButton, DeleteEventButton, EditEventButton, RegistrationActions } from "@/components/events/event-forms";
 import { Avatar, Badge, Card, CardHeader, EmptyState, PageHeader, Progress } from "@/components/ui/primitives";
 import { label } from "@/lib/constants";
-import { formatMoney } from "@/lib/money";
 import { formatInZone, toLocalInput } from "@/lib/dates";
 import { cn, plural } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
@@ -63,7 +62,6 @@ export default async function EventPage({ params }: { params: Promise<{ org: str
                   capacity: e.capacity,
                   isPublic: e.isPublic,
                   registrationOpen: e.registrationOpen,
-                  price: e.priceMinor ? String(e.priceMinor / 100) : "",
                   waitlist: e.waitlist,
                 }}
               />
@@ -76,7 +74,7 @@ export default async function EventPage({ params }: { params: Promise<{ org: str
         <Card>
           <CardHeader
             title="Registrations"
-            description={`${plural(stats.registered, "person", "people")} · ${plural(stats.places, "place")} taken${stats.attended ? ` · ${stats.attended} checked in` : ""}${stats.awaitingPayment ? ` · ${stats.awaitingPayment} awaiting payment` : ""}${stats.waitlisted ? ` · ${stats.waitlisted} on the waiting list` : ""}`}
+            description={`${plural(stats.registered, "person", "people")} · ${plural(stats.places, "place")} taken${stats.attended ? ` · ${stats.attended} checked in` : ""}${stats.waitlisted ? ` · ${stats.waitlisted} on the waiting list` : ""}`}
           />
           {registrations.length === 0 ? (
             <EmptyState icon={<Users />} title="No registrations yet" description={e.isPublic ? "Share the registration link on WhatsApp or your church's social media." : "Register people from your directory."} />
@@ -99,7 +97,6 @@ export default async function EventPage({ params }: { params: Promise<{ org: str
                         {r.guests ? `+${plural(r.guests, "guest")} · ` : ""}
                         {label(r.source)}
                         {r.phone ? ` · ${r.phone}` : ""}
-                        {r.amountPaidMinor ? ` · paid ${formatMoney(r.amountPaidMinor, e.currency)}` : ""}
                         {r.ticketCode ? ` · ${r.ticketCode}` : ""}
                       </p>
                     </div>
@@ -131,15 +128,6 @@ export default async function EventPage({ params }: { params: Promise<{ org: str
                 </dt>
                 {e.capacity !== null && <Progress value={(stats.places / e.capacity) * 100} label="Capacity used" />}
               </div>
-              {e.priceMinor ? (
-                <div className="flex items-start gap-2.5" data-testid="event-tickets">
-                  <Ticket className="mt-0.5 size-4 shrink-0 text-sand-400" />
-                  <dd>
-                    {formatMoney(e.priceMinor, e.currency)} a place
-                    {ctx.can("giving.view") && <span className="block text-xs text-sand-500">{formatMoney(stats.paidMinor, e.currency)} paid so far</span>}
-                  </dd>
-                </div>
-              ) : null}
               <div className="flex flex-wrap gap-1.5">
                 {e.isPublic ? (
                   <Badge tone="info">

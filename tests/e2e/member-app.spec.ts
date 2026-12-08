@@ -35,8 +35,6 @@ test("member app: sign in with a code, see news and events, pray, ask for a prof
   const [event] = await db(
     (sql) => sql`insert into events (organization_id, title, starts_at, is_public, registration_open) values (${org!.id}, ${`Picnic ${stamp}`}, now() + interval '10 days', true, true) returning id`,
   );
-  const [fund] = await db((sql) => sql`select id from funds where organization_id = ${org!.id} order by position limit 1`);
-  await db((sql) => sql`insert into donations (organization_id, person_id, fund_id, amount_minor, received_at) values (${org!.id}, ${person!.id}, ${fund!.id}, 750000, current_date)`);
   try {
     // The church sends sign-in codes by SMS.
     await db((sql) => sql`update subscriptions set plan_code = 'growth' where organization_id = ${org!.id}`);
@@ -44,6 +42,8 @@ test("member app: sign in with a code, see news and events, pray, ask for a prof
     await login(page, "admin@gracecity.demo");
     await page.goto("/w/grace-city/admin/integrations#sms");
     const card = page.locator("#sms");
+    // Wait for the card to show either the form or "Connected" before deciding.
+    await expect(card.getByLabel("Termii API key").or(card.getByText("Connected", { exact: true })).first()).toBeVisible();
     if (await card.getByLabel("Termii API key").isVisible()) {
       await card.getByLabel("Termii API key").fill("TL-e2e-key-0123456789");
       await card.getByLabel("Sender ID").fill("GraceCity");
@@ -66,7 +66,7 @@ test("member app: sign in with a code, see news and events, pray, ask for a prof
 
     // Only news sent to members.
     await expect(page.getByText(`Harvest ${stamp}`)).toBeVisible();
-    await page.getByRole("link", { name: "News", exact: true }).click();
+    await page.getByRole("navigation", { name: "Member app" }).getByRole("link", { name: "News", exact: true }).click();
     await expect(page.getByText(`Harvest ${stamp}`)).toBeVisible();
     await expect(page.getByText(`Staff only ${stamp}`)).toHaveCount(0);
 
@@ -82,10 +82,6 @@ test("member app: sign in with a code, see news and events, pray, ask for a prof
     await page.getByLabel("How can we pray for you?").fill(`Travel mercies ${stamp}`);
     await page.getByRole("button", { name: "Send prayer request" }).click();
     await expect(page.getByText(`Travel mercies ${stamp}`)).toBeVisible();
-
-    // Giving.
-    await page.goto("/m/grace-city/giving");
-    await expect(page.getByTestId("giving-total")).toContainText("7,500");
 
     // Ask for a change; the team approves it.
     await page.getByRole("link", { name: "Me", exact: true }).click();
@@ -109,7 +105,6 @@ test("member app: sign in with a code, see news and events, pray, ask for a prof
     await page.goto("/m/grace-city/events");
     await expect(page).toHaveURL(/\/m\/grace-city\/login$/);
   } finally {
-    await db((sql) => sql`delete from donations where person_id = ${person!.id}`);
     await db((sql) => sql`delete from prayer_requests where person_id = ${person!.id}`);
     await db((sql) => sql`delete from messages where person_id = ${person!.id}`);
     await db((sql) => sql`delete from people where id = ${person!.id}`);

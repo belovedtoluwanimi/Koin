@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { cancelEventAction, prayerAction, profileChangeAction, registerEventAction, signOutAction } from "@/app/m/[slug]/actions";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, FormMessage, Input, Select, SubmitButton, Textarea, type ActionState } from "@/components/ui/form";
+import { useT } from "@/i18n/client";
 import { clearMemberCache } from "./service-worker";
 
 export function EventRegister({
@@ -15,7 +16,6 @@ export function EventRegister({
   guests,
   full,
   waitlist,
-  price,
   open,
 }: {
   slug: string;
@@ -26,15 +26,13 @@ export function EventRegister({
   guests: number;
   full: boolean;
   waitlist: boolean;
-  /** Formatted ticket price for paid events; those are bought on the church's event page. */
-  price: string | null;
   open: boolean;
 }) {
+  const t = useT();
   const [state, action] = useActionState(registered ? cancelEventAction : registerEventAction, undefined);
   const ticket = ticketCode ? `/c/${slug}/ticket/${ticketCode}` : null;
   if (registered) {
-    const label =
-      status === "waitlisted" ? "On the waiting list" : status === "pending_payment" ? "Waiting for payment" : `✓ You're registered${guests ? ` (+${guests})` : ""}`;
+    const label = status === "waitlisted" ? t("member.events.onWaitlist") : guests ? t("member.events.registeredGuests", { count: guests }) : t("member.events.registered");
     return (
       <form action={action} className="mt-3 flex flex-wrap items-center gap-3">
         <input type="hidden" name="slug" value={slug} />
@@ -42,41 +40,34 @@ export function EventRegister({
         <span className={status === "registered" || status === "attended" ? "text-[14px] font-medium text-emerald-700" : "text-[14px] font-medium text-warning"}>{label}</span>
         {ticket && status !== "waitlisted" && (
           <a href={ticket} className="text-[14px] font-medium text-emerald-700 underline">
-            {status === "pending_payment" ? "Pay now" : "Your ticket"}
+            {t("member.events.ticket")}
           </a>
         )}
         <SubmitButton variant="ghost" size="sm">
-          Cancel
+          {t("common.cancel")}
         </SubmitButton>
         {state?.error && <p className="w-full text-[13px] text-danger">{state.error}</p>}
       </form>
     );
   }
-  if (!open) return <p className="mt-3 text-[14px] text-sand-500">Registration is closed.</p>;
-  if (full && !waitlist) return <p className="mt-3 text-[14px] text-sand-500">This event is full.</p>;
-  if (price) {
-    return (
-      <a href={`/c/${slug}/events/${eventId}`} className="mt-3 inline-block text-[14px] font-medium text-emerald-700 underline">
-        {full ? "Join the waiting list" : `Get a ticket · ${price}`}
-      </a>
-    );
-  }
+  if (!open) return <p className="mt-3 text-[14px] text-sand-500">{t("member.events.closed")}</p>;
+  if (full && !waitlist) return <p className="mt-3 text-[14px] text-sand-500">{t("member.events.full")}</p>;
   return (
     <form action={action} className="mt-3 flex flex-wrap items-end gap-3">
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="eventId" value={eventId} />
-      <Field label="Guests with you" className="w-36">
+      <Field label={t("member.events.guests")} className="w-36">
         {(p) => (
           <Select {...p} name="guests" defaultValue="0" className="h-10">
             {[0, 1, 2, 3, 4, 5].map((n) => (
               <option key={n} value={n}>
-                {n === 0 ? "Just me" : `+${n}`}
+                {n === 0 ? t("event.justMe") : `+${n}`}
               </option>
             ))}
           </Select>
         )}
       </Field>
-      <SubmitButton>{full ? "Join the waiting list" : "Register"}</SubmitButton>
+      <SubmitButton>{full ? t("event.joinWaitlist") : t("event.register")}</SubmitButton>
       {state?.error && <p className="w-full text-[13px] text-danger">{state.error}</p>}
       {state?.message && !state.error && <p className="w-full text-[13px] text-sand-600">{state.message}</p>}
     </form>
@@ -84,6 +75,7 @@ export function EventRegister({
 }
 
 export function PrayerForm({ slug }: { slug: string }) {
+  const t = useT();
   const [key, setKey] = useState(0);
   const [state, action] = useActionState(async (s: ActionState, fd: FormData) => {
     const r = await prayerAction(s, fd);
@@ -95,23 +87,23 @@ export function PrayerForm({ slug }: { slug: string }) {
       <FormMessage state={state} />
       <form key={key} action={action} className="flex flex-col gap-4">
         <input type="hidden" name="slug" value={slug} />
-        <Field label="How can we pray for you?" error={state?.fieldErrors?.body}>
+        <Field label={t("member.prayer.how")} error={state?.fieldErrors?.body}>
           {(p) => <Textarea {...p} name="body" rows={4} required maxLength={4000} className="text-base" />}
         </Field>
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 text-[13px] font-medium text-sand-700">Who may see it?</legend>
+          <legend className="mb-1 text-[13px] font-medium text-sand-700">{t("prayer.whoMaySee")}</legend>
           {[
-            ["private", "Pastors only"],
-            ["team", "Our prayer team"],
+            ["private", t("prayer.pastorsOnly")],
+            ["team", t("prayer.ourTeam")],
           ].map(([v, l]) => (
             <label key={v} className="flex items-center gap-2 text-[15px]">
               <input type="radio" name="privacy" value={v} defaultChecked={v === "private"} className="size-4 accent-emerald-600" /> {l}
             </label>
           ))}
         </fieldset>
-        <Checkbox name="urgent" label="This is urgent" />
+        <Checkbox name="urgent" label={t("prayer.urgent")} />
         <div>
-          <SubmitButton size="lg">Send prayer request</SubmitButton>
+          <SubmitButton size="lg">{t("prayer.send")}</SubmitButton>
         </div>
       </form>
     </div>
@@ -121,6 +113,7 @@ export function PrayerForm({ slug }: { slug: string }) {
 type Profile = { preferredName: string | null; phone: string | null; email: string | null; address: string | null; city: string | null };
 
 export function ProfileChangeForm({ slug, person, householdAddress }: { slug: string; person: Profile; householdAddress: string | null | undefined }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [state, action] = useActionState(async (s: ActionState, fd: FormData) => {
     const r = await profileChangeAction(s, fd);
@@ -134,7 +127,7 @@ export function ProfileChangeForm({ slug, person, householdAddress }: { slug: st
         {state?.ok && <FormMessage state={state} />}
         <div>
           <Button variant="secondary" onClick={() => setOpen(true)}>
-            Update my details
+            {t("member.me.update")}
           </Button>
         </div>
       </div>
@@ -144,36 +137,36 @@ export function ProfileChangeForm({ slug, person, householdAddress }: { slug: st
     <form action={action} className="flex flex-col gap-4">
       <input type="hidden" name="slug" value={slug} />
       <FormMessage state={state} />
-      <p className="text-[14px] text-sand-600">The church office checks changes before they show here.</p>
-      <Field label="Preferred name" optional>
+      <p className="text-[14px] text-sand-600">{t("member.me.updateIntro")}</p>
+      <Field label={t("member.me.preferredName")} optional>
         {(p) => <Input {...p} name="preferredName" defaultValue={person.preferredName ?? ""} className="h-11 text-base" />}
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Phone" error={fe?.phone}>
+        <Field label={t("form.phone")} error={fe?.phone}>
           {(p) => <Input {...p} name="phone" type="tel" defaultValue={person.phone ?? ""} className="h-11 text-base" />}
         </Field>
-        <Field label="Email" error={fe?.email}>
+        <Field label={t("form.email")} error={fe?.email}>
           {(p) => <Input {...p} name="email" type="email" defaultValue={person.email ?? ""} className="h-11 text-base" />}
         </Field>
       </div>
-      <Field label="Address">
+      <Field label={t("form.address")}>
         {(p) => <Input {...p} name="address" defaultValue={person.address ?? ""} className="h-11 text-base" />}
       </Field>
-      <Field label="City">
+      <Field label={t("form.city")}>
         {(p) => <Input {...p} name="city" defaultValue={person.city ?? ""} className="h-11 text-base" />}
       </Field>
       {householdAddress !== undefined && (
-        <Field label="Household address" hint="Shared by everyone in your household.">
+        <Field label={t("member.me.householdAddress")} hint={t("member.me.householdHint")}>
           {(p) => <Input {...p} name="householdAddress" defaultValue={householdAddress ?? ""} className="h-11 text-base" />}
         </Field>
       )}
-      <Field label="Anything else?" optional hint="e.g. a new baby, or someone moved out.">
+      <Field label={t("member.me.anything")} optional hint={t("member.me.anythingHint")}>
         {(p) => <Textarea {...p} name="note" rows={2} maxLength={500} />}
       </Field>
       <div className="flex gap-2">
-        <SubmitButton>Send changes</SubmitButton>
+        <SubmitButton>{t("member.me.send")}</SubmitButton>
         <Button variant="ghost" onClick={() => setOpen(false)}>
-          Cancel
+          {t("common.cancel")}
         </Button>
       </div>
     </form>
@@ -181,6 +174,7 @@ export function ProfileChangeForm({ slug, person, householdAddress }: { slug: st
 }
 
 export function SignOut({ slug }: { slug: string }) {
+  const t = useT();
   return (
     <form
       action={async (fd) => {
@@ -190,7 +184,7 @@ export function SignOut({ slug }: { slug: string }) {
     >
       <input type="hidden" name="slug" value={slug} />
       <SubmitButton variant="secondary">
-        <LogOut /> Sign out
+        <LogOut /> {t("common.signOut")}
       </SubmitButton>
     </form>
   );

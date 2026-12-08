@@ -32,6 +32,16 @@ const schema = z.object({
   WHATSAPP_APP_SECRET: z.string().optional(),
   /** Paystack secret key (sk_live_… or sk_test_…). Without it, paid plans can't be bought online. */
   PAYSTACK_SECRET_KEY: z.string().optional(),
+  /**
+   * File storage: any S3-compatible bucket (Cloudflare R2, AWS S3, Backblaze B2…). When all four are set,
+   * uploads go there and files already in the database are moved across. Without them, files stay in Postgres.
+   */
+  STORAGE_ENDPOINT: z.url().optional(),
+  STORAGE_BUCKET: z.string().optional(),
+  STORAGE_ACCESS_KEY_ID: z.string().optional(),
+  STORAGE_SECRET_ACCESS_KEY: z.string().optional(),
+  /** Usually "auto" for Cloudflare R2; the bucket's region for AWS. */
+  STORAGE_REGION: z.string().default("auto"),
   /** Comma-separated emails of KOIN staff who can create pilot links at /platform. */
   PLATFORM_ADMIN_EMAILS: z.string().optional(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),

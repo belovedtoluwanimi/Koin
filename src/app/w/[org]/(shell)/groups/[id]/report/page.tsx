@@ -46,7 +46,6 @@ export default async function GroupReportPage({ params, searchParams }: { params
             visitors: [],
             testimonies: r?.testimonies ?? "",
             prayerPoints: r?.prayerPoints ?? "",
-            offering: r?.offeringMinor ? String(r.offeringMinor / 100) : "",
             notes: r?.notes ?? "",
             needsAttention: r?.needsAttention ?? "",
           }}

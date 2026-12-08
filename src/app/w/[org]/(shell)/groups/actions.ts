@@ -96,7 +96,6 @@ export async function submitReportAction(slug: string, id: string, _: ActionStat
       visitors: names.map((name, i) => ({ name: name.trim(), phone: phones[i]?.trim() || null })).filter((v) => v.name),
       testimonies: str(fd, "testimonies"),
       prayerPoints: str(fd, "prayerPoints"),
-      offering: str(fd, "offering"),
       notes: str(fd, "notes"),
       needsAttention: str(fd, "needsAttention"),
     });
@@ -113,14 +112,5 @@ export async function nudgeLeaderAction(slug: string, id: string): Promise<Actio
     const ctx = await requireOrg(slug);
     const name = await reports.nudgeLeader(ctx, id);
     return `Reminder sent to the leader of ${name}.`;
-  });
-}
-
-export async function confirmOfferingAction(slug: string, reportId: string): Promise<ActionState> {
-  return act(async () => {
-    const ctx = await requireOrg(slug, "giving.manage");
-    await reports.confirmOffering(ctx, reportId);
-    revalidatePath(`/w/${slug}/groups/reports`);
-    return "Offering confirmed.";
   });
 }

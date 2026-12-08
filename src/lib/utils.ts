@@ -20,23 +20,25 @@ export function toDate(d: Date | string | null | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export function formatDate(d: Date | string | null | undefined, opts: { short?: boolean } = {}) {
+export function formatDate(d: Date | string | null | undefined, opts: { short?: boolean; locale?: string } = {}) {
   const date = toDate(d);
   if (!date) return "—";
-  return (opts.short && date.getFullYear() === new Date().getFullYear() ? shortFmt : dateFmt).format(date);
+  const short = opts.short && date.getFullYear() === new Date().getFullYear();
+  if (opts.locale && opts.locale !== "en-GB") return new Intl.DateTimeFormat(opts.locale, { day: "numeric", month: "short", ...(short ? {} : { year: "numeric" }) }).format(date);
+  return (short ? shortFmt : dateFmt).format(date);
 }
 
 /**
  * Date and time of an instant. Pass the church's time zone so a 6:30 PM class
  * reads 6:30 PM for the team, whatever zone the server happens to run in.
  */
-export function formatDateTime(d: Date | string | null | undefined, timeZone?: string) {
+export function formatDateTime(d: Date | string | null | undefined, timeZone?: string, locale = "en-GB") {
   const date = toDate(d);
   if (!date) return "—";
-  if (!timeZone) return `${formatDate(date, { short: true })}, ${timeFmt.format(date)}`;
+  if (!timeZone) return `${formatDate(date, { short: true, locale })}, ${locale === "en-GB" ? timeFmt.format(date) : new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(date)}`;
   const sameYear = zonedParts(date, timeZone).year === zonedParts(new Date(), timeZone).year;
-  const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone }).format(date);
-  return `${day}, ${new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "2-digit", timeZone }).format(date)}`;
+  const day = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone }).format(date);
+  return `${day}, ${new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone }).format(date)}`;
 }
 
 function zonedParts(date: Date, timeZone: string) {

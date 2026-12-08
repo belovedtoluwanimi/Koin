@@ -68,7 +68,6 @@ async function main() {
     ["femi@gracecity.demo", "Sunday School Superintendent"],
     ["nkechi@gracecity.demo", "House Fellowship Coordinator"],
     ["ada@gracecity.demo", "Follow-Up Team"],
-    ["bisi@gracecity.demo", "Finance"],
     ["admin@hopechapel.demo", "Owner (second church)"],
   ])
     console.log(`  ${email.padEnd(26)} ${role}`);

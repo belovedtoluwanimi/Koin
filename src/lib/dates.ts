@@ -111,12 +111,14 @@ export function formatInZone(
   at: Date | string,
   timezone: string,
   opts: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" },
+  /** An Intl locale for the month and day names (see dateLocale in src/i18n/config.ts). */
+  locale = "en-GB",
 ): string {
   const d = typeof at === "string" ? new Date(at) : at;
   try {
-    return new Intl.DateTimeFormat("en-GB", { ...opts, timeZone: timezone }).format(d);
+    return new Intl.DateTimeFormat(locale, { ...opts, timeZone: timezone }).format(d);
   } catch {
-    return new Intl.DateTimeFormat("en-GB", opts).format(d);
+    return new Intl.DateTimeFormat(locale, opts).format(d);
   }
 }
 

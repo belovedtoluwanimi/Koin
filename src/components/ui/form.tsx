@@ -3,6 +3,7 @@ import { Switch as RSwitch } from "radix-ui";
 import { useFormStatus } from "react-dom";
 import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
 import { CircleAlert, CircleCheck, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { useTOrEnglish } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 import { Button, type ButtonProps } from "./button";
 
@@ -17,6 +18,7 @@ export function Input({ className, ...props }: ComponentProps<"input">) {
 /** Password box with a show/hide button, so people can check what they typed. */
 function PasswordInput({ className, ...props }: ComponentProps<"input">) {
   const [visible, setVisible] = useState(false);
+  const t = useTOrEnglish();
   return (
     <div className={cn("relative", className?.includes("max-w") && className.match(/max-w-\S+/)?.[0])}>
       <input {...props} type={visible ? "text" : "password"} className={cn(control, "h-11 pr-11 sm:h-10", className)} />
@@ -24,11 +26,11 @@ function PasswordInput({ className, ...props }: ComponentProps<"input">) {
         type="button"
         onClick={() => setVisible((v) => !v)}
         aria-pressed={visible}
-        title={visible ? "Hide password" : "Show password"}
+        title={visible ? t("form.hidePassword") : t("form.showPassword")}
         className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-md text-sand-500 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-emerald-500"
       >
         {visible ? <EyeOff className="size-[18px]" aria-hidden /> : <Eye className="size-[18px]" aria-hidden />}
-        <span className="sr-only">{visible ? "Hide password" : "Show password"}</span>
+        <span className="sr-only">{visible ? t("form.hidePassword") : t("form.showPassword")}</span>
       </button>
     </div>
   );
@@ -74,13 +76,14 @@ export function Field({
   optional?: boolean;
 }) {
   const id = useId();
+  const t = useTOrEnglish();
   const msg = Array.isArray(error) ? error[0] : error;
   const describedBy = msg ? `${id}-err` : hint ? `${id}-hint` : undefined;
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       <Label htmlFor={id}>
         {label}
-        {optional && <span className="ml-1 font-normal text-sand-400">optional</span>}
+        {optional && <span className="ml-1 font-normal text-sand-400">{t("form.optional")}</span>}
       </Label>
       {children({ id, "aria-invalid": msg ? true : undefined, "aria-describedby": describedBy })}
       {msg ? (

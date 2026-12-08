@@ -18,7 +18,6 @@ import { Button } from "@/components/ui/button";
 import { Avatar, Badge, Card, CardHeader, Progress } from "@/components/ui/primitives";
 import { label } from "@/lib/constants";
 import { formatDayMonth, hasRealYear } from "@/lib/dates";
-import { formatMoney } from "@/lib/money";
 import { cn, formatDate, relative } from "@/lib/utils";
 import { todayIn } from "@/lib/dates";
 import { requireOrgPage } from "@/server/authz/context";
@@ -26,7 +25,6 @@ import { NotFoundError } from "@/server/errors";
 import { listActivities } from "@/server/services/activity";
 import { personServiceAttendance } from "@/server/services/attendance";
 import { listCases } from "@/server/services/care";
-import { personGiving } from "@/server/services/giving";
 import { personServing } from "@/server/services/serving";
 import { BlockoutForm, RemoveBlockout } from "@/components/serving/serving";
 import { getHouseholdForPerson } from "@/server/services/households";
@@ -67,9 +65,8 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   const canCare = ctx.can("care.view") || ctx.can("care.view_all");
 
   const canMerge = ctx.can("people.edit") && ctx.can("people.delete");
-  const [household, giving, sundays, duplicates, serve] = await Promise.all([
+  const [household, sundays, duplicates, serve] = await Promise.all([
     getHouseholdForPerson(ctx, id),
-    ctx.can("giving.view") ? personGiving(ctx, id) : null,
     ctx.canAny("attendance.view", "attendance.record") ? personServiceAttendance(ctx, id) : null,
     canMerge ? possibleDuplicatesOf(ctx, id) : [],
     ctx.canAny("serving.view", "serving.manage") ? personServing(ctx, id) : null,
@@ -510,44 +507,6 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
               </div>
             </Card>
           )}
-          {giving && (
-            <Card>
-              <CardHeader
-                title="Giving"
-                description={
-                  giving.yearToDate.length
-                    ? `${giving.year} so far: ${giving.yearToDate.map((t) => formatMoney(t.total, t.currency)).join(" + ")}`
-                    : `No gifts recorded in ${giving.year}`
-                }
-                action={
-                  <span className="flex gap-3">
-                    <Link href={`${base}/giving/statement?person=${id}&year=${giving.year}`} className="text-[13px] font-medium text-emerald-700 hover:underline">
-                      Statement
-                    </Link>
-                    <Link href={`${base}/giving?person=${id}`} className="text-[13px] font-medium text-emerald-700 hover:underline">
-                      All giving
-                    </Link>
-                  </span>
-                }
-              />
-              {giving.recent.length > 0 && (
-                <ul className="divide-y divide-sand-100 px-5 pb-3">
-                  {giving.recent.slice(0, 5).map((d) => (
-                    <li key={d.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                      <span className="min-w-0">
-                        <span className="block truncate">{d.fundName}</span>
-                        <span className="block text-xs text-sand-500">
-                          {formatDate(d.receivedAt)} · {label(d.method)}
-                        </span>
-                      </span>
-                      <span className="font-medium tabular">{formatMoney(d.amountMinor, d.currency)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          )}
-
           {canCare && (
             <Card>
               <CardHeader

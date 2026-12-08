@@ -55,7 +55,7 @@ export const PLAN_KIND_LABELS: Record<(typeof PLAN_KINDS)[number], string> = {
 export const REMINDER_DAYS = 2;
 
 /** "Sunday 14 December" for a YYYY-MM-DD date. */
-export const longDate = (date: string) => new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));
+export const longDate = (date: string, locale = "en-GB") => new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));
 const at = (time: string | null) => (time ? `, ${time}` : "");
 
 function requireView(ctx: Ctx) {

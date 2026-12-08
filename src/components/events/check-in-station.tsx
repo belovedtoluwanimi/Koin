@@ -87,7 +87,7 @@ export function CheckInStation({ slug, eventId, people }: { slug: string; eventI
   }, [people, query]);
 
   const here = people.filter((p) => checkedIn.has(p.id)).reduce((n, p) => n + 1 + p.guests, 0);
-  // Only people with a place are expected; the waiting list and unpaid tickets aren't (yet).
+  // Only people with a place are expected; the waiting list isn't (yet).
   const expected = people.filter((p) => p.status === "registered" || p.status === "attended" || checkedIn.has(p.id)).reduce((n, p) => n + 1 + p.guests, 0);
 
   return (
@@ -158,7 +158,7 @@ export function CheckInStation({ slug, eventId, people }: { slug: string; eventI
                   <p className="truncate text-sm font-medium">{p.name}</p>
                   <p className="text-xs text-sand-500">
                     {p.guests ? `+${p.guests} ${p.guests === 1 ? "guest" : "guests"}` : "No guests"}
-                    {!ready && ` · ${p.status === "waitlisted" ? "on the waiting list" : "not paid yet"}`}
+                    {!ready && ` · ${p.status === "waitlisted" ? "on the waiting list" : "no place yet"}`}
                   </p>
                 </div>
                 {done ? (

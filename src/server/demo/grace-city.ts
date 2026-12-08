@@ -295,45 +295,6 @@ async function seedEvents(tx: Tx, orgId: string, creatorId: string, regulars: Se
   }
 }
 
-async function seedGiving(tx: Tx, orgId: string, recorderId: string, regulars: SeedPerson[], sarahId: string) {
-  const fundRows = await tx.select().from(s.funds).where(eq(s.funds.organizationId, orgId));
-  const fund = (name: string) => fundRows.find((f) => f.name === name)!.id;
-  const lastSunday = lastWeekday(today());
-  const rows: (typeof s.donations.$inferInsert)[] = [];
-  const naira = (min: number, max: number, step = 500) => Math.round(int(min, max) / step) * step * 100;
-  // Sunday offering batches (anonymous totals per fund) for 13 weeks.
-  for (let w = 0; w < 13; w++) {
-    const day = addDays(lastSunday, -7 * w);
-    rows.push({ organizationId: orgId, fundId: fund("Offering"), amountMinor: naira(380_000, 920_000, 50), method: "cash", receivedAt: day, note: "Sunday offering (both services)", recordedById: recorderId });
-    if (chance(0.5)) rows.push({ organizationId: orgId, fundId: fund("Building"), amountMinor: naira(80_000, 400_000), method: "cash", receivedAt: day, note: "Building fund basket", recordedById: recorderId });
-    if (w % 4 === 1) rows.push({ organizationId: orgId, fundId: fund("Welfare"), amountMinor: naira(40_000, 150_000), method: "cash", receivedAt: day, note: "Welfare collection", recordedById: recorderId });
-  }
-  // Tithes and personal gifts from ~180 givers over the last three months.
-  const givers = [sarahId, ...regulars.slice(30, 210).map((p) => p.id)];
-  for (const personId of givers) {
-    const base = personId === sarahId ? 45_000 : int(5, 250) * 1000;
-    const method = pick(["transfer", "transfer", "transfer", "cash", "card"] as const);
-    for (let m = 0; m < 3; m++) {
-      if (personId !== sarahId && chance(0.18)) continue;
-      const received = addDays(lastSunday, -28 * m - int(0, 20));
-      rows.push({
-        organizationId: orgId,
-        personId,
-        fundId: fund("Tithe"),
-        amountMinor: base * 100,
-        method,
-        reference: method === "transfer" ? `TRF/${int(100000, 999999)}` : null,
-        receivedAt: received > today() ? today() : received,
-        recordedById: recorderId,
-      });
-      if (chance(0.12)) {
-        rows.push({ organizationId: orgId, personId, fundId: fund(pick(["Building", "Missions", "Welfare"])), amountMinor: naira(5_000, 100_000), method, receivedAt: addDays(received, -int(0, 6)), recordedById: recorderId });
-      }
-    }
-  }
-  for (let i = 0; i < rows.length; i += 500) await tx.insert(s.donations).values(rows.slice(i, i + 500));
-}
-
 export type GraceCityOptions = {
   /** The church's address in KOIN (/w/<slug>). */
   slug: string;
@@ -349,7 +310,7 @@ export type GraceCityOptions = {
 
 /**
  * Builds Grace City Church: a fictional Lagos church with a full team, people, visitors and follow-up,
- * groups, classes, discipleship, prayer, care, events and giving, all dated relative to today.
+ * groups, classes, discipleship, prayer, care and events, all dated relative to today.
  * Used by `npm run db:seed` and by the public demo (/demo), which rebuilds it every night.
  */
 export async function buildGraceCity(opts: GraceCityOptions) {
@@ -370,7 +331,6 @@ export async function buildGraceCity(opts: GraceCityOptions) {
     samuel: await makeUser("Samuel Eze", `samuel@${domain}`, hash, demo),
     grace: await makeUser("Grace Owusu", `grace@${domain}`, hash, demo),
     kunle: await makeUser("Kunle Coker", `kunle@${domain}`, hash, demo),
-    bisi: await makeUser("Bisi Lawal", `bisi@${domain}`, hash, demo),
     femi: await makeUser("Femi Adeyemi", `femi@${domain}`, hash, demo),
     ada: await makeUser("Ada Nwosu", `ada@${domain}`, hash, demo),
     nkechi: await makeUser("Nkechi Obi", `nkechi@${domain}`, hash, demo),
@@ -409,7 +369,6 @@ export async function buildGraceCity(opts: GraceCityOptions) {
     await addMember(tx, orgId, team.samuel, R.discipleship_leader, "Discipleship Pastor");
     await addMember(tx, orgId, team.grace, R.group_leader, "Young Adults Leader");
     await addMember(tx, orgId, team.kunle, R.group_leader, "Home Cell Leader");
-    await addMember(tx, orgId, team.bisi, R.finance, "Finance Officer");
     await addMember(tx, orgId, team.femi, R.sunday_school_superintendent, "Sunday School Superintendent");
     await addMember(tx, orgId, team.ada, R.followup_team, "Follow-Up Team");
     await addMember(tx, orgId, team.nkechi, R.house_fellowship_coordinator, "House Fellowship Coordinator");
@@ -753,10 +712,9 @@ export async function buildGraceCity(opts: GraceCityOptions) {
       { organizationId: orgId, actorId: ownerId, action: "integration.disconnected", summary: "Reviewed integrations (WhatsApp not yet connected)", createdAt: daysAgo(9) },
     ]);
 
-    // ── Households, celebrations, events and giving ───────────
+    // ── Households, celebrations and events ───────────
     await seedFamilies(tx, orgId, regulars, sarah.id);
     await seedEvents(tx, orgId, team.david, regulars, visitors);
-    await seedGiving(tx, orgId, team.bisi, regulars, sarah.id);
     return { orgId, slug: opts.slug, people: inserted.length, team: { ...team, owner: ownerId } };
   });
 }

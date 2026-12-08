@@ -15,7 +15,7 @@ test("dashboard shows the church at a glance and this week's celebrations", asyn
   await login(page, "admin@gracecity.demo");
   await expect(page.getByRole("heading", { name: "Church at a glance" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Sunday attendance/ })).toHaveAttribute("href", "/w/grace-city/attendance");
-  await expect(page.getByRole("link", { name: /Giving this month/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /New people this month/ })).toBeVisible();
   const card = page.locator("#celebrations");
   await expect(card.getByRole("heading", { name: "Celebrations this week" })).toBeVisible();
   const wa = card.getByRole("link", { name: /a WhatsApp greeting/ }).first();
@@ -138,25 +138,11 @@ test("public event registration creates a visitor and shows on the event", async
   await expect(page.getByText(`${first} Guest`)).toBeVisible();
 });
 
-test("giving: finance records a gift; a pastor can't see giving", async ({ page, browser }) => {
-  await login(page, "bisi@gracecity.demo");
-  await page.goto("/w/grace-city/giving");
-  await page.getByRole("button", { name: "Record gift" }).click();
-  await page.getByLabel("Amount").fill("12,345");
-  await page.getByLabel("Note").fill("E2E gift");
-  await page.getByRole("dialog").getByRole("button", { name: "Record gift" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Gift recorded." }).first()).toBeVisible();
-  await page.keyboard.press("Escape");
-  await page.reload();
-  await expect(page.getByText("₦12,345").first()).toBeVisible();
-
-  const ctx = await browser.newContext();
-  const p2 = await ctx.newPage();
-  await login(p2, "david@gracecity.demo");
-  await expect(p2.getByRole("link", { name: "Giving" })).toHaveCount(0);
-  await p2.goto("/w/grace-city/giving");
-  await expect(p2.getByText("You don't have access to giving records")).toBeVisible();
-  const res = await p2.request.get("/api/v1/orgs/grace-city/giving/export");
-  expect(res.status()).toBe(403);
-  await ctx.close();
+test("giving has been taken out: no menu entry, and its old addresses are gone", async ({ page }) => {
+  await login(page, "admin@gracecity.demo");
+  await expect(page.getByRole("link", { name: "Giving", exact: true })).toHaveCount(0);
+  for (const path of ["/w/grace-city/giving", "/c/grace-city/give"]) {
+    expect((await page.goto(path))?.status(), path).toBe(404);
+  }
+  expect((await page.request.get("/api/v1/orgs/grace-city/giving/export")).status()).toBe(404);
 });

@@ -3,18 +3,18 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionState } from "@/components/ui/form";
-import { act, bool, DEMO_MESSAGE, str } from "@/server/action";
+import { getT } from "@/i18n/server";
+import type { T } from "@/i18n/t";
+import { act, bool, str } from "@/server/action";
 import { clientInfo } from "@/server/auth/session";
 import { systemCtx } from "@/server/authz/context";
 import { runInTenant } from "@/server/db";
 import { NotFoundError, ValidationError } from "@/server/errors";
 import { rateLimit } from "@/server/rate-limit";
-import { startTicketPayment } from "@/server/services/event-tickets";
 import { publicRegistrationInput, registerPublic } from "@/server/services/events";
 import { createVisitor } from "@/server/services/followup";
 import { findPublicOrganization } from "@/server/services/organizations";
 import { phoneSchema } from "@/server/services/people";
-import { startGift } from "@/server/services/online-giving";
 import { createPrayer } from "@/server/services/prayer";
 import * as serving from "@/server/services/serving";
 import * as checkin from "@/server/services/checkin";
@@ -22,8 +22,8 @@ import * as checkin from "@/server/services/checkin";
 const MIN_FILL_MS = 3000;
 
 /** The demo church's public pages can be looked at, but nothing sent from them is saved. */
-function notDemo(org: { isDemo: boolean }) {
-  if (org.isDemo) throw new ValidationError(DEMO_MESSAGE);
+function notDemo(org: { isDemo: boolean }, t: T) {
+  if (org.isDemo) throw new ValidationError(t("common.demo"));
 }
 
 /**
@@ -34,26 +34,27 @@ function notDemo(org: { isDemo: boolean }) {
 async function guard(fd: FormData) {
   const slug = str(fd, "slug");
   const org = await findPublicOrganization(slug);
-  if (!org || !org.formsEnabled) throw new NotFoundError("This form isn't available.");
-  notDemo(org);
+  const t = await getT(org?.language);
+  if (!org || !org.formsEnabled) throw new NotFoundError(t("public.formUnavailable"));
+  notDemo(org, t);
   const { ip } = await clientInfo();
   await rateLimit(`public:${org.slug}:${ip}`, 10, 3600);
   const started = Number(str(fd, "t"));
   const tooFast = !Number.isFinite(started) || Date.now() - started < MIN_FILL_MS;
   const honeypot = str(fd, "website").trim() !== "";
-  return { org, bot: tooFast || honeypot };
+  return { org, t, bot: tooFast || honeypot };
 }
 
 const source = (fd: FormData) => (str(fd, "src") === "qr" ? ("qr" as const) : ("public_form" as const));
 const text = (max: number) => z.string().trim().max(max);
-const partDate = z.string().refine((v) => v !== "invalid", "Choose a day and month that exist (the year is optional)");
+const partDate = (t: T) => z.string().refine((v) => v !== "invalid", t("public.connect.err.date"));
 
 export async function submitConnectCard(_: ActionState, fd: FormData): Promise<ActionState> {
   return act(async () => {
-    const { org, bot } = await guard(fd);
+    const { org, t, bot } = await guard(fd);
     const input = z
       .object({
-        firstName: text(80).min(1, "Please tell us your first name"),
+        firstName: text(80).min(1, t("public.connect.err.firstName")),
         lastName: text(80),
         phone: phoneSchema,
         email: z
@@ -61,19 +62,19 @@ export async function submitConnectCard(_: ActionState, fd: FormData): Promise<A
           .trim()
           .toLowerCase()
           .max(200)
-          .refine((v) => v === "" || z.email().safeParse(v).success, "Enter a valid email address"),
+          .refine((v) => v === "" || z.email().safeParse(v).success, t("form.err.email")),
         howHeard: text(120),
         prayer: text(2000),
         prayerPrivacy: z.enum(["private", "team", "anonymous"]).catch("private"),
-        dateOfBirth: partDate,
+        dateOfBirth: partDate(t),
         gender: z.enum(["female", "male", ""]).catch(""),
         maritalStatus: z.enum(["single", "married", "engaged", "widowed", "divorced", "separated", ""]).catch(""),
-        weddingAnniversary: partDate,
+        weddingAnniversary: partDate(t),
         city: text(100),
         address: text(300),
       })
       .superRefine((v, ctx) => {
-        if (!v.phone && !v.email) ctx.addIssue({ code: "custom", path: ["phone"], message: "Leave a phone number or email so we can reach you" });
+        if (!v.phone && !v.email) ctx.addIssue({ code: "custom", path: ["phone"], message: t("public.connect.err.reach") });
       })
       .parse({
         firstName: str(fd, "firstName"),
@@ -91,7 +92,7 @@ export async function submitConnectCard(_: ActionState, fd: FormData): Promise<A
         address: str(fd, "address"),
       });
     const data = { name: input.firstName, church: org.name };
-    if (bot) return { message: "Thank you", data };
+    if (bot) return { message: t("public.thankYou"), data };
 
     await runInTenant(org.id, null, async (tx) => {
       const ctx = systemCtx(org.id);
@@ -131,14 +132,14 @@ export async function submitConnectCard(_: ActionState, fd: FormData): Promise<A
         );
       }
     });
-    return { message: "Thank you", data };
+    return { message: t("public.thankYou"), data };
   });
 }
 
 /** Public event registration: finds or creates the person (new people start follow-up), respecting capacity. */
 export async function submitEventRegistration(_: ActionState, fd: FormData): Promise<ActionState> {
   return act(async () => {
-    const { org, bot } = await guard(fd);
+    const { org, t, bot } = await guard(fd);
     const raw = {
       firstName: str(fd, "firstName"),
       lastName: str(fd, "lastName"),
@@ -149,25 +150,20 @@ export async function submitEventRegistration(_: ActionState, fd: FormData): Pro
     };
     const input = publicRegistrationInput.parse(raw);
     const eventId = str(fd, "eventId");
-    if (bot) return { message: "Thank you", data: { name: input.firstName, already: false, status: "registered" } };
+    if (bot) return { message: t("public.thankYou"), data: { name: input.firstName, already: false, status: "registered" } };
     const r = await runInTenant(org.id, null, (tx) => registerPublic(systemCtx(org.id), eventId, raw, tx));
     const ticketUrl = `/c/${org.slug}/ticket/${r.ticketCode}`;
-    let payUrl: string | null = null;
-    if (r.status === "pending_payment") {
-      // Straight on to Paystack; if that fails, their ticket page has a Pay button to try again.
-      payUrl = await startTicketPayment(org, r.ticketCode).catch(() => null);
-    }
-    return { message: "Thank you", data: { name: input.firstName, already: r.already, status: r.status, ticketUrl, payUrl } };
+    return { message: t("public.thankYou"), data: { name: input.firstName, already: r.already, status: r.status, ticketUrl } };
   });
 }
 
 export async function submitPrayerRequest(_: ActionState, fd: FormData): Promise<ActionState> {
   return act(async () => {
-    const { org, bot } = await guard(fd);
+    const { org, t, bot } = await guard(fd);
     const anonymous = bool(fd, "anonymous");
     const input = z
       .object({
-        body: text(4000).min(3, "Share a little about what we can pray for"),
+        body: text(4000).min(3, t("public.prayer.err.body")),
         category: z.enum(["general", "health", "family", "provision", "guidance", "salvation", "thanksgiving", "other"]).catch("general"),
         privacy: z.enum(["private", "team"]).catch("private"),
         name: text(120),
@@ -183,9 +179,9 @@ export async function submitPrayerRequest(_: ActionState, fd: FormData): Promise
         urgent: bool(fd, "urgent"),
       });
     const data = { name: anonymous ? "" : input.name.split(" ")[0] ?? "", church: org.name };
-    if (bot) return { message: "Thank you", data };
+    if (bot) return { message: t("public.thankYou"), data };
     if (input.contact && !z.email().safeParse(input.contact).success && !phoneSchema.safeParse(input.contact).success) {
-      throw new ValidationError("Enter a valid phone number or email, or leave it blank.", { contact: ["Enter a valid phone number or email"] });
+      throw new ValidationError(t("public.prayer.err.contact"), { contact: [t("public.prayer.err.contactField")] });
     }
     await runInTenant(org.id, null, (tx) =>
       createPrayer(
@@ -203,7 +199,7 @@ export async function submitPrayerRequest(_: ActionState, fd: FormData): Promise
         tx,
       ),
     );
-    return { message: "Thank you", data };
+    return { message: t("public.thankYou"), data };
   });
 }
 
@@ -212,8 +208,9 @@ export async function submitPrayerRequest(_: ActionState, fd: FormData): Promise
 async function checkinGuard(fd: FormData) {
   const slug = str(fd, "slug");
   const org = await findPublicOrganization(slug);
-  if (!org || !org.formsEnabled) throw new NotFoundError("Check-in isn't available.");
-  notDemo(org);
+  const t = await getT(org?.language);
+  if (!org || !org.formsEnabled) throw new NotFoundError(t("public.checkin.unavailable"));
+  notDemo(org, t);
   const { ip } = await clientInfo();
   // Families check in together on one phone, so this is looser than the other forms.
   await rateLimit(`checkin:${org.slug}:${ip}`, 40, 3600);
@@ -244,64 +241,40 @@ export async function checkinFirstTimeAction(_: ActionState, fd: FormData): Prom
   });
 }
 
-/** Starts an online gift and hands back the church's own Paystack payment page. */
-export async function startGiftAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  return act(async () => {
-    const org = await findPublicOrganization(str(fd, "slug"));
-    if (!org) throw new NotFoundError("This page isn't available.");
-    notDemo(org);
-    const { ip } = await clientInfo();
-    await rateLimit(`give:${org.slug}:${ip}`, 10, 3600);
-    if (str(fd, "website").trim() !== "") throw new ValidationError("Please try again.");
-    const url = await startGift(org, { fundId: str(fd, "fundId"), amount: str(fd, "amount"), name: str(fd, "name"), email: str(fd, "email"), phone: str(fd, "phone") });
-    return { message: "Taking you to Paystack…", data: { url } };
-  });
-}
-
 /** A volunteer answers a rota request from the link in their message. */
 async function serveGuard(fd: FormData) {
   const org = await findPublicOrganization(str(fd, "slug"));
-  if (!org) throw new NotFoundError("This link isn't valid any more.");
-  notDemo(org);
+  const t = await getT(org?.language);
+  if (!org) throw new NotFoundError(t("public.serve.invalidTitle"));
+  notDemo(org, t);
   const { ip } = await clientInfo();
   await rateLimit(`serve:${org.slug}:${ip}`, 30, 3600);
   revalidatePath(`/c/${org.slug}/serve/${str(fd, "token")}`);
-  return org;
+  return { org, t };
 }
 
 export async function respondServeAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return act(async () => {
-    const org = await serveGuard(fd);
+    const { org, t } = await serveGuard(fd);
     const answer = str(fd, "answer") === "accept" ? "accept" : "decline";
     await serving.respond(org.id, str(fd, "token"), answer, str(fd, "reply"));
-    return answer === "accept" ? "Thank you! You're on the rota." : "Thanks for letting us know. We'll ask someone else.";
+    return answer === "accept" ? t("public.serve.thanksYes") : t("public.serve.thanksNo");
   });
 }
 
 export async function addAwayAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return act(async () => {
-    const org = await serveGuard(fd);
+    const { org, t } = await serveGuard(fd);
     await serving.addBlockoutByToken(org.id, str(fd, "token"), { startsOn: str(fd, "startsOn"), endsOn: str(fd, "endsOn") || str(fd, "startsOn"), reason: str(fd, "reason") });
-    return "Saved. We won't ask you to serve on those dates.";
+    return t("public.serve.awaySaved");
   });
 }
 
 export async function removeAwayAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return act(async () => {
-    const org = await serveGuard(fd);
+    const { org, t } = await serveGuard(fd);
     await serving.removeBlockout({ orgId: org.id, token: str(fd, "token") }, str(fd, "id"));
-    return "Removed.";
+    return t("public.serve.removed");
   });
 }
 
-/** Pay for a ticket that's waiting for payment (from the ticket page). */
-export async function payTicketAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  return act(async () => {
-    const org = await findPublicOrganization(str(fd, "slug"));
-    if (!org) throw new NotFoundError("This page isn't available.");
-    notDemo(org);
-    const { ip } = await clientInfo();
-    await rateLimit(`ticket-pay:${org.slug}:${ip}`, 20, 3600);
-    return { data: { url: await startTicketPayment(org, str(fd, "code")) } };
-  });
-}

@@ -1,10 +1,10 @@
-/** Attendance, celebrations, households, events and giving: service workflows, permissions and tenant isolation. */
+/** Attendance, celebrations, households and events: service workflows, permissions and tenant isolation. */
 import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { addDays, lastWeekday } from "@/lib/dates";
 import { systemCtx } from "@/server/authz/context";
 import { runInTenant } from "@/server/db";
-import { activities, attendance, auditLogs, donations, eventRegistrations, followUps, notifications, people } from "@/server/db/schema";
+import { attendance, eventRegistrations, followUps, notifications, people } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 import * as att from "@/server/services/attendance";
 import { listAbsentPeople, scanAbsences } from "@/server/services/absence";
@@ -12,7 +12,6 @@ import { getAttention } from "@/server/services/attention";
 import { churchCalendar } from "@/server/services/calendar";
 import * as cel from "@/server/services/celebrations";
 import * as ev from "@/server/services/events";
-import * as giving from "@/server/services/giving";
 import { addGroupMembers, saveGroup } from "@/server/services/groups";
 import * as hh from "@/server/services/households";
 import { createPerson, listPeople } from "@/server/services/people";
@@ -212,57 +211,12 @@ describe("events", () => {
   });
 });
 
-describe("giving", () => {
-  it("records gifts and offering batches, totals by fund, and stays out of the activity timeline", async () => {
-    const funds = await giving.listFunds(A.owner);
-    expect(funds.map((f) => f.name)).toEqual(["Tithe", "Offering", "Building", "Welfare", "Missions"]);
-    const giver = await createPerson(A.owner, { firstName: "Kemi", lastName: "Giver" });
-    const actsBefore = await runInTenant(A.orgId, null, (tx) => tx.select().from(activities).where(eq(activities.personId, giver.id)));
-
-    await giving.recordDonation(A.owner, { personId: giver.id, fundId: funds[0]!.id, amount: "25,000", method: "transfer", receivedAt: today });
-    const batch = await giving.recordOfferingBatch(A.owner, { receivedAt: today, method: "cash", amounts: { [funds[1]!.id]: "120000.50", [funds[2]!.id]: "" } });
-    expect(batch).toMatchObject({ funds: 1, total: 12_000_050 });
-
-    const summary = await giving.givingSummary(A.owner);
-    expect(summary.byFund.find((f) => f.fundName === "Tithe")?.total).toBe(2_500_000);
-    const mine = await giving.personGiving(A.owner, giver.id);
-    expect(mine.recent).toHaveLength(1);
-
-    const actsAfter = await runInTenant(A.orgId, null, (tx) => tx.select().from(activities).where(eq(activities.personId, giver.id)));
-    expect(actsAfter).toHaveLength(actsBefore.length);
-
-    const csv = await giving.exportDonationsCsv(A.owner, {});
-    expect(csv.split("\n")[0]).toMatch(/date/i);
-    expect(csv).toContain("25000.00");
-    const logged = await runInTenant(A.orgId, null, (tx) => tx.select().from(auditLogs).where(eq(auditLogs.action, "giving.exported")));
-    expect(logged.length).toBeGreaterThan(0);
-
-    await expect(giving.recordDonation(A.owner, { fundId: funds[0]!.id, amount: "0", receivedAt: today })).rejects.toThrow();
-  });
-
-  it("only owners and finance can see or record giving", async () => {
-    const funds = await giving.listFunds(A.owner);
-    const finance = await A.member("finance");
-    expect((await giving.listDonations(finance)).total).toBeGreaterThan(0);
-    await giving.recordDonation(finance, { fundId: funds[0]!.id, amount: 5000, receivedAt: today });
-    for (const role of ["pastor", "followup_leader", "care_team", "prayer_team", "group_leader"] as const) {
-      const m = await A.member(role);
-      expect(m.can("giving.view")).toBe(false);
-      await expect(giving.listDonations(m)).rejects.toBeInstanceOf(ForbiddenError);
-      await expect(giving.recordDonation(m, { fundId: funds[0]!.id, amount: 1, receivedAt: today })).rejects.toBeInstanceOf(ForbiddenError);
-      const kpis = await dashboardKpis(m);
-      expect(kpis.giving).toBeUndefined();
-    }
-  });
-});
-
 describe("tenant isolation for the new modules", () => {
-  it("Church B can't read or write Church A's attendance, events, households or giving", async () => {
+  it("Church B can't read or write Church A's attendance, events or households", async () => {
     const aSvc = (await att.listServices(A.owner))[0]!;
     const aOcc = await att.openOccurrence(A.owner, aSvc.id, addDays(lastWeekday(today), -14));
     const aEvent = await ev.saveEvent(A.owner, null, { title: "A only event", startsAt: local(4), isPublic: true });
     const aPerson = await createPerson(A.owner, { firstName: "Private", lastName: "Person" });
-    const aFund = (await giving.listFunds(A.owner))[0]!;
 
     await expect(att.getOccurrence(B.owner, aOcc)).rejects.toBeInstanceOf(NotFoundError);
     await expect(att.setPresence(B.owner, aOcc, aPerson.id, true)).rejects.toBeInstanceOf(NotFoundError);
@@ -270,15 +224,12 @@ describe("tenant isolation for the new modules", () => {
     await expect(ev.getEvent(B.owner, aEvent)).rejects.toBeInstanceOf(NotFoundError);
     expect(await ev.getPublicEvent(systemCtx(B.orgId), aEvent)).toBeNull();
     await expect(ev.addRegistrations(B.owner, aEvent, [aPerson.id])).rejects.toBeInstanceOf(NotFoundError);
-    await expect(giving.recordDonation(B.owner, { fundId: aFund.id, amount: 100, receivedAt: today })).rejects.toThrow();
-    expect((await giving.listFunds(B.owner)).some((f) => f.id === aFund.id)).toBe(false);
 
     // Raw reads in B's scope see none of A's rows, even without a WHERE clause.
     const leaked = await runInTenant(B.orgId, null, async (tx) => ({
-      donations: (await tx.select().from(donations)).filter((d) => d.organizationId === A.orgId).length,
       registrations: (await tx.select().from(eventRegistrations)).filter((r) => r.organizationId === A.orgId).length,
       attendance: (await tx.select().from(attendance)).filter((r) => r.organizationId === A.orgId).length,
     }));
-    expect(leaked).toEqual({ donations: 0, registrations: 0, attendance: 0 });
+    expect(leaked).toEqual({ registrations: 0, attendance: 0 });
   });
 });

@@ -12,6 +12,7 @@ import {
 import { KoinMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Field, FormMessage, Input, Select, SubmitButton, Switch, Textarea, type ActionState } from "@/components/ui/form";
+import { LOCALE_NAMES, LOCALES } from "@/i18n/config";
 import { STAGE_MILESTONE_LABELS, STAGE_MILESTONES, type StageMilestone } from "@/lib/constants";
 import { compressImage } from "@/lib/compress-image";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,8 @@ export type OrgProfile = {
   city: string | null;
   country: string | null;
   timezone: string;
+  /** Church settings only (not the setup wizard). */
+  language?: string;
   phone: string | null;
   email: string | null;
   website: string | null;
@@ -76,6 +79,19 @@ export function ProfileFields({ org, state, social = true }: { org: OrgProfile; 
           {(p) => <Input {...p} name="country" defaultValue={org.country ?? ""} autoComplete="country-name" />}
         </Field>
         <TimezoneSelect defaultValue={org.timezone} />
+        {org.language !== undefined && (
+          <Field label="Language of your public pages and member app" hint="Visitors and members can still pick their own language.">
+            {(p) => (
+              <Select {...p} name="language" defaultValue={org.language}>
+                {LOCALES.map((l) => (
+                  <option key={l} value={l}>
+                    {LOCALE_NAMES[l]}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        )}
         <Field label="Phone" optional>
           {(p) => <Input {...p} name="phone" type="tel" defaultValue={org.phone ?? ""} autoComplete="tel" />}
         </Field>
@@ -251,7 +267,7 @@ export function SettingsForm({
             <span>
               <span className="block text-sm font-medium">Member app</span>
               <span className="block text-[13px] text-sand-500">
-                People in your directory sign in with a code sent to their email or phone to see announcements, events, their groups, prayer requests and giving.
+                People in your directory sign in with a code sent to their email or phone to see announcements, events, their groups and prayer requests.
               </span>
             </span>
             <Switch checked={memberApp} onCheckedChange={setMemberApp} aria-label="Member app enabled" />

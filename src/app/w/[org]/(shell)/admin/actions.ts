@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { isLocale } from "@/i18n/config";
 import type { ActionState } from "@/components/ui/form";
 import { NOTIFICATION_TYPES } from "@/lib/constants";
 import { act, bool, list, str } from "@/server/action";
@@ -18,7 +19,6 @@ import { updateChurchSecurity } from "@/server/services/security";
 import * as customFields from "@/server/services/custom-fields";
 import * as membership from "@/server/services/membership";
 import * as sms from "@/server/services/sms";
-import { connectGiving } from "@/server/services/online-giving";
 
 const slugOf = (fd: FormData) => str(fd, "slug");
 const refresh = (slug: string, path: string) => revalidatePath(`/w/${slug}${path}`, "layout");
@@ -107,6 +107,8 @@ export async function profileAction(_: ActionState, fd: FormData): Promise<Actio
     if (name.length < 2) throw new ValidationError("Enter your church's name.", { name: ["Required"] });
     const tz = str(fd, "timezone");
     if (tz && !Intl.supportedValuesOf("timeZone").includes(tz)) throw new ValidationError("Choose a valid time zone.");
+    const language = str(fd, "language");
+    if (language && !isLocale(language)) throw new ValidationError("Choose one of the languages in the list.");
     const email = opt(fd, "email");
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ValidationError("Enter a valid email address.", { email: ["Invalid email"] });
     const urlOk = (v: string | null) => !v || /^https?:\/\/[^\s]+$/i.test(v);
@@ -127,6 +129,7 @@ export async function profileAction(_: ActionState, fd: FormData): Promise<Actio
       city: opt(fd, "city")?.slice(0, 100) ?? null,
       country: opt(fd, "country")?.slice(0, 100) ?? null,
       ...(tz ? { timezone: tz } : {}),
+      ...(language ? { language } : {}),
       phone: opt(fd, "phone")?.slice(0, 40) ?? null,
       email,
       website,
@@ -291,11 +294,10 @@ export async function testWhatsAppAction(_: ActionState, fd: FormData): Promise<
 export async function disconnectAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return act(async () => {
     const ctx = await requireOrg(slugOf(fd), "integrations.manage");
-    const p = str(fd, "provider");
-    const provider = p === "sms" || p === "paystack" ? p : "whatsapp";
-    await admin.disconnectIntegration(ctx, provider);
+    const sms = str(fd, "provider") === "sms";
+    await admin.disconnectIntegration(ctx, sms ? "sms" : "whatsapp");
     refresh(ctx.org.slug, "/admin/integrations");
-    return `${{ sms: "SMS", paystack: "Online giving", whatsapp: "WhatsApp" }[provider]} disconnected. Credentials were deleted.`;
+    return `${sms ? "SMS" : "WhatsApp"} disconnected. Credentials were deleted.`;
   });
 }
 
@@ -382,16 +384,5 @@ export async function churchSecurityAction(_: ActionState, fd: FormData): Promis
     await updateChurchSecurity(ctx, { requireTwoFactor: str(fd, "requireTwoFactor"), idleTimeoutMinutes: str(fd, "idleTimeoutMinutes") });
     refresh(ctx.org.slug, "/admin/security");
     return "Security settings saved.";
-  });
-}
-
-export async function connectGivingAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  return act(async () => {
-    const ctx = await requireOrg(slugOf(fd), "integrations.manage");
-    const mode = await connectGiving(ctx, { secretKey: str(fd, "secretKey") });
-    refresh(ctx.org.slug, "/admin/integrations");
-    return mode === "test"
-      ? "Paystack connected in test mode. Gifts use Paystack's test cards and no real money moves."
-      : "Paystack connected. Now add the webhook URL below in your Paystack settings.";
   });
 }

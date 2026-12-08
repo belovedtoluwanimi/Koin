@@ -2,11 +2,10 @@ import { ChevronLeft, ChevronRight, ClipboardList } from "lucide-react";
 import Link from "next/link";
 import { AccessDenied } from "@/components/app/access-denied";
 import { FilterTabs } from "@/components/app/filters";
-import { ConfirmOfferingButton, NudgeButton } from "@/components/groups/report-actions";
+import { NudgeButton } from "@/components/groups/report-actions";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, EmptyState, PageHeader, type Tone } from "@/components/ui/primitives";
 import { formatDayMonth } from "@/lib/dates";
-import { formatMoney } from "@/lib/money";
 import { cn, plural } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
 import { weeklyReportStatus, type ReportStatus } from "@/server/services/group-reports";
@@ -39,7 +38,6 @@ export default async function WeeklyReportsPage({ params, searchParams }: { para
     if (k) q.set("kind", k);
     return q.size ? `${base}?${q}` : base;
   };
-  const seeGiving = ctx.can("giving.view") || ctx.can("giving.manage");
   const order: ReportStatus[] = ["missing", "late", "due", "did_not_meet", "reported"];
   const items = [...data.items].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || a.name.localeCompare(b.name));
 
@@ -50,7 +48,7 @@ export default async function WeeklyReportsPage({ params, searchParams }: { para
       </Link>
       <PageHeader
         title="Weekly reports"
-        description={`${formatDayMonth(data.start)} – ${formatDayMonth(data.end)} · ${data.totals.reported} of ${plural(data.totals.groups, "group")} reported · ${plural(data.totals.present, "person", "people")} present · ${plural(data.totals.visitors, "visitor")}${seeGiving && data.totals.offeringMinor ? ` · ${formatMoney(data.totals.offeringMinor)} offering` : ""}`}
+        description={`${formatDayMonth(data.start)} – ${formatDayMonth(data.end)} · ${data.totals.reported} of ${plural(data.totals.groups, "group")} reported · ${plural(data.totals.present, "person", "people")} present · ${plural(data.totals.visitors, "visitor")}`}
         actions={
           <div className="flex items-center gap-1">
             <Button asChild variant="secondary" size="icon">
@@ -116,7 +114,6 @@ export default async function WeeklyReportsPage({ params, searchParams }: { para
                         <>
                           {" · "}
                           {r.present} present · {plural(r.visitors.length, "visitor")}
-                          {seeGiving && r.offeringMinor ? ` · ${formatMoney(r.offeringMinor)}${r.offeringConfirmedAt ? " (confirmed)" : " (to confirm)"}` : ""}
                         </>
                       )}
                     </p>
@@ -154,7 +151,6 @@ export default async function WeeklyReportsPage({ params, searchParams }: { para
                       </Button>
                     )}
                     {g.canNudge && (g.status === "late" || g.status === "missing") && <NudgeButton slug={org} groupId={g.id} groupName={g.name} />}
-                    {r?.offeringMinor && !r.offeringConfirmedAt && ctx.can("giving.manage") ? <ConfirmOfferingButton slug={org} reportId={r.id} /> : null}
                   </div>
                 </div>
               </li>

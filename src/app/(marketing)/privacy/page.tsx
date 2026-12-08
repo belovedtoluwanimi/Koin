@@ -29,7 +29,7 @@ export default function PrivacyPage() {
           title: "Two kinds of information",
           body: [
             <>
-              <strong>Your church&apos;s records</strong>: people, visitors, follow-up, care notes, prayer requests, groups, attendance, giving and messages. Your church
+              <strong>Your church&apos;s records</strong>: people, visitors, follow-up, care notes, prayer requests, groups, attendance and messages. Your church
               decides what is recorded and why, so your church is the data controller. <CompanyLine /> processes it only on your church&apos;s instructions, to run KOIN.
             </>,
             <>

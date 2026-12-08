@@ -2,6 +2,7 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
+import { useTOrEnglish } from "@/i18n/client";
 import { THEME_COOKIE, type Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { saveThemeAction } from "@/server/theme";
@@ -46,10 +47,10 @@ export function ThemeSync() {
   return null;
 }
 
-const OPTIONS: { value: Theme; label: string; icon: typeof Sun }[] = [
-  { value: "system", label: "System", icon: Monitor },
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
+const OPTIONS: { value: Theme; label: "theme.system" | "theme.light" | "theme.dark"; icon: typeof Sun }[] = [
+  { value: "system", label: "theme.system", icon: Monitor },
+  { value: "light", label: "theme.light", icon: Sun },
+  { value: "dark", label: "theme.dark", icon: Moon },
 ];
 
 export function ThemeSwitcher({ className, compact }: { className?: string; compact?: boolean }) {
@@ -61,12 +62,13 @@ export function ThemeSwitcher({ className, compact }: { className?: string; comp
     readCookie,
     () => null,
   );
-  const choose = (t: Theme) => {
-    setTheme(t);
-    void saveThemeAction(t);
+  const t = useTOrEnglish();
+  const choose = (v: Theme) => {
+    setTheme(v);
+    void saveThemeAction(v);
   };
   return (
-    <div role="radiogroup" aria-label="Appearance" className={cn("inline-flex rounded-lg bg-sand-100 p-1", className)}>
+    <div role="radiogroup" aria-label={t("theme.appearance")} className={cn("inline-flex rounded-lg bg-sand-100 p-1", className)}>
       {OPTIONS.map((o) => {
         const Icon = o.icon;
         const active = theme === o.value;
@@ -76,8 +78,8 @@ export function ThemeSwitcher({ className, compact }: { className?: string; comp
             type="button"
             role="radio"
             aria-checked={active}
-            aria-label={o.label}
-            title={o.label}
+            aria-label={t(o.label)}
+            title={t(o.label)}
             onClick={() => choose(o.value)}
             className={cn(
               "flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors",
@@ -86,7 +88,7 @@ export function ThemeSwitcher({ className, compact }: { className?: string; comp
             )}
           >
             <Icon className="size-4" />
-            {!compact && o.label}
+            {!compact && t(o.label)}
           </button>
         );
       })}
@@ -112,6 +114,7 @@ export function ThemeToggle({ className }: { className?: string }) {
     isDark,
     () => false,
   );
+  const t = useTOrEnglish();
   const next: Theme = dark ? "light" : "dark";
   return (
     <button
@@ -120,8 +123,8 @@ export function ThemeToggle({ className }: { className?: string }) {
         setTheme(next);
         void saveThemeAction(next);
       }}
-      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-      title={dark ? "Light mode" : "Dark mode"}
+      aria-label={dark ? t("theme.toLight") : t("theme.toDark")}
+      title={dark ? t("theme.lightMode") : t("theme.darkMode")}
       className={cn("grid size-9 place-items-center rounded-md text-sand-600 transition-colors hover:bg-sand-200/60 hover:text-ink", className)}
     >
       {dark ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}

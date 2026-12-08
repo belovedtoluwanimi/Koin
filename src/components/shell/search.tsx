@@ -3,6 +3,7 @@ import { Dialog as RDialog } from "radix-ui";
 import { LoaderCircle, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "./workspace-context";
 
@@ -10,6 +11,7 @@ type Result = { type: string; id: string; title: string; subtitle: string; href:
 
 /** Global search (⌘K). Results come from the server and are already permission-filtered. */
 export function SearchPalette({ trigger }: { trigger: "bar" | "icon" }) {
+  const t = useT();
   const ws = useWorkspace();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -72,11 +74,11 @@ export function SearchPalette({ trigger }: { trigger: "bar" | "icon" }) {
             className="flex h-9 w-full max-w-md items-center gap-2.5 rounded-md border border-sand-200 bg-surface px-3 text-sm text-sand-400 shadow-card transition-colors hover:border-sand-300"
           >
             <Search className="size-4" />
-            <span className="flex-1 text-left">Search people, prayer, care…</span>
+            <span className="flex-1 text-left">{t("search.short")}</span>
             <kbd className="rounded border border-sand-200 bg-sand-50 px-1.5 text-[11px] font-medium text-sand-500">⌘K</kbd>
           </button>
         ) : (
-          <button type="button" aria-label="Search" className="grid size-10 place-items-center rounded-md text-sand-600 hover:bg-sand-100">
+          <button type="button" aria-label={t("search.label")} className="grid size-10 place-items-center rounded-md text-sand-600 hover:bg-sand-100">
             <Search className="size-5" />
           </button>
         )}
@@ -84,8 +86,8 @@ export function SearchPalette({ trigger }: { trigger: "bar" | "icon" }) {
       <RDialog.Portal>
         <RDialog.Overlay className="fixed inset-0 z-50 bg-ink/30 backdrop-blur-[2px] data-[state=open]:animate-fade-in" />
         <RDialog.Content className="fixed inset-x-3 top-3 z-50 overflow-hidden rounded-xl bg-surface shadow-pop data-[state=open]:animate-rise sm:inset-x-auto sm:left-1/2 sm:top-[14vh] sm:w-full sm:max-w-xl sm:-translate-x-1/2">
-          <RDialog.Title className="sr-only">Search</RDialog.Title>
-          <RDialog.Description className="sr-only">Search across everything you have access to in {ws.name}</RDialog.Description>
+          <RDialog.Title className="sr-only">{t("search.label")}</RDialog.Title>
+          <RDialog.Description className="sr-only">{t("search.desc", { name: ws.name })}</RDialog.Description>
           <div className="flex items-center gap-3 border-b border-sand-200 px-4">
             {loading ? <LoaderCircle className="size-5 animate-spin text-sand-400" /> : <Search className="size-5 text-sand-400" />}
             <input
@@ -101,8 +103,8 @@ export function SearchPalette({ trigger }: { trigger: "bar" | "icon" }) {
                   setActive((a) => Math.max(a - 1, 0));
                 } else if (e.key === "Enter" && shown[active]) go(shown[active]);
               }}
-              placeholder="Search people, visitors, prayer, care, groups…"
-              aria-label="Search"
+              placeholder={t("search.placeholder")}
+              aria-label={t("search.label")}
               role="combobox"
               aria-expanded={shown.length > 0}
               aria-controls="search-results"
@@ -110,11 +112,11 @@ export function SearchPalette({ trigger }: { trigger: "bar" | "icon" }) {
             />
           </div>
           <ul id="search-results" role="listbox" className="max-h-[60vh] overflow-y-auto p-2">
-            {error && <li className="px-3 py-6 text-center text-sm text-danger">We couldn&apos;t search right now. Try again.</li>}
+            {error && <li className="px-3 py-6 text-center text-sm text-danger">{t("search.error")}</li>}
             {!error && q.trim().length >= 2 && !loading && shown.length === 0 && (
-              <li className="px-3 py-6 text-center text-sm text-sand-500">No matches you have access to.</li>
+              <li className="px-3 py-6 text-center text-sm text-sand-500">{t("search.none")}</li>
             )}
-            {q.trim().length < 2 && <li className="px-3 py-6 text-center text-sm text-sand-400">Type at least two letters.</li>}
+            {q.trim().length < 2 && <li className="px-3 py-6 text-center text-sm text-sand-400">{t("search.min")}</li>}
             {shown.map((r, i) => (
               <li key={`${r.type}-${r.id}`} role="option" aria-selected={i === active}>
                 <button

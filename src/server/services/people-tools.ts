@@ -220,12 +220,11 @@ async function loadLive(tx: Tx, orgId: string, id: string) {
 
 /** What each record holds, so the merge screen can show what moves. */
 async function holdings(tx: Tx, personId: string) {
-  const n = async (table: typeof attendance | typeof groupMembers | typeof donations | typeof followUps | typeof careCases | typeof prayerRequests | typeof discipleshipParticipants | typeof messages) =>
+  const n = async (table: typeof attendance | typeof groupMembers | typeof followUps | typeof careCases | typeof prayerRequests | typeof discipleshipParticipants | typeof messages) =>
     (await tx.select({ n: count() }).from(table).where(eq(table.personId, personId)))[0]?.n ?? 0;
   return {
     attendance: await n(attendance),
     groups: await n(groupMembers),
-    gifts: await n(donations),
     followUps: await n(followUps),
     care: await n(careCases),
     prayer: await n(prayerRequests),
@@ -249,7 +248,7 @@ const earliest = (x: string | null, y: string | null) => (x && y ? (x < y ? x : 
 
 /**
  * Merges `otherId` into `keepId`. Everything linked to the other record moves
- * across: attendance, groups, gifts, follow-up, care, prayer, discipleship,
+ * across: attendance, groups, follow-up, care, prayer, discipleship,
  * messages, timeline, household and event registrations. Blank details on
  * the kept record are filled from the other; tags and ministries are combined.
  * The other record is archived and marked as merged, so it can't be restored.
@@ -294,6 +293,7 @@ export async function mergePeople(ctx: Ctx, keepId: string, otherId: string) {
     else await tx.update(householdMembers).set({ personId: a.id }).where(eq(householdMembers.personId, b.id));
     await tx.update(households).set({ primaryContactId: a.id }).where(eq(households.primaryContactId, b.id));
 
+    // Old giving records (from before giving was taken out of KOIN) move too, so nothing is left pointing at the archived record.
     for (const table of [followUps, followUpTasks, careCases, prayerRequests, messages, activities, donations, automationRuns] as const) {
       await tx.update(table).set({ personId: a.id }).where(eq(table.personId, b.id));
     }

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, countDistinct, desc, eq, gte, isNull, lt, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, count, countDistinct, eq, gte, isNull, lt, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { addDays, monthStart } from "@/lib/dates";
 import { parsePeriod, RETURN_WINDOW_DAYS, type ReportPeriod } from "@/lib/report-period";
 import type { Ctx } from "@/server/authz/context";
@@ -9,7 +9,6 @@ import {
   attendance,
   careCases,
   discipleshipParticipants,
-  donations,
   followUpStages,
   followUpTasks,
   followUps,
@@ -241,7 +240,6 @@ export type DashboardKpis = {
   funnel?: { name: string; position: number; reached: number }[];
   care?: { open: number; urgent: number };
   prayer?: { newThisMonth: number; answeredThisMonth: number };
-  giving?: { currency: string; total: number }[];
 };
 
 /**
@@ -322,15 +320,6 @@ export async function dashboardKpis(ctx: Ctx): Promise<DashboardKpis> {
       const [n] = await tx.select({ n: count() }).from(prayerRequests).where(and(v, gte(prayerRequests.createdAt, since)));
       const [a] = await tx.select({ n: count() }).from(prayerRequests).where(and(v, gte(prayerRequests.answeredAt, since)));
       out.prayer = { newThisMonth: n?.n ?? 0, answeredThisMonth: a?.n ?? 0 };
-    }
-
-    if (ctx.can("giving.view")) {
-      out.giving = await tx
-        .select({ currency: donations.currency, total: sql<number>`sum(${donations.amountMinor})::bigint`.mapWith(Number) })
-        .from(donations)
-        .where(and(eq(donations.organizationId, ctx.orgId), gte(donations.receivedAt, month), sql`${donations.receivedAt} <= ${cal.today}::date`))
-        .groupBy(donations.currency)
-        .orderBy(desc(sql`sum(${donations.amountMinor})`));
     }
     return out;
   });

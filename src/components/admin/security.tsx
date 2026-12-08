@@ -5,7 +5,7 @@ import { Field, Select } from "@/components/ui/form";
 
 const POLICIES = [
   { value: "off", label: "Not required", hint: "Each person decides for themselves." },
-  { value: "leaders", label: "Owners and administrators", hint: "Anyone who can manage the team, roles, settings, integrations, billing, giving or the audit log." },
+  { value: "leaders", label: "Owners and administrators", hint: "Anyone who can manage the team, roles, settings, integrations, billing or the audit log." },
   { value: "everyone", label: "Everyone on the team", hint: "Recommended if your team records pastoral care or prayer." },
 ];
 

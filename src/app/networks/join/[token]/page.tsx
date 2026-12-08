@@ -45,8 +45,7 @@ export default async function JoinNetworkPage({ params }: { params: Promise<{ to
             <div className="mt-6 rounded-lg border border-sand-200 bg-surface p-5 text-[14px] text-sand-700">
               <p className="font-medium text-ink">What the network&apos;s admins will see</p>
               <p className="mt-1">
-                Your church&apos;s <strong>numbers only</strong>: how many people, visitors and new people, Sunday attendance, how many are in groups, open care cases, new prayer requests and the month&apos;s giving
-                total.
+                Your church&apos;s <strong>numbers only</strong>: how many people, visitors and new people, Sunday attendance, how many are in groups, open care cases and new prayer requests.
               </p>
               <p className="mt-3 font-medium text-ink">What they won&apos;t see</p>
               <p className="mt-1">Names, contact details, notes, prayer requests, care cases or anything about a person. They can&apos;t change anything in your church, and you can leave whenever you like.</p>

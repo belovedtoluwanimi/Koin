@@ -107,7 +107,7 @@ export default async function CheckoutPage({ params, searchParams }: { params: P
                   </span>
                 </li>
               ))}
-              {["Follow-up, care and prayer", "Sunday school and house fellowships", "Announcements and WhatsApp", "Attendance, events and giving"].map((f) => (
+              {["Follow-up, care and prayer", "Sunday school and house fellowships", "Announcements and WhatsApp", "Attendance, events and serving"].map((f) => (
                 <li key={f} className="flex items-start gap-2 text-[14px] text-sand-700">
                   <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
                   {f}

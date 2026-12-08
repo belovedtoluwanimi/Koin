@@ -1,13 +1,11 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { systemCtx } from "@/server/authz/context";
 import { runInTenant } from "@/server/db";
 import {
   announcements,
-  donations,
   eventRegistrations,
-  funds,
   groupMembers,
   groups,
   householdMembers,
@@ -19,7 +17,6 @@ import {
   type MemberChange,
 } from "@/server/db/schema";
 import { NotFoundError, ValidationError } from "@/server/errors";
-import { churchCalendar } from "@/server/services/calendar";
 import { cancelMemberRegistration, listPublicEvents, registerMember } from "@/server/services/events";
 import { CHANGE_LABELS } from "@/server/services/member-changes";
 import { notify, teamWithPermission } from "@/server/services/notifications";
@@ -66,7 +63,7 @@ export async function memberEvents(m: Member) {
     tx
       .select({ eventId: eventRegistrations.eventId, guests: eventRegistrations.guests, status: eventRegistrations.status, ticketCode: eventRegistrations.ticketCode })
       .from(eventRegistrations)
-      .where(and(eq(eventRegistrations.personId, m.personId), inArray(eventRegistrations.eventId, list.map((e) => e.id)), ne(eventRegistrations.status, "cancelled"))),
+      .where(and(eq(eventRegistrations.personId, m.personId), inArray(eventRegistrations.eventId, list.map((e) => e.id)), notInArray(eventRegistrations.status, ["cancelled", "pending_payment"]))),
   );
   return list.map((e) => {
     const r = mine.find((x) => x.eventId === e.id);
@@ -206,29 +203,6 @@ export async function submitPrayer(m: Member, raw: { body: string; privacy: stri
   await run(m, (tx) =>
     createPrayer(systemCtx(m.orgId), { body: raw.body, visibility, urgency: raw.urgent ? "urgent" : "normal", personId: m.personId, source: "website" }, tx),
   );
-}
-
-/* ─────────────────────────── Giving ─────────────────────────── */
-
-export async function memberGiving(m: Member, year?: number) {
-  return run(m, async (tx) => {
-    const { today } = await churchCalendar(tx, m.orgId);
-    const y = year && year >= 2000 && year <= 2100 ? year : Number(today.slice(0, 4));
-    const rows = await tx
-      .select({ id: donations.id, receivedAt: donations.receivedAt, amountMinor: donations.amountMinor, currency: donations.currency, method: donations.method, fundName: funds.name })
-      .from(donations)
-      .innerJoin(funds, eq(funds.id, donations.fundId))
-      .where(and(eq(donations.personId, m.personId), eq(donations.organizationId, m.orgId), gte(donations.receivedAt, `${y}-01-01`), lt(donations.receivedAt, `${y + 1}-01-01`)))
-      .orderBy(desc(donations.receivedAt));
-    const totals = new Map<string, number>();
-    for (const r of rows) totals.set(r.currency, (totals.get(r.currency) ?? 0) + r.amountMinor);
-    const [first] = await tx
-      .select({ y: sql<string>`min(extract(year from ${donations.receivedAt}))::text` })
-      .from(donations)
-      .where(eq(donations.personId, m.personId));
-    const from = Number(first?.y ?? y) || y;
-    return { year: y, thisYear: Number(today.slice(0, 4)), firstYear: Math.min(from, y), rows, totals: [...totals].map(([currency, total]) => ({ currency, total })) };
-  });
 }
 
 /** What the home screen shows. */

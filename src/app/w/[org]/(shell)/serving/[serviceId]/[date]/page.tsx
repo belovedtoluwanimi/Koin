@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessDenied } from "@/components/app/access-denied";
-import { PrintButton } from "@/components/giving/print-button";
+import { PrintButton } from "@/components/app/print-button";
 import { AssignForm, CopyPlanButton, PlanItemButton, PlanItemControls, Unassign } from "@/components/serving/serving";
 import { Badge, Card, CardHeader, PageHeader, type Tone } from "@/components/ui/primitives";
 import { requireOrgPage } from "@/server/authz/context";
