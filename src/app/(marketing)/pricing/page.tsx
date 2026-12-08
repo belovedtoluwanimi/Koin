@@ -84,7 +84,7 @@ const FAQ: FaqItem[] = [
 ];
 
 const fmt = (minor: number) => (minor === 0 ? "₦0" : formatMoney(minor, "NGN"));
-const lim = (n: number | null) => (n === null ? "Unlimited" : n.toLocaleString());
+const lim = (n: number | null) => (n === null ? "Unlimited" : n === 0 ? "—" : n.toLocaleString());
 
 export default function PricingPage() {
   return (

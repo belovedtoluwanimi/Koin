@@ -75,6 +75,7 @@ export const personInput = z.object({
   ministries: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   notes: optionalText(5000),
   whatsappOptIn: z.boolean().default(false),
+  smsOptIn: z.boolean().default(false),
   weddingAnniversary: optionalDate,
   maritalStatus: z
     .enum(["single", "married", "engaged", "widowed", "divorced", "separated", ""])
@@ -504,6 +505,7 @@ export const IMPORT_COLUMNS = [
   "email",
   "phone",
   "whatsapp_opt_in",
+  "sms_opt_in",
   "status",
   "membership_number",
   "gender",
@@ -580,6 +582,7 @@ export async function previewImport(ctx: Ctx, csv: string) {
       email: col(r, "email"),
       phone: col(r, "phone"),
       whatsappOptIn: ["yes", "y", "true", "1"].includes(optIn),
+      smsOptIn: ["yes", "y", "true", "1"].includes(col(r, "sms_opt_in", "sms").toLowerCase()),
       status: (col(r, "status").toLowerCase() || "regular") as PersonInput["status"],
       gender: GENDERS[gender] ?? gender,
       // "--MM-DD" (no year), as the export writes it.
@@ -727,6 +730,7 @@ export async function exportPeopleCsv(ctx: Ctx, ip?: string, filter: PeopleFilte
         email: people.email,
         phone: people.phone,
         whatsappOptIn: people.whatsappOptIn,
+        smsOptIn: people.smsOptIn,
         status: people.status,
         membershipNumber: people.membershipNumber,
         custom: people.custom,
@@ -768,6 +772,7 @@ export async function exportPeopleCsv(ctx: Ctx, ip?: string, filter: PeopleFilte
         r.email,
         r.phone,
         r.whatsappOptIn ? "yes" : "no",
+        r.smsOptIn ? "yes" : "no",
         r.status,
         r.membershipNumber,
         r.gender,

@@ -18,6 +18,7 @@ export function MessageComposer({
   hasEmail,
   templates,
   whatsappConnected,
+  smsConnected = false,
   waNumber,
   vars,
   consent = { whatsapp: null, email: null },
@@ -29,12 +30,13 @@ export function MessageComposer({
   hasEmail: boolean;
   templates: Template[];
   whatsappConnected: boolean;
+  smsConnected?: boolean;
   /** The person's WhatsApp number in international digits, or null if their phone number is unusable. */
   waNumber: string | null;
   /** Values for {{first_name}}, {{last_name}}, {{church_name}}. */
   vars: Record<string, string>;
   /** Why KOIN can't message them automatically on each channel (no permission, STOP, unsubscribed), or null. */
-  consent?: { whatsapp: string | null; email: string | null };
+  consent?: { whatsapp: string | null; email: string | null; sms?: string | null };
 }) {
   const [state, action] = useActionState(withToast(sendMessageAction.bind(null, slug, personId)), undefined);
   const [channel, setChannel] = useState(hasPhone ? "whatsapp" : "email");
@@ -59,7 +61,7 @@ export function MessageComposer({
     });
   };
   const manualOnly = channel === "whatsapp" && !whatsappConnected;
-  const blocked = channel === "whatsapp" ? consent.whatsapp : channel === "email" ? consent.email : null;
+  const blocked = channel === "whatsapp" ? consent.whatsapp : channel === "email" ? consent.email : smsConnected ? (consent.sms ?? null) : null;
 
   if (!hasPhone && !hasEmail) return <p className="text-sm text-sand-500">Add a phone number or email for {firstName} to send messages.</p>;
 
@@ -71,7 +73,7 @@ export function MessageComposer({
           {(p) => (
             <Select {...p} name="channel" value={channel} onChange={(e) => setChannel(e.target.value)}>
               {hasPhone && <option value="whatsapp">WhatsApp</option>}
-              {hasPhone && <option value="sms">SMS (not connected)</option>}
+              {hasPhone && <option value="sms">{smsConnected ? "SMS" : "SMS (not connected)"}</option>}
               {hasEmail && <option value="email">Email</option>}
             </Select>
           )}

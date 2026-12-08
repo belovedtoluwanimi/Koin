@@ -346,8 +346,11 @@ export const GUIDE: GuideGroup[] = [
           { title: "Connect WhatsApp Business", detail: "Administration → Integrations → WhatsApp. Follow the five steps, then “Verify & connect”. After that, messages, broadcasts and announcements send automatically, and replies come back into KOIN." },
           { title: "Ask before you message", detail: "KOIN only sends WhatsApp messages to people who agreed to them. Tick “Happy to receive WhatsApp messages” on their profile once they've said yes (the connect card asks them for you). Broadcasts leave out everyone else and tell you how many." },
           { title: "When someone replies STOP", detail: "They get no more WhatsApp messages from KOIN, and their profile says so. Only they can turn messages back on, by replying START. Every church email has an unsubscribe link too." },
+          { title: "Connect SMS (Growth plan and above)", detail: "Administration → Integrations → SMS. Paste your church's Termii API key and your approved sender ID, then “Verify & connect SMS” and send yourself a test. Termii bills you for each SMS from your own Termii balance." },
+          { title: "Send an SMS", detail: "On a profile, choose “SMS” as the channel. Only people who agreed get SMS: tick “Happy to receive SMS” when you edit them (or put sms_opt_in = yes in an import)." },
+          { title: "SMS when WhatsApp can't reach them", detail: "With “Use SMS when WhatsApp can't reach someone” on, a short message (up to 3 SMS) goes by SMS to people who agreed to SMS but not WhatsApp, or when a WhatsApp message fails. Broadcasts show how many will get it by SMS. Nobody who replied STOP gets an SMS instead." },
         ],
-        tips: ["If a message says “not sent”, open it to see why: no permission, no number, or WhatsApp not connected."],
+        tips: ["If a message says “not sent”, open it to see why: no permission, no number, or the channel not connected.", "SMS used this month is on the Billing page."],
       },
       {
         id: "security",

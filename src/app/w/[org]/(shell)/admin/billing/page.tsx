@@ -104,7 +104,13 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
                 <dt className="flex items-baseline justify-between gap-2 text-[13px] text-sand-600">
                   <span>{LIMIT_LABELS[k]}</span>
                   <span className={cn("tabular font-medium text-ink", pct >= 90 && "text-danger")}>
-                    {used.toLocaleString()} {max === null ? <span className="font-normal text-sand-500">· unlimited</span> : `/ ${max.toLocaleString()}`}
+                    {max === 0 ? (
+                      <span className="font-normal text-sand-500">Not in this plan</span>
+                    ) : (
+                      <>
+                        {used.toLocaleString()} {max === null ? <span className="font-normal text-sand-500">· unlimited</span> : `/ ${max.toLocaleString()}`}
+                      </>
+                    )}
                   </span>
                 </dt>
                 <dd className="mt-2">{max !== null ? <Progress value={pct} label={`${LIMIT_LABELS[k]} usage`} /> : <div className="h-1.5 rounded-full bg-emerald-100" />}</dd>

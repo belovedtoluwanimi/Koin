@@ -11,6 +11,8 @@ import { recordActivity } from "./activity";
 import { audit } from "./audit";
 import { enqueueJob } from "./jobs";
 import { assertWithinLimit } from "./limits";
+import { SMS_FALLBACK_MAX_CHARS, smsFallbackOn } from "./sms";
+import { LimitError } from "@/server/errors";
 import { findPersonOrThrow } from "./people";
 import { renderTemplate, toWhatsAppNumber, whatsAppLink } from "@/lib/phone";
 import { notify } from "./notifications";
@@ -32,6 +34,31 @@ function addressFor(
   const n = toWhatsAppNumber(person.phone, org?.country, org?.timezone);
   if (!n) throw new ValidationError(`${person.firstName}'s phone number (${person.phone}) doesn't look complete. Edit it to include the country code, e.g. +234 803 123 4567.`);
   return n;
+}
+
+/** About six SMS pages: longer than that is a letter, not a text. */
+const SMS_MAX_CHARS = 918;
+const channelName = (c: string) => (c === "whatsapp" ? "WhatsApp" : c === "sms" ? "SMS" : c);
+
+/**
+ * Whether a WhatsApp message that can't go may be sent by SMS instead: the church turned the
+ * fallback on, the person agreed to SMS (and didn't reply STOP), it's short, and the plan has room.
+ */
+async function smsFallbackPossible(
+  tx: Tx,
+  orgId: string,
+  person: { smsOptIn: boolean; whatsappOptOutAt: Date | null },
+  body: string,
+) {
+  if (!person.smsOptIn || person.whatsappOptOutAt || body.length > SMS_FALLBACK_MAX_CHARS) return false;
+  if (!(await smsFallbackOn(tx, orgId))) return false;
+  try {
+    await assertWithinLimit(tx, orgId, "smsPerMonth");
+  } catch (e) {
+    if (e instanceof LimitError) return false;
+    throw e;
+  }
+  return true;
 }
 
 export const sendInput = z.object({
@@ -71,19 +98,30 @@ export async function sendMessage(ctx: Ctx, raw: z.input<typeof sendInput>, exis
       church_name: org?.name ?? "",
     });
 
-    const connected = await resolveProvider(tx, ctx.orgId, input.channel);
+    if (input.channel === "sms" && body.length > SMS_MAX_CHARS) {
+      throw new ValidationError(`That's too long for SMS (${body.length} characters; up to ${SMS_MAX_CHARS}, about six SMS). Shorten it or send it on WhatsApp.`);
+    }
+    let channel = input.channel;
+    let connected = await resolveProvider(tx, ctx.orgId, channel);
     // No consent, no automatic message: it is kept in their history with the reason, and nothing is sent.
-    const blocked = consentProblem(person, input.channel);
+    let blocked = consentProblem(person, channel);
+    // WhatsApp can't reach them (not connected, or they haven't agreed): SMS instead, if the church wants that and they agreed to SMS.
+    if (channel === "whatsapp" && (!connected.provider || blocked) && (await smsFallbackPossible(tx, ctx.orgId, person, body))) {
+      channel = "sms";
+      connected = await resolveProvider(tx, ctx.orgId, "sms");
+      blocked = null;
+    }
     const resolution = connected.provider && blocked ? { provider: null, reason: blocked } : connected;
     const scheduled = input.scheduledFor && input.scheduledFor.getTime() > Date.now() + 60_000;
-    if (resolution.provider && input.channel === "whatsapp") await assertWithinLimit(tx, ctx.orgId, "whatsappMessagesPerMonth");
+    if (resolution.provider && channel === "whatsapp") await assertWithinLimit(tx, ctx.orgId, "whatsappMessagesPerMonth");
+    if (resolution.provider && channel === "sms") await assertWithinLimit(tx, ctx.orgId, "smsPerMonth");
 
     const [msg] = await tx
       .insert(messages)
       .values({
         organizationId: ctx.orgId,
         personId: person.id,
-        channel: input.channel,
+        channel,
         toAddress: to,
         subject: input.subject,
         body,
@@ -93,7 +131,8 @@ export async function sendMessage(ctx: Ctx, raw: z.input<typeof sendInput>, exis
         scheduledFor: scheduled ? input.scheduledFor : null,
         sentById: ctx.userId,
         broadcastId: extra.broadcastId,
-        mediaUrl: extra.mediaUrl ?? null,
+        // SMS can't carry a picture.
+        mediaUrl: channel === "sms" ? null : (extra.mediaUrl ?? null),
       })
       .returning();
     if (resolution.provider) {
@@ -103,8 +142,8 @@ export async function sendMessage(ctx: Ctx, raw: z.input<typeof sendInput>, exis
       personId: person.id,
       type: "message",
       summary: resolution.provider
-        ? `${scheduled ? "Scheduled" : "Sent"} ${input.channel === "whatsapp" ? "WhatsApp" : input.channel} message`
-        : `Drafted ${input.channel === "whatsapp" ? "WhatsApp" : input.channel} message (not sent — ${connected.provider ? "no permission to message them" : "channel not connected"})`,
+        ? `${scheduled ? "Scheduled" : "Sent"} ${channelName(channel)} message${channel !== input.channel ? " (WhatsApp couldn't reach them)" : ""}`
+        : `Drafted ${channelName(channel)} message (not sent — ${connected.provider ? "no permission to message them" : "channel not connected"})`,
       permission: "messages.view",
       resourceType: "message",
       resourceId: msg!.id,
@@ -141,7 +180,15 @@ export async function deliverMessage(orgId: string, messageId: string) {
     if (msg.personId && msg.direction === "outbound") {
       // Consent is checked again at delivery: they may have replied STOP after this was scheduled.
       const [p] = await tx
-        .select({ firstName: people.firstName, preferredName: people.preferredName, whatsappOptIn: people.whatsappOptIn, whatsappOptOutAt: people.whatsappOptOutAt, emailOptOutAt: people.emailOptOutAt, orgName: organizations.name })
+        .select({
+          firstName: people.firstName,
+          preferredName: people.preferredName,
+          whatsappOptIn: people.whatsappOptIn,
+          whatsappOptOutAt: people.whatsappOptOutAt,
+          emailOptOutAt: people.emailOptOutAt,
+          smsOptIn: people.smsOptIn,
+          orgName: organizations.name,
+        })
         .from(people)
         .innerJoin(organizations, eq(organizations.id, people.organizationId))
         .where(and(eq(people.id, msg.personId), eq(people.organizationId, orgId)))
@@ -172,16 +219,43 @@ export async function deliverMessage(orgId: string, messageId: string) {
     await runInTenant(orgId, null, (tx) => tx.update(messages).set({ deliveryStartedAt: null }).where(eq(messages.id, msg.id)));
     throw e;
   }
-  await runInTenant(orgId, null, (tx) =>
-    tx
+  await runInTenant(orgId, null, async (tx) => {
+    await tx
       .update(messages)
       .set(
         result.ok
           ? { status: result.status, providerMessageId: result.providerMessageId, sentAt: new Date(), statusReason: null }
           : { status: result.status, statusReason: result.reason },
       )
-      .where(eq(messages.id, msg.id)),
-  );
+      .where(eq(messages.id, msg.id));
+    // WhatsApp couldn't deliver it: follow with an SMS if the church and the person want that.
+    if (!result.ok && msg.channel === "whatsapp" && msg.personId && msg.direction === "outbound") await followWithSms(tx, orgId, msg);
+  });
+}
+
+async function followWithSms(tx: Tx, orgId: string, msg: typeof messages.$inferSelect) {
+  const [person] = await tx
+    .select({ smsOptIn: people.smsOptIn, whatsappOptOutAt: people.whatsappOptOutAt })
+    .from(people)
+    .where(and(eq(people.id, msg.personId!), eq(people.organizationId, orgId), isNull(people.deletedAt)));
+  if (!person || !(await smsFallbackPossible(tx, orgId, person, msg.body))) return;
+  const sms = await resolveProvider(tx, orgId, "sms");
+  if (!sms.provider) return;
+  const [next] = await tx
+    .insert(messages)
+    .values({
+      organizationId: orgId,
+      personId: msg.personId,
+      channel: "sms",
+      toAddress: msg.toAddress,
+      body: msg.body,
+      templateId: msg.templateId,
+      status: "queued",
+      sentById: msg.sentById,
+      broadcastId: msg.broadcastId,
+    })
+    .returning({ id: messages.id });
+  await enqueueJob(tx, orgId, "send_message", { messageId: next!.id });
 }
 
 export async function retryMessage(ctx: Ctx, id: string) {

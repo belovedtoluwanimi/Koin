@@ -112,7 +112,10 @@ test("absence review: a leader checks the drafted message, then resolves the rev
 });
 
 test("public event registration creates a visitor and shows on the event", async ({ page, browser }) => {
-  const [ev] = await db((sql) => sql`select e.id, e.title from events e join organizations o on o.id = e.organization_id where o.slug = 'grace-city' and e.is_public and e.starts_at > now() order by e.starts_at limit 1`);
+  const [ev] = await db((sql) => sql`select e.id, e.title from events e join organizations o on o.id = e.organization_id where o.slug = 'grace-city' and e.is_public and e.starts_at > now()
+      -- Earlier runs fill events up: take one that still has room.
+      and (e.capacity is null or (select coalesce(sum(1 + r.guests), 0) from event_registrations r where r.event_id = e.id and r.status <> 'cancelled') < e.capacity)
+      order by e.starts_at limit 1`);
   const first = `Ife${Date.now().toString().slice(-6)}`;
   const guest = await browser.newContext();
   const g = await guest.newPage();

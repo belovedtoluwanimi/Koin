@@ -22,7 +22,7 @@ function audienceFrom(fd: FormData) {
 export async function previewAnnouncementAction(slug: string, fd: FormData) {
   try {
     const ctx = await requireOrg(slug, "messages.manage");
-    return { ok: true as const, ...(await previewBroadcast(ctx, { channel: "whatsapp", audience: audienceFrom(fd) })) };
+    return { ok: true as const, ...(await previewBroadcast(ctx, { channel: "whatsapp", audience: audienceFrom(fd), body: str(fd, "body") })) };
   } catch {
     return { ok: false as const };
   }

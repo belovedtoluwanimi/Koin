@@ -83,16 +83,16 @@ test("WhatsApp Business: connect, test, send automatically with template fallbac
   sent = [];
   await signIn(page, "admin@gracecity.demo");
   await page.goto("/w/grace-city/admin/integrations");
-  const disconnect = page.getByRole("button", { name: "Disconnect" });
+  const disconnect = page.getByRole("button", { name: "Disconnect", exact: true });
   if (await disconnect.isVisible()) {
     await disconnect.click();
     await page.getByRole("button", { name: "Disconnect" }).last().click();
-    await expect(page.getByRole("button", { name: "Verify & connect" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Verify & connect", exact: true })).toBeVisible();
   }
   await page.getByLabel("Phone number ID").fill(PHONE_ID);
   await page.getByLabel("Permanent access token").fill("EAAG-e2e-test-token-0123456789");
   await page.getByLabel("Approved template name").fill("church_message");
-  await page.getByRole("button", { name: "Verify & connect" }).click();
+  await page.getByRole("button", { name: "Verify & connect", exact: true }).click();
   await expect(page.getByText("Automatic sending on")).toBeVisible();
   await expect(page.getByText("+234 800 000 0000")).toBeVisible();
 

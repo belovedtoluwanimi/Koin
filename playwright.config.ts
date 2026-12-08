@@ -27,6 +27,8 @@ export default defineConfig({
       NEXT_PUBLIC_APP_URL: `http://localhost:${PORT}`,
       // WhatsApp Cloud API → a mock Graph server started by whatsapp.spec.ts.
       WHATSAPP_API_BASE: `http://127.0.0.1:${PORT + 899}`,
+      // Termii (SMS) → a mock started by sms.spec.ts.
+      TERMII_API_BASE: `http://127.0.0.1:${PORT + 898}`,
       WHATSAPP_WEBHOOK_VERIFY_TOKEN: "e2e-verify-token",
       WHATSAPP_APP_SECRET: "e2e-app-secret",
       // Paystack → a mock API started by billing.spec.ts.

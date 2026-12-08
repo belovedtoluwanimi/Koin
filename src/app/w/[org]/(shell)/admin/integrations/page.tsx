@@ -1,13 +1,24 @@
 import type { Metadata } from "next";
 import { Mail, MessageCircle, Smartphone } from "lucide-react";
 import { AccessDenied } from "@/components/app/access-denied";
-import { CopyValue, DisconnectWhatsApp, WhatsAppConnectForm, WhatsAppTemplateForm, WhatsAppTestForm } from "@/components/admin/integrations";
+import {
+  CopyValue,
+  DisconnectSms,
+  DisconnectWhatsApp,
+  SmsConnectForm,
+  SmsSettingsForm,
+  SmsTestForm,
+  WhatsAppConnectForm,
+  WhatsAppTemplateForm,
+  WhatsAppTestForm,
+} from "@/components/admin/integrations";
 import { Badge, Card, PageHeader } from "@/components/ui/primitives";
 import { formatDate } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
 import { appUrl, emailConfigured } from "@/server/email";
 import { env } from "@/server/env";
 import { listIntegrations } from "@/server/services/admin";
+import { smsPlanStatus } from "@/server/services/sms";
 
 export const metadata: Metadata = { title: "Integrations" };
 
@@ -30,7 +41,9 @@ export default async function IntegrationsPage({ params }: { params: Promise<{ o
   const { org } = await params;
   const ctx = await requireOrgPage(org);
   if (!ctx.can("integrations.manage")) return <AccessDenied what="integrations" />;
-  const rows = await listIntegrations(ctx);
+  const [rows, smsPlan] = await Promise.all([listIntegrations(ctx), smsPlanStatus(ctx)]);
+  const sms = rows.find((r) => r.provider === "sms");
+  const smsOn = sms?.status === "connected";
   const wa = rows.find((r) => r.provider === "whatsapp");
   const waOn = wa?.status === "connected";
   const emailOn = emailConfigured();
@@ -141,10 +154,68 @@ export default async function IntegrationsPage({ params }: { params: Promise<{ o
           </Head>
         </Card>
 
-        <Card className="p-5 sm:p-6">
-          <Head icon={<Smartphone />} title="SMS" status={<Badge>Not available yet</Badge>}>
-            SMS delivery isn&apos;t available in KOIN yet. Messages sent to the SMS channel are recorded as “Not sent” so nothing is lost.
+        <Card className="p-5 sm:p-6" id="sms">
+          <Head
+            icon={<Smartphone />}
+            title="SMS"
+            status={
+              smsOn ? (
+                <Badge tone="emerald" dot>
+                  Connected
+                </Badge>
+              ) : smsPlan.included ? (
+                <Badge>Not connected</Badge>
+              ) : (
+                <Badge tone="warning">Growth plan and above</Badge>
+              )
+            }
+          >
+            {smsOn ? (
+              <>
+                KOIN sends SMS through your church&apos;s own Termii account as <strong className="text-ink">{sms?.displayInfo.senderId}</strong>
+                {sms?.displayInfo.balance && <> · balance when connected: {sms.displayInfo.balance}</>}.{" "}
+                {sms?.displayInfo.fallback === "on"
+                  ? "When WhatsApp can't reach someone who agreed to SMS, the message goes by SMS instead."
+                  : "SMS is only sent when you choose it."}{" "}
+                <span className="tabular">
+                  {smsPlan.used.toLocaleString()}
+                  {smsPlan.limit !== null && ` of ${smsPlan.limit.toLocaleString()}`} SMS this month.
+                </span>
+              </>
+            ) : smsPlan.included ? (
+              <>
+                Connect your church&apos;s own{" "}
+                <a className="font-medium text-emerald-700 underline" href="https://termii.com" target="_blank" rel="noopener noreferrer">
+                  Termii
+                </a>{" "}
+                account to reach people by SMS, including when WhatsApp can&apos;t. Termii bills you directly for each SMS; KOIN never holds your credit. Only people who
+                agreed to SMS (“Happy to receive SMS” on their profile) get them.
+              </>
+            ) : (
+              <>SMS isn&apos;t part of the {smsPlan.planName} plan. It comes with Growth and above: see Billing. Messages sent to the SMS channel are kept as “Not sent” so nothing is lost.</>
+            )}
           </Head>
+          {smsOn ? (
+            <div className="mt-5 grid gap-6 border-t border-sand-100 pt-5 lg:grid-cols-2">
+              <section>
+                <h3 className="mb-3 text-sm font-semibold">Test SMS</h3>
+                <SmsTestForm slug={org} />
+              </section>
+              <section>
+                <h3 className="mb-3 text-sm font-semibold">Settings</h3>
+                <SmsSettingsForm slug={org} senderId={sms?.displayInfo.senderId} route={sms?.displayInfo.route} fallback={sms?.displayInfo.fallback === "on"} />
+              </section>
+              <div className="flex justify-end border-t border-sand-100 pt-5 lg:col-span-2">
+                <DisconnectSms slug={org} />
+              </div>
+            </div>
+          ) : (
+            smsPlan.included && (
+              <div className="mt-5 border-t border-sand-100 pt-5">
+                <SmsConnectForm slug={org} />
+              </div>
+            )
+          )}
         </Card>
       </div>
     </>

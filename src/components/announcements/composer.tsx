@@ -224,7 +224,7 @@ export function AnnouncementComposer({
                   {p
                     ? p.tooMany
                       ? "That's more than 2,000 people. Narrow it down with a group or tag."
-                      : `${p.reachable} of ${p.matched} ${p.matched === 1 ? "person has" : "people have"} a WhatsApp number, agreed to messages and will get it${p.sample.length ? ` (${p.sample.join(", ")}${p.reachable > p.sample.length ? "…" : ""})` : ""}.${p.noConsent ? ` ${p.noConsent} left out because they haven't agreed to WhatsApp messages or replied STOP.` : ""}`
+                      : `${p.reachable} of ${p.matched} ${p.matched === 1 ? "person has" : "people have"} a WhatsApp number, agreed to messages and will get it${p.sample.length ? ` (${p.sample.join(", ")}${p.reachable > p.sample.length ? "…" : ""})` : ""}.${p.bySms ? ` ${p.bySms} of them by SMS, as they only agreed to SMS.` : ""}${p.noConsent ? ` ${p.noConsent} left out because they haven't agreed to WhatsApp messages or replied STOP.` : ""}`
                     : "Counting…"}
                 </p>
               </>

@@ -208,6 +208,8 @@ export type PlanLimits = {
   people: number | null;
   teamUsers: number | null;
   whatsappMessagesPerMonth: number | null;
+  /** 0 = SMS isn't part of the plan. */
+  smsPerMonth: number | null;
   automations: number | null;
   storageMb: number | null;
 };
@@ -389,6 +391,8 @@ export const people = pgTable(
     /** General (non-pastoral) notes. Pastoral notes live in care_notes. */
     notes: text("notes"),
     whatsappOptIn: boolean("whatsapp_opt_in").notNull().default(false),
+    /** Agreed to receive SMS (used directly, and when WhatsApp can't reach them). */
+    smsOptIn: boolean("sms_opt_in").notNull().default(false),
     /** Set when the person replied STOP on WhatsApp. Only they can undo it (by replying START). */
     whatsappOptOutAt: ts("whatsapp_opt_out_at"),
     /** Someone following up reported the phone number as wrong. Cleared when the number is changed. */

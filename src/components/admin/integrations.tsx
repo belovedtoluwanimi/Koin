@@ -1,8 +1,16 @@
 "use client";
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
-import { connectWhatsAppAction, disconnectAction, saveWhatsAppTemplateAction, testWhatsAppAction } from "@/app/w/[org]/(shell)/admin/actions";
-import { Field, Input } from "@/components/ui/form";
+import {
+  connectSmsAction,
+  connectWhatsAppAction,
+  disconnectAction,
+  saveWhatsAppTemplateAction,
+  smsSettingsAction,
+  testSmsAction,
+  testWhatsAppAction,
+} from "@/app/w/[org]/(shell)/admin/actions";
+import { Checkbox, Field, Input, Select } from "@/components/ui/form";
 import { ActionForm, ConfirmAction } from "./kit";
 
 function TemplateFields({ name, language }: { name?: string; language?: string }) {
@@ -85,6 +93,77 @@ export function DisconnectWhatsApp({ slug }: { slug: string }) {
       triggerVariant="danger"
       title="Disconnect WhatsApp?"
       description="Your credentials will be deleted. Your team can still use “Open in WhatsApp” from their own phones."
+      confirmLabel="Disconnect"
+    />
+  );
+}
+
+/* ─────────────── SMS (Termii) ─────────────── */
+
+function SmsFields({ senderId, route = "generic", fallback = true }: { senderId?: string; route?: string; fallback?: boolean }) {
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Sender ID" hint="The name people see, approved in your Termii dashboard (3 to 11 letters or numbers).">
+          {(p) => <Input {...p} name="senderId" required maxLength={11} defaultValue={senderId} autoComplete="off" placeholder="GraceCity" />}
+        </Field>
+        <Field label="Route" hint="DND reaches numbers on Do-Not-Disturb, but must be activated with Termii first.">
+          {(p) => (
+            <Select {...p} name="route" defaultValue={route}>
+              <option value="generic">Generic</option>
+              <option value="dnd">DND</option>
+            </Select>
+          )}
+        </Field>
+      </div>
+      <Checkbox
+        name="fallback"
+        defaultChecked={fallback}
+        label="Use SMS when WhatsApp can't reach someone"
+        description="For people who agreed to SMS: when they haven't agreed to WhatsApp, or a WhatsApp message fails. Only short messages (up to 3 SMS)."
+      />
+    </>
+  );
+}
+
+export function SmsConnectForm({ slug }: { slug: string }) {
+  return (
+    <ActionForm action={connectSmsAction} values={{ slug }} submit="Verify & connect SMS">
+      <Field label="Termii API key" hint="Termii dashboard → API settings. Stored encrypted; never shown again.">
+        {(p) => <Input {...p} name="apiKey" type="password" required autoComplete="off" placeholder="TL…" />}
+      </Field>
+      <SmsFields />
+    </ActionForm>
+  );
+}
+
+export function SmsSettingsForm({ slug, senderId, route, fallback }: { slug: string; senderId?: string; route?: string; fallback: boolean }) {
+  return (
+    <ActionForm action={smsSettingsAction} values={{ slug }} submit="Save SMS settings" submitVariant="secondary">
+      <SmsFields senderId={senderId} route={route} fallback={fallback} />
+    </ActionForm>
+  );
+}
+
+export function SmsTestForm({ slug }: { slug: string }) {
+  return (
+    <ActionForm action={testSmsAction} values={{ slug }} submit="Send test SMS" submitVariant="secondary">
+      <Field label="Send a test to" hint="Your own phone number. It counts as one SMS.">
+        {(p) => <Input {...p} name="phone" type="tel" required autoComplete="tel" placeholder="+234 803 123 4567" />}
+      </Field>
+    </ActionForm>
+  );
+}
+
+export function DisconnectSms({ slug }: { slug: string }) {
+  return (
+    <ConfirmAction
+      action={disconnectAction}
+      values={{ slug, provider: "sms" }}
+      trigger="Disconnect SMS"
+      triggerVariant="danger"
+      title="Disconnect SMS?"
+      description="Your Termii API key will be deleted, and KOIN stops sending SMS. Messages already sent stay in each person's history."
       confirmLabel="Disconnect"
     />
   );

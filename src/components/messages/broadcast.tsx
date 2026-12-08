@@ -120,6 +120,7 @@ export function BroadcastForm({
                 {p.reachable}
               </strong>{" "}
               {p.reachable === 1 ? "person" : "people"} will receive it
+              {p.bySms > 0 && <span data-testid="by-sms"> ({p.bySms} by SMS, as they only agreed to SMS)</span>}
               {p.matched - p.reachable - p.noConsent > 0 && <> · {p.matched - p.reachable - p.noConsent} without {channel === "email" ? "an email address" : "a usable phone number"}</>}
               {p.noConsent > 0 && (
                 <span data-testid="no-consent">

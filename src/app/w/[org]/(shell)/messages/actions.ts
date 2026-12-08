@@ -95,7 +95,7 @@ function audienceFrom(fd: FormData) {
 export async function previewBroadcastAction(slug: string, fd: FormData) {
   try {
     const ctx = await requireOrg(slug, "messages.manage");
-    return { ok: true as const, ...(await bc.previewBroadcast(ctx, { channel: (str(fd, "channel") || "whatsapp") as "whatsapp", audience: audienceFrom(fd) })) };
+    return { ok: true as const, ...(await bc.previewBroadcast(ctx, { channel: (str(fd, "channel") || "whatsapp") as "whatsapp", audience: audienceFrom(fd), body: str(fd, "body") })) };
   } catch {
     return { ok: false as const };
   }

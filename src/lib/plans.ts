@@ -26,7 +26,7 @@ export const PLANS: {
     currency: "NGN",
     priceMonthlyMinor: 0,
     priceYearlyMinor: 0,
-    limits: { people: 150, teamUsers: 3, whatsappMessagesPerMonth: 300, automations: 1, storageMb: 100 },
+    limits: { people: 150, teamUsers: 3, whatsappMessagesPerMonth: 300, smsPerMonth: 0, automations: 1, storageMb: 100 },
   },
   {
     code: "starter",
@@ -35,7 +35,7 @@ export const PLANS: {
     currency: "NGN",
     priceMonthlyMinor: 4_500_00,
     priceYearlyMinor: 45_000_00,
-    limits: { people: 500, teamUsers: 10, whatsappMessagesPerMonth: 3_000, automations: 5, storageMb: 1_000 },
+    limits: { people: 500, teamUsers: 10, whatsappMessagesPerMonth: 3_000, smsPerMonth: 0, automations: 5, storageMb: 1_000 },
   },
   {
     code: "growth",
@@ -44,7 +44,7 @@ export const PLANS: {
     currency: "NGN",
     priceMonthlyMinor: 12_000_00,
     priceYearlyMinor: 120_000_00,
-    limits: { people: 2_000, teamUsers: 30, whatsappMessagesPerMonth: 15_000, automations: 25, storageMb: 5_000 },
+    limits: { people: 2_000, teamUsers: 30, whatsappMessagesPerMonth: 15_000, smsPerMonth: 5_000, automations: 25, storageMb: 5_000 },
   },
   {
     code: "enterprise",
@@ -53,7 +53,7 @@ export const PLANS: {
     currency: "NGN",
     priceMonthlyMinor: 30_000_00,
     priceYearlyMinor: 300_000_00,
-    limits: { people: 10_000, teamUsers: null, whatsappMessagesPerMonth: 60_000, automations: null, storageMb: 20_000 },
+    limits: { people: 10_000, teamUsers: null, whatsappMessagesPerMonth: 60_000, smsPerMonth: 20_000, automations: null, storageMb: 20_000 },
   },
 ];
 
@@ -66,6 +66,7 @@ export const LIMIT_LABELS: Record<keyof PlanLimits, string> = {
   people: "People",
   teamUsers: "Team members",
   whatsappMessagesPerMonth: "WhatsApp messages / month",
+  smsPerMonth: "SMS / month",
   automations: "Automations",
   storageMb: "Storage (MB)",
 };

@@ -70,7 +70,7 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
     ctx.canAny("attendance.view", "attendance.record") ? personServiceAttendance(ctx, id) : null,
     canMerge ? possibleDuplicatesOf(ctx, id) : [],
   ]);
-  const [followUp, team, timeline, cases, prayers, messages, templates, settings, waConnected] = await Promise.all([
+  const [followUp, team, timeline, cases, prayers, messages, templates, settings, connectedChannels] = await Promise.all([
     ctx.can("followup.view") ? getFollowUpForPerson(ctx, id) : null,
     listAssignableTeam(ctx),
     listActivities(ctx, { personId: id, permissions: ctx.permissions, limit: 25 }),
@@ -80,13 +80,14 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
     ctx.can("messages.send") ? listTemplates(ctx) : [],
     ctx.can("people.edit") ? getOrganizationProfile(ctx) : null,
     runInTenant(ctx.orgId, ctx.userId, async (tx) => {
-      const [r] = await tx
-        .select({ status: integrations.status })
+      const rows = await tx
+        .select({ provider: integrations.provider })
         .from(integrations)
-        .where(and(eq(integrations.organizationId, ctx.orgId), eq(integrations.provider, "whatsapp")));
-      return r?.status === "connected";
+        .where(and(eq(integrations.organizationId, ctx.orgId), eq(integrations.status, "connected")));
+      return new Set(rows.map((r) => r.provider));
     }),
   ]);
+  const waConnected = connectedChannels.has("whatsapp");
   const fields = await listCustomFields(ctx);
   const fu = followUp?.followUp;
   const placeOptions = await placementOptions(ctx);
@@ -408,9 +409,10 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
                   hasEmail={!!person.email}
                   templates={templates}
                   whatsappConnected={waConnected}
+                  smsConnected={connectedChannels.has("sms")}
                   waNumber={waNumber}
                   vars={{ first_name: person.preferredName || person.firstName, last_name: person.lastName, church_name: ctx.org.name }}
-                  consent={{ whatsapp: consentProblem(person, "whatsapp"), email: consentProblem(person, "email") }}
+                  consent={{ whatsapp: consentProblem(person, "whatsapp"), email: consentProblem(person, "email"), sms: consentProblem(person, "sms") }}
                 />
                 {messages.length > 0 && (
                   <ul className="mt-5 flex flex-col gap-2 border-t border-sand-100 pt-4">

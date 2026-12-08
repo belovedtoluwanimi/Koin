@@ -17,6 +17,7 @@ import { ValidationError } from "@/server/errors";
 import { updateChurchSecurity } from "@/server/services/security";
 import * as customFields from "@/server/services/custom-fields";
 import * as membership from "@/server/services/membership";
+import * as sms from "@/server/services/sms";
 
 const slugOf = (fd: FormData) => str(fd, "slug");
 const refresh = (slug: string, path: string) => revalidatePath(`/w/${slug}${path}`, "layout");
@@ -288,9 +289,36 @@ export async function testWhatsAppAction(_: ActionState, fd: FormData): Promise<
 export async function disconnectAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return act(async () => {
     const ctx = await requireOrg(slugOf(fd), "integrations.manage");
-    await admin.disconnectIntegration(ctx, "whatsapp");
+    const sms = str(fd, "provider") === "sms";
+    await admin.disconnectIntegration(ctx, sms ? "sms" : "whatsapp");
     refresh(ctx.org.slug, "/admin/integrations");
-    return "WhatsApp disconnected. Credentials were deleted.";
+    return `${sms ? "SMS" : "WhatsApp"} disconnected. Credentials were deleted.`;
+  });
+}
+
+export async function connectSmsAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const ctx = await requireOrg(slugOf(fd), "integrations.manage");
+    await sms.connectSms(ctx, { apiKey: str(fd, "apiKey"), senderId: str(fd, "senderId"), route: (str(fd, "route") || "generic") as "generic", fallback: bool(fd, "fallback") });
+    refresh(ctx.org.slug, "/admin/integrations");
+    return "SMS connected. Send yourself a test to check your sender ID.";
+  });
+}
+
+export async function smsSettingsAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const ctx = await requireOrg(slugOf(fd), "integrations.manage");
+    await sms.saveSmsSettings(ctx, { senderId: str(fd, "senderId"), route: str(fd, "route") || "generic", fallback: bool(fd, "fallback") });
+    refresh(ctx.org.slug, "/admin/integrations");
+    return "SMS settings saved.";
+  });
+}
+
+export async function testSmsAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const ctx = await requireOrg(slugOf(fd), "integrations.manage");
+    const to = await sms.sendSmsTest(ctx, str(fd, "phone"));
+    return `Test SMS sent to ${to}.`;
   });
 }
 

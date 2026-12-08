@@ -56,7 +56,7 @@ function Wizard({ slug, onAgain }: { slug: string; onAgain: () => void }) {
           <FileUp className="size-6 text-sand-400" />
           <span className="text-sm font-medium">Choose a CSV file</span>
           <span className="max-w-xl text-xs text-sand-500">
-            Only first_name is required. KOIN also reads last_name, preferred_name, email, phone, whatsapp_opt_in, status, membership_number, gender, date_of_birth, marital_status, wedding_anniversary,
+            Only first_name is required. KOIN also reads last_name, preferred_name, email, phone, whatsapp_opt_in, sms_opt_in, status, membership_number, gender, date_of_birth, marital_status, wedding_anniversary,
             address, city, first_visit, joined, faith_decision, sunday_school_class, house_fellowship, ministries, tags and notes, plus a column for each of your church&apos;s profile fields (named as in an export). A KOIN export can be imported as is.
           </span>
           <input type="file" name="file" accept=".csv,text/csv" required className="mt-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-ink file:px-3 file:py-1.5 file:text-ivory" />
@@ -72,7 +72,7 @@ function Wizard({ slug, onAgain }: { slug: string; onAgain: () => void }) {
               <li>Dates as YYYY-MM-DD (2026-03-15). If you don&apos;t know the year of a birthday or anniversary, write --MM-DD (--05-12).</li>
               <li>status: visitor, regular, member or inactive (regular if empty).</li>
               <li>gender: female or male. marital_status: single, engaged, married, widowed, divorced or separated.</li>
-              <li>whatsapp_opt_in: yes if they agreed to receive WhatsApp messages.</li>
+              <li>whatsapp_opt_in: yes if they agreed to receive WhatsApp messages. sms_opt_in: the same for SMS.</li>
               <li>sunday_school_class and house_fellowship: the exact name of a class or fellowship already in Groups.</li>
               <li>ministries and tags: separate several with ; (Choir;Ushering).</li>
               <li>Phone numbers can be local (0803…) or international (+234803…).</li>

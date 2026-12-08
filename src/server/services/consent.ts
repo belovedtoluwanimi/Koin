@@ -14,12 +14,20 @@ import { env } from "@/server/env";
  * conversation, so they aren't blocked (the interface warns instead).
  */
 
-type ConsentFields = { firstName: string; preferredName?: string | null; whatsappOptIn: boolean; whatsappOptOutAt: Date | null; emailOptOutAt: Date | null };
+type ConsentFields = {
+  firstName: string;
+  preferredName?: string | null;
+  whatsappOptIn: boolean;
+  whatsappOptOutAt: Date | null;
+  emailOptOutAt: Date | null;
+  smsOptIn?: boolean;
+};
 
 /** Why this person can't be messaged automatically on this channel, or null if they can. */
 export function consentProblem(person: ConsentFields, channel: "whatsapp" | "email" | "sms"): string | null {
   const name = person.preferredName || person.firstName;
   if (channel === "email") return person.emailOptOutAt ? `${name} unsubscribed from church emails.` : null;
+  if (channel === "sms") return person.smsOptIn ? null : `${name} hasn't agreed to receive SMS. Tick "Happy to receive SMS" on their profile once they agree.`;
   if (person.whatsappOptOutAt) return `${name} replied STOP, so KOIN won't send them messages. They can reply START to receive them again.`;
   if (!person.whatsappOptIn) return `${name} hasn't agreed to receive messages on WhatsApp. Tick "Happy to receive WhatsApp messages" on their profile once they agree.`;
   return null;

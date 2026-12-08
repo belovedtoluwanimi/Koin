@@ -5,6 +5,7 @@ import { integrations } from "@/server/db/schema";
 import { emailConfigured, sendEmail } from "@/server/email";
 import { decryptJson } from "@/server/encryption";
 import type { MessageProvider, WhatsAppConfig } from "./types";
+import { TermiiProvider, type TermiiConfig } from "./termii";
 import { WhatsAppCloudProvider } from "./whatsapp";
 
 class EmailProvider implements MessageProvider {
@@ -32,7 +33,8 @@ export async function resolveProvider(tx: Tx, orgId: string, channel: "whatsapp"
   if (!row || row.status !== "connected" || !row.encryptedConfig) {
     return {
       provider: null,
-      reason: channel === "whatsapp" ? "WhatsApp isn't connected. Connect it in Administration → Integrations." : "SMS isn't connected yet.",
+      reason:
+        channel === "whatsapp" ? "WhatsApp isn't connected. Connect it in Administration → Integrations." : "SMS isn't connected. Connect Termii in Administration → Integrations.",
     };
   }
   if (channel === "whatsapp") {
@@ -42,5 +44,9 @@ export async function resolveProvider(tx: Tx, orgId: string, channel: "whatsapp"
       return { provider: null, reason: "WhatsApp credentials could not be read. Reconnect the integration." };
     }
   }
-  return { provider: null, reason: "SMS isn't connected yet." };
+  try {
+    return { provider: new TermiiProvider(decryptJson<TermiiConfig>(row.encryptedConfig)) };
+  } catch {
+    return { provider: null, reason: "SMS credentials could not be read. Reconnect SMS in Integrations." };
+  }
 }

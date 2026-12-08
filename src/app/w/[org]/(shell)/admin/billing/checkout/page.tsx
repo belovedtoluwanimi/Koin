@@ -21,6 +21,7 @@ const INCLUDED: Record<keyof PlanLimits, string> = {
   people: "people",
   teamUsers: "team members",
   whatsappMessagesPerMonth: "WhatsApp messages a month",
+  smsPerMonth: "SMS a month (through your own Termii account)",
   automations: "automations",
   storageMb: "MB of storage for files and pictures",
 };
@@ -98,7 +99,7 @@ export default async function CheckoutPage({ params, searchParams }: { params: P
           <Card className="p-5 sm:p-6">
             <h2 className="font-semibold">What&apos;s included</h2>
             <ul className="mt-4 grid gap-2.5 sm:grid-cols-2">
-              {keys.map((k) => (
+              {keys.filter((k) => p.plan.limits[k] !== 0).map((k) => (
                 <li key={k} className="flex items-start gap-2 text-[14px] text-sand-700">
                   <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" />
                   <span>
