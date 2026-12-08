@@ -2,7 +2,7 @@
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runInTenant } from "@/server/db";
-import { announcements, donations, funds, groupMembers, groups, integrations, memberChangeRequests, messages, organizationSettings, people } from "@/server/db/schema";
+import { announcements, donations, funds, groupMembers, groups, integrations, memberChangeRequests, messages, notifications, organizationSettings, people } from "@/server/db/schema";
 import { encryptJson } from "@/server/encryption";
 import { createPerson } from "@/server/services/people";
 import { makeChurch, type TestChurch } from "../support/factory";
@@ -194,6 +194,12 @@ describe("member app data", () => {
     expect(await data.requestProfileChange(m, { ...same, preferredName: "Gb", city: "Lekki", note: "We moved" })).toBe(2);
     expect((await data.memberProfile(m)).pending?.changes).toHaveLength(2);
     expect(before.person.city).toBe("Ikeja");
+
+    const alerts = await runInTenant(C.orgId, null, (tx) => tx.select().from(notifications).where(and(eq(notifications.organizationId, C.orgId), eq(notifications.type, "member.change"))));
+    expect(alerts.length).toBeGreaterThan(0);
+    expect(alerts[0]).toMatchObject({ userId: C.owner.userId, title: "Gbenga asked to update their details", href: "/people/changes" });
+    expect(alerts[0]!.body).toContain("Preferred name, City");
+    expect(alerts[0]!.body).not.toContain("Lekki");
 
     expect(await changes.pendingChangeCount(C.owner)).toBe(1);
     const [req] = await changes.listChangeRequests(C.owner);

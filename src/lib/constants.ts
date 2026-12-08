@@ -14,6 +14,7 @@ export const NOTIFICATION_TYPES = [
   { key: "group.report", label: "Weekly group report reminders" },
   { key: "discipleship.reminder", label: "Discipleship class reminders (the day before)" },
   { key: "serving.declined", label: "Someone can't serve on a rota I schedule" },
+  { key: "member.change", label: "A member asked to update their details in the member app" },
   { key: "celebrations.today", label: "Birthdays & anniversaries today" },
   { key: "announcement", label: "Church announcements" },
   { key: "automation", label: "Alerts from automations" },

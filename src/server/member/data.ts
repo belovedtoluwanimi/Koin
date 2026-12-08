@@ -21,6 +21,9 @@ import {
 import { NotFoundError, ValidationError } from "@/server/errors";
 import { churchCalendar } from "@/server/services/calendar";
 import { cancelMemberRegistration, listPublicEvents, registerMember } from "@/server/services/events";
+import { CHANGE_LABELS } from "@/server/services/member-changes";
+import { notify, teamWithPermission } from "@/server/services/notifications";
+import { displayName } from "@/server/services/people";
 import { createPrayer } from "@/server/services/prayer";
 import type { Member } from "./auth";
 
@@ -171,6 +174,16 @@ export async function requestProfileChange(m: Member, raw: z.input<typeof change
       .set({ status: "rejected", reviewedAt: new Date() })
       .where(and(eq(memberChangeRequests.personId, m.personId), eq(memberChangeRequests.status, "pending")));
     await tx.insert(memberChangeRequests).values({ organizationId: m.orgId, personId: m.personId, changes, note: input.note || null });
+    // Tell the people who can approve it. Names the fields, not the new values.
+    for (const userId of await teamWithPermission(tx, m.orgId, "people.edit")) {
+      await notify(tx, m.orgId, {
+        userId,
+        type: "member.change",
+        title: `${displayName(current.person)} asked to update their details`,
+        body: `From the member app: ${changes.map((c) => CHANGE_LABELS[c.field] ?? c.field).join(", ")}. Approve or turn it down.`,
+        href: "/people/changes",
+      });
+    }
   });
   return changes.length;
 }
