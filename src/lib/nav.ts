@@ -20,6 +20,7 @@ export const MAIN_NAV: NavItem[] = [
   { href: "/groups", label: "Groups", icon: "circles", any: ["groups.view", "groups.manage"] },
   { href: "/attendance", label: "Attendance", icon: "attendance", any: ["attendance.view", "attendance.record"] },
   { href: "/events", label: "Events", icon: "calendar", any: ["events.view", "events.manage"] },
+  { href: "/serving", label: "Serving", icon: "serving", any: ["serving.view", "serving.manage"] },
   { href: "/giving", label: "Giving", icon: "wallet", any: ["giving.view"] },
   { href: "/messages", label: "Messages", icon: "message", any: ["messages.view", "messages.send"] },
   { href: "/reports", label: "Reports", icon: "chart", any: ["reports.view"] },

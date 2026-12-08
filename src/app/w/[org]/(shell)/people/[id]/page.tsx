@@ -20,12 +20,15 @@ import { label } from "@/lib/constants";
 import { formatDayMonth, hasRealYear } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { cn, formatDate, relative } from "@/lib/utils";
+import { todayIn } from "@/lib/dates";
 import { requireOrgPage } from "@/server/authz/context";
 import { NotFoundError } from "@/server/errors";
 import { listActivities } from "@/server/services/activity";
 import { personServiceAttendance } from "@/server/services/attendance";
 import { listCases } from "@/server/services/care";
 import { personGiving } from "@/server/services/giving";
+import { personServing } from "@/server/services/serving";
+import { BlockoutForm, RemoveBlockout } from "@/components/serving/serving";
 import { getHouseholdForPerson } from "@/server/services/households";
 import { getFollowUpForPerson } from "@/server/services/followup";
 import { consentProblem } from "@/server/services/consent";
@@ -64,11 +67,12 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   const canCare = ctx.can("care.view") || ctx.can("care.view_all");
 
   const canMerge = ctx.can("people.edit") && ctx.can("people.delete");
-  const [household, giving, sundays, duplicates] = await Promise.all([
+  const [household, giving, sundays, duplicates, serve] = await Promise.all([
     getHouseholdForPerson(ctx, id),
     ctx.can("giving.view") ? personGiving(ctx, id) : null,
     ctx.canAny("attendance.view", "attendance.record") ? personServiceAttendance(ctx, id) : null,
     canMerge ? possibleDuplicatesOf(ctx, id) : [],
+    ctx.canAny("serving.view", "serving.manage") ? personServing(ctx, id) : null,
   ]);
   const [followUp, team, timeline, cases, prayers, messages, templates, settings, connectedChannels] = await Promise.all([
     ctx.can("followup.view") ? getFollowUpForPerson(ctx, id) : null,
@@ -456,6 +460,56 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
             }
           />
 
+          {serve && (serve.teams.length > 0 || serve.upcoming.length > 0 || serve.away.length > 0 || serve.canManage) && (
+            <Card aria-label="Serving">
+              <CardHeader
+                title="Serving"
+                description={serve.teams.length ? serve.teams.map((t) => t.name).join(", ") : "Not on a serving team"}
+                action={
+                  <Link href={`${base}/serving/teams`} className="text-[13px] font-medium text-emerald-700 hover:underline">
+                    Teams
+                  </Link>
+                }
+              />
+              <div className="flex flex-col gap-4 px-5 pb-5">
+                {serve.upcoming.length > 0 && (
+                  <ul className="flex flex-col gap-1.5 text-sm">
+                    {serve.upcoming.map((u) => (
+                      <li key={u.id} className="flex flex-wrap items-center gap-x-2">
+                        <Link href={`${base}/serving/${u.serviceId}/${u.date}`} className="hover:underline">
+                          {formatDate(u.date, { short: true })} · {u.positionName}
+                        </Link>
+                        <span className="text-[13px] text-sand-500">{u.serviceName}</span>
+                        <Badge tone={u.status === "accepted" ? "emerald" : u.status === "declined" ? "warning" : "info"}>
+                          {u.status === "accepted" ? "Confirmed" : u.status === "declined" ? "Can't make it" : "Waiting"}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {(serve.away.length > 0 || serve.canManage) && (
+                  <div>
+                    <p className="mb-1.5 text-[13px] font-medium text-sand-700">Dates away</p>
+                    {serve.away.length > 0 && (
+                      <ul className="mb-2 flex flex-col gap-1 text-sm">
+                        {serve.away.map((b) => (
+                          <li key={b.id} className="flex items-center gap-2">
+                            <span>
+                              {formatDate(b.startsOn, { short: true })}
+                              {b.endsOn !== b.startsOn && ` to ${formatDate(b.endsOn, { short: true })}`}
+                              {b.reason && <span className="text-sand-500"> · {b.reason}</span>}
+                            </span>
+                            {serve.canManage && <RemoveBlockout slug={org} id={b.id} personId={id} />}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {serve.canManage && <BlockoutForm slug={org} personId={id} today={todayIn(ctx.org.timezone)} />}
+                  </div>
+                )}
+              </div>
+            </Card>
+          )}
           {giving && (
             <Card>
               <CardHeader

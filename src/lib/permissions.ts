@@ -113,6 +113,14 @@ export const PERMISSION_GROUPS = [
     ],
   },
   {
+    module: "serving",
+    label: "Serving",
+    permissions: [
+      { key: "serving.view", label: "View rotas", description: "See serving teams, rotas and orders of service. Team leaders can schedule their own team." },
+      { key: "serving.manage", label: "Manage rotas", description: "Set up teams and positions, schedule anyone and plan the order of service." },
+    ],
+  },
+  {
     module: "giving",
     label: "Giving",
     permissions: [
@@ -190,6 +198,7 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; description: st
       "reports.view",
       "attendance.view", "attendance.record",
       "events.view", "events.manage",
+      "serving.view", "serving.manage",
     ],
   },
   followup_leader: {

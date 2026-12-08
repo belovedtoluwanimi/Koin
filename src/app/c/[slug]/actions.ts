@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionState } from "@/components/ui/form";
 import { act, bool, str } from "@/server/action";
@@ -14,6 +15,7 @@ import { findPublicOrganization } from "@/server/services/organizations";
 import { phoneSchema } from "@/server/services/people";
 import { startGift } from "@/server/services/online-giving";
 import { createPrayer } from "@/server/services/prayer";
+import * as serving from "@/server/services/serving";
 import * as checkin from "@/server/services/checkin";
 
 const MIN_FILL_MS = 3000;
@@ -238,5 +240,40 @@ export async function startGiftAction(_: ActionState, fd: FormData): Promise<Act
     if (str(fd, "website").trim() !== "") throw new ValidationError("Please try again.");
     const url = await startGift(org, { fundId: str(fd, "fundId"), amount: str(fd, "amount"), name: str(fd, "name"), email: str(fd, "email"), phone: str(fd, "phone") });
     return { message: "Taking you to Paystack…", data: { url } };
+  });
+}
+
+/** A volunteer answers a rota request from the link in their message. */
+async function serveGuard(fd: FormData) {
+  const org = await findPublicOrganization(str(fd, "slug"));
+  if (!org) throw new NotFoundError("This link isn't valid any more.");
+  const { ip } = await clientInfo();
+  await rateLimit(`serve:${org.slug}:${ip}`, 30, 3600);
+  revalidatePath(`/c/${org.slug}/serve/${str(fd, "token")}`);
+  return org;
+}
+
+export async function respondServeAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const org = await serveGuard(fd);
+    const answer = str(fd, "answer") === "accept" ? "accept" : "decline";
+    await serving.respond(org.id, str(fd, "token"), answer, str(fd, "reply"));
+    return answer === "accept" ? "Thank you! You're on the rota." : "Thanks for letting us know. We'll ask someone else.";
+  });
+}
+
+export async function addAwayAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const org = await serveGuard(fd);
+    await serving.addBlockoutByToken(org.id, str(fd, "token"), { startsOn: str(fd, "startsOn"), endsOn: str(fd, "endsOn") || str(fd, "startsOn"), reason: str(fd, "reason") });
+    return "Saved. We won't ask you to serve on those dates.";
+  });
+}
+
+export async function removeAwayAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const org = await serveGuard(fd);
+    await serving.removeBlockout({ orgId: org.id, token: str(fd, "token") }, str(fd, "id"));
+    return "Removed.";
   });
 }

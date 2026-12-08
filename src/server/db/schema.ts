@@ -1318,6 +1318,135 @@ export const serviceOccurrences = pgTable(
   ],
 );
 
+/* ───────────────────────────── Serving (rotas) ───────────────────────────── */
+
+/** A serving team: ushers, choir, media, children's church… */
+export const serveTeams = pgTable(
+  "serve_teams",
+  {
+    id: id(),
+    organizationId: orgId(),
+    name: text("name").notNull(),
+    description: text("description"),
+    /** The team leader can schedule their own team. */
+    leaderId: uuid("leader_id").references(() => users.id, { onDelete: "set null" }),
+    position: integer("position").notNull().default(0),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("serve_teams_org_name_uq").on(t.organizationId, t.name)],
+);
+
+/** A place to fill on a team each service, e.g. "Sound desk" or "Door greeter" (needed = how many people). */
+export const servePositions = pgTable(
+  "serve_positions",
+  {
+    id: id(),
+    organizationId: orgId(),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => serveTeams.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    needed: integer("needed").notNull().default(1),
+    position: integer("position").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("serve_positions_team_idx").on(t.teamId, t.position)],
+);
+
+export const serveTeamMembers = pgTable(
+  "serve_team_members",
+  {
+    organizationId: orgId(),
+    teamId: uuid("team_id")
+      .notNull()
+      .references(() => serveTeams.id, { onDelete: "cascade" }),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    joinedAt: ts("joined_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.teamId, t.personId] }), index("serve_team_members_person_idx").on(t.personId)],
+);
+
+/** Dates a volunteer can't serve (travelling, exams…). Inclusive. */
+export const serveBlockouts = pgTable(
+  "serve_blockouts",
+  {
+    id: id(),
+    organizationId: orgId(),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    startsOn: date("starts_on").notNull(),
+    endsOn: date("ends_on").notNull(),
+    reason: text("reason"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("serve_blockouts_person_idx").on(t.personId, t.startsOn)],
+);
+
+/**
+ * Someone asked to serve in a position at one service on one date. They answer through the private
+ * link in the request (`token`): pending → accepted or declined.
+ */
+export const serveAssignments = pgTable(
+  "serve_assignments",
+  {
+    id: id(),
+    organizationId: orgId(),
+    serviceId: uuid("service_id")
+      .notNull()
+      .references(() => services.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    positionId: uuid("position_id")
+      .notNull()
+      .references(() => servePositions.id, { onDelete: "cascade" }),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    /** "pending" | "accepted" | "declined" */
+    status: text("status").notNull().default("pending"),
+    token: text("token").notNull(),
+    /** Why they can't make it (optional, from them). */
+    reply: text("reply"),
+    respondedAt: ts("responded_at"),
+    remindedAt: ts("reminded_at"),
+    assignedById: uuid("assigned_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("serve_assignments_token_uq").on(t.token),
+    uniqueIndex("serve_assignments_slot_person_uq").on(t.serviceId, t.date, t.positionId, t.personId),
+    index("serve_assignments_org_date_idx").on(t.organizationId, t.date),
+    index("serve_assignments_person_idx").on(t.personId, t.date),
+  ],
+);
+
+/** One line in the order of service for a service on a date. */
+export const servicePlanItems = pgTable(
+  "service_plan_items",
+  {
+    id: id(),
+    organizationId: orgId(),
+    serviceId: uuid("service_id")
+      .notNull()
+      .references(() => services.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    position: integer("position").notNull().default(0),
+    /** song | prayer | reading | sermon | announcements | offering | other */
+    kind: text("kind").notNull().default("other"),
+    title: text("title").notNull(),
+    minutes: integer("minutes"),
+    /** Who leads it, as written (may not be in People). */
+    leader: text("leader"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("service_plan_items_service_date_idx").on(t.serviceId, t.date, t.position)],
+);
+
 /* ───────────────────────────── Households ───────────────────────────── */
 
 export const households = pgTable(
@@ -1632,4 +1761,10 @@ export const TENANT_TABLES = [
   "custom_fields",
   "care_appointments",
   "online_gifts",
+  "serve_teams",
+  "serve_positions",
+  "serve_team_members",
+  "serve_blockouts",
+  "serve_assignments",
+  "service_plan_items",
 ] as const;

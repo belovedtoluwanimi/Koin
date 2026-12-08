@@ -13,6 +13,7 @@ export const NOTIFICATION_TYPES = [
   { key: "group.update", label: "Group updates" },
   { key: "group.report", label: "Weekly group report reminders" },
   { key: "discipleship.reminder", label: "Discipleship class reminders (the day before)" },
+  { key: "serving.declined", label: "Someone can't serve on a rota I schedule" },
   { key: "celebrations.today", label: "Birthdays & anniversaries today" },
   { key: "announcement", label: "Church announcements" },
   { key: "automation", label: "Alerts from automations" },
@@ -20,7 +21,7 @@ export const NOTIFICATION_TYPES = [
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number]["key"];
 /** Types a team member can also get on WhatsApp: things that need them personally, soon. */
-export const WHATSAPP_NOTIFICATION_TYPES: readonly NotificationType[] = ["visitor.new", "followup.assigned", "followup.overdue", "prayer.assigned", "care.assigned", "care.escalated", "care.appointment", "absence.review"];
+export const WHATSAPP_NOTIFICATION_TYPES: readonly NotificationType[] = ["visitor.new", "followup.assigned", "followup.overdue", "prayer.assigned", "care.assigned", "care.escalated", "care.appointment", "absence.review", "serving.declined"];
 /** Types KOIN doesn't send yet: kept for the database, hidden from preferences so no setting promises something that never arrives. */
 export const NOTIFICATION_TYPES_NOT_SENT: readonly NotificationType[] = ["group.update"];
 

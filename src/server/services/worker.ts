@@ -7,6 +7,7 @@ import { appUrl, sendEmail } from "@/server/email";
 import { scanAbsences } from "./absence";
 import { sendClassReminders } from "./discipleship-classes";
 import { sendAppointmentReminders } from "./care-appointments";
+import { sendServingReminders } from "./serving";
 import { notifyTodaysCelebrations } from "./celebrations";
 import { sendReportReminders } from "./group-reports";
 import { fireDailyTriggers, runDelayedStep, runStep } from "./automation-engine";
@@ -91,6 +92,7 @@ export async function runPeriodicChecks() {
   let reportReminders = 0;
   let classReminders = 0;
   let appointmentReminders = 0;
+  let servingReminders = 0;
   for (const o of orgs) {
     overdue += await processOverdueTasks(systemCtx(o.id));
     escalated += await processEscalations(systemCtx(o.id));
@@ -99,9 +101,10 @@ export async function runPeriodicChecks() {
     reportReminders += await sendReportReminders(systemCtx(o.id));
     classReminders += await sendClassReminders(systemCtx(o.id));
     appointmentReminders += await sendAppointmentReminders(systemCtx(o.id));
+    servingReminders += await sendServingReminders(systemCtx(o.id));
     await fireDailyTriggers(systemCtx(o.id));
   }
-  return { organizations: orgs.length, overdueNotified: overdue, escalated, celebrationsNotified: celebrations, absenceReviewsOpened: absences, reportReminders, classReminders, appointmentReminders };
+  return { organizations: orgs.length, overdueNotified: overdue, escalated, celebrationsNotified: celebrations, absenceReviewsOpened: absences, reportReminders, classReminders, appointmentReminders, servingReminders };
 }
 
 /** Escalates late follow-ups in every church. Cheap, so the frequent job endpoint runs it too. */

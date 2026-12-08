@@ -134,7 +134,7 @@ export function Shell({ org, orgs, unread, banner, children }: { org: Org; orgs:
         Skip to content
       </a>
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[260px] flex-col border-r border-sand-200 bg-sand-100/60 lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[260px] flex-col border-r border-sand-200 bg-sand-100/60 lg:flex print:hidden">
         <div className="p-3">
           <WorkspaceSwitcher current={org} orgs={orgs} />
         </div>
@@ -171,9 +171,9 @@ export function Shell({ org, orgs, unread, banner, children }: { org: Org; orgs:
         </RDialog.Portal>
       </RDialog.Root>
 
-      <div className="lg:pl-[260px]">
+      <div className="lg:pl-[260px] print:pl-0">
         {/* Top bar */}
-        <header className="sticky top-0 z-20 border-b border-sand-200/80 bg-sand-50/90 backdrop-blur pt-[env(safe-area-inset-top)]">
+        <header className="sticky top-0 z-20 print:hidden border-b border-sand-200/80 bg-sand-50/90 backdrop-blur pt-[env(safe-area-inset-top)]">
           <div className="flex h-14 items-center gap-2 px-4 sm:px-6 lg:h-16 lg:px-8">
             <Link href={`/w/${org.slug}`} className="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
               <OrgBadge org={org} className="size-7" />

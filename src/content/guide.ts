@@ -338,6 +338,21 @@ export const GUIDE: GuideGroup[] = [
         ],
       },
       {
+        id: "serving",
+        title: "Serving rotas",
+        who: "Pastors, administrators and team leaders",
+        intro: "Plan who serves at each service (ushers, choir, media, children's church), let volunteers answer from their phone, and plan the order of service.",
+        steps: [
+          { title: "Set up your teams", detail: "Serving → Teams → “New team”. Choose a team leader if you like: with the “View rotas” permission, they can schedule their own team." },
+          { title: "Add positions and people", detail: "On each team, add the positions to fill every service (e.g. Door greeter × 2) and search for the people on the team." },
+          { title: "Ask someone to serve", detail: "Serving → Rota shows the next eight weeks of services. Open one, choose a person under a position and press “Ask”. They get a WhatsApp message (or SMS or email) with a link to say yes or no. People who are away or already serving that day are greyed out." },
+          { title: "When someone can't make it", detail: "You (and the team leader) get a notification, so you can ask someone else. Their answer shows on the rota as Confirmed, Waiting or Can't make it." },
+          { title: "Dates away", detail: "Volunteers add the dates they're away from their link. You can add them too, on their profile under Serving." },
+          { title: "Reminders", detail: "Two days before, everyone on the rota who hasn't said no gets a reminder." },
+          { title: "Order of service", detail: "On the same page, “Add item” for each song, reading, prayer and the sermon, with minutes and who leads it. “Copy the last one” starts from last week's. “Print or save as PDF” prints the rota and the order." },
+        ],
+      },
+      {
         id: "messages",
         title: "Messages and WhatsApp",
         who: "Anyone who sends messages",
