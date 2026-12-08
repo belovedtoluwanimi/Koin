@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 import { KoinLogo } from "@/components/brand/logo";
 
 const COLUMNS = [
-  ["Product", [["Overview", "/features"], ["Follow-Up", "/features#follow-up"], ["Care", "/features#care"], ["Prayer", "/features#prayer"], ["Pricing", "/pricing"], ["Guide", "/guide"]]],
+  ["Product", [["Overview", "/features"], ["Follow-Up", "/features#follow-up"], ["Care", "/features#care"], ["Prayer", "/features#prayer"], ["Pricing", "/pricing"], ["Guide", "/guide"], ["Try the demo", "/demo"]]],
   ["Trust", [["Security", "/security"], ["Permissions", "/features#permissions"], ["Multi-church", "/features#multi-church"]]],
   ["Company", [["About KOIN", "/about"], ["Contact", "/contact"], ["Terms", "/terms"], ["Privacy", "/privacy"], ["Refund policy", "/refunds"]]],
 ] as const;

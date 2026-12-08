@@ -49,11 +49,22 @@ export async function runInTenant<T>(orgId: string, userId: string | null, fn: (
     return fn(current.tx);
   }
   return db().transaction(async (tx) => {
-    await tx.execute(
-      sql`select set_config('koin.org_id', ${orgId}, true), set_config('koin.user_id', ${userId ?? ""}, true)`,
-    );
+    const [row] = (await tx.execute(
+      sql`select set_config('koin.org_id', ${orgId}, true), set_config('koin.user_id', ${userId ?? ""}, true), (select is_demo from organizations where id = ${orgId}::uuid) as demo`,
+    )) as unknown as [{ demo: boolean | null }?];
+    // The public demo church can be looked at but never changed: Postgres itself refuses any write.
+    // (It's built, and rebuilt each night, with runAsSystem.)
+    if (row?.demo) await tx.execute(sql`set transaction read only`);
     return scope.run({ orgId, tx }, () => fn(tx));
   });
+}
+
+/** True when `e` is Postgres refusing a write in a read-only transaction (the demo church). */
+export function isReadOnlyError(e: unknown): boolean {
+  for (let x: unknown = e, i = 0; x && i < 4; x = (x as { cause?: unknown }).cause, i++) {
+    if ((x as { code?: string }).code === "25006") return true;
+  }
+  return false;
 }
 
 /**

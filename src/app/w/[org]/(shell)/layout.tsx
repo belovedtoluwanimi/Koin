@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { ResendVerification } from "@/components/auth/forms";
+import { DemoBanner } from "@/components/demo/demo-banner";
 import { Shell } from "@/components/shell/shell";
 import { WorkspaceProvider } from "@/components/shell/workspace-context";
 import { fileUrl } from "@/lib/files";
@@ -26,7 +27,9 @@ export default async function WorkspaceLayout({ children, params }: { children: 
         orgs={orgs.map(toOrg)}
         unread={unread}
         banner={
-          koin.important ? (
+          ctx.org.demo || ctx.user.isDemo ? (
+            <DemoBanner name={ctx.user.name} />
+          ) : koin.important ? (
             <div data-testid="koin-banner" className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-amber-200 bg-amber-50 px-4 py-2 text-center text-[13px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
               <Megaphone className="size-4" />
               <span>

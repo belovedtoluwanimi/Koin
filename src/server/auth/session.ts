@@ -21,6 +21,8 @@ export type SessionUser = {
   twoFactor?: boolean;
   /** Milliseconds since this session was last used, before this request. */
   idleMs?: number;
+  /** A demo persona (/demo): read-only everywhere. */
+  isDemo?: boolean;
 };
 
 /** A password-verified session still waiting for its two-step code. */
@@ -70,6 +72,7 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
       name: users.name,
       emailVerifiedAt: users.emailVerifiedAt,
       totpEnabledAt: users.totpEnabledAt,
+      isDemo: users.isDemo,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -85,7 +88,7 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
       .set({ lastSeenAt: new Date(), expiresAt: new Date(Date.now() + SESSION_DAYS * DAY) })
       .where(eq(sessions.id, sessionId));
   }
-  return { id: row.id, email: row.email, name: row.name, emailVerified: !!row.emailVerifiedAt, sessionId, twoFactor: !!row.totpEnabledAt, idleMs };
+  return { id: row.id, email: row.email, name: row.name, emailVerified: !!row.emailVerifiedAt, sessionId, twoFactor: !!row.totpEnabledAt, idleMs, isDemo: row.isDemo };
 });
 
 /** The session waiting for a two-step code, if any (the /login/verify page). */

@@ -47,13 +47,14 @@ export const memberChurch = cache(async (slug: string): Promise<Church | null> =
         deletedAt: organizations.deletedAt,
         closing: organizations.deletionScheduledFor,
         on: organizationSettings.memberAppEnabled,
+        demo: organizations.isDemo,
       })
       .from(organizations)
       .innerJoin(organizationSettings, eq(organizationSettings.organizationId, organizations.id))
       .where(eq(organizations.slug, slug))
       .limit(1),
   );
-  if (!org || org.deletedAt || org.closing || !org.on) return null;
+  if (!org || org.deletedAt || org.closing || !org.on || org.demo) return null;
   return { id: org.id, slug: org.slug, name: org.name, country: org.country, timezone: org.timezone, logoFileId: org.logoFileId, city: org.city };
 });
 

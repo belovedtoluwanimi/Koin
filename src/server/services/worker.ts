@@ -81,7 +81,7 @@ export async function processDueJobs(limit = 25) {
 }
 
 const liveChurches = () =>
-  runAsSystem((tx) => tx.select({ id: organizations.id }).from(organizations).where(and(isNull(organizations.deletedAt), isNull(organizations.deletionScheduledFor))));
+  runAsSystem((tx) => tx.select({ id: organizations.id }).from(organizations).where(and(isNull(organizations.deletedAt), isNull(organizations.deletionScheduledFor), eq(organizations.isDemo, false))));
 
 export async function runPeriodicChecks() {
   const orgs = await liveChurches();

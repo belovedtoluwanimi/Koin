@@ -31,6 +31,8 @@ export type OrgContext = Ctx & {
     onboarded: boolean;
     /** Set while the owner has asked for the church to be deleted: it's closed until then. */
     deletion?: { scheduledFor: Date; requestedAt: Date | null } | null;
+    /** The public demo church: everything is read-only. */
+    demo?: boolean;
     /** The church's sign-in rules (Administration → Security). */
     security?: { requireTwoFactor: "off" | "leaders" | "everyone"; idleTimeoutMinutes: number | null };
   };
@@ -95,6 +97,7 @@ export async function loadOrgContext(user: SessionUser, slug: string): Promise<O
       onboardingCompletedAt: organizations.onboardingCompletedAt,
       deletionScheduledFor: organizations.deletionScheduledFor,
       deletionRequestedAt: organizations.deletionRequestedAt,
+      isDemo: organizations.isDemo,
     })
     .from(organizations)
     .where(and(eq(organizations.slug, slug), isNull(organizations.deletedAt)))
@@ -134,7 +137,7 @@ export async function loadOrgContext(user: SessionUser, slug: string): Promise<O
       .from(organizationSettings)
       .where(eq(organizationSettings.organizationId, org.id));
 
-    if (!m.lastActiveAt || Date.now() - m.lastActiveAt.getTime() > 5 * 60 * 1000) {
+    if (!org.isDemo && (!m.lastActiveAt || Date.now() - m.lastActiveAt.getTime() > 5 * 60 * 1000)) {
       await tx
         .update(organizationMemberships)
         .set({ lastActiveAt: new Date() })
@@ -157,6 +160,7 @@ export async function loadOrgContext(user: SessionUser, slug: string): Promise<O
         country: org.country,
         logoFileId: org.logoFileId,
         onboarded: !!org.onboardingCompletedAt,
+        demo: org.isDemo,
         deletion: org.deletionScheduledFor ? { scheduledFor: org.deletionScheduledFor, requestedAt: org.deletionRequestedAt } : null,
         security: {
           requireTwoFactor: (["off", "leaders", "everyone"] as const).find((p) => p === sec?.requireTwoFactor) ?? "off",

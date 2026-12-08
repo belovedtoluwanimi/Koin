@@ -11,5 +11,6 @@ export async function saveThemeAction(theme: Theme) {
   if (!THEMES.includes(theme)) return;
   (await cookies()).set(THEME_COOKIE, theme, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
   const user = await getSessionUser();
-  if (user) await db().update(users).set({ theme }).where(eq(users.id, user.id));
+  // Demo personas are shared by everyone trying the demo: their choice stays in this browser only.
+  if (user && !user.isDemo) await db().update(users).set({ theme }).where(eq(users.id, user.id));
 }

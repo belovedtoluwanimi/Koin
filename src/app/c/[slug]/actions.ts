@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionState } from "@/components/ui/form";
-import { act, bool, str } from "@/server/action";
+import { act, bool, DEMO_MESSAGE, str } from "@/server/action";
 import { clientInfo } from "@/server/auth/session";
 import { systemCtx } from "@/server/authz/context";
 import { runInTenant } from "@/server/db";
@@ -20,6 +20,11 @@ import * as checkin from "@/server/services/checkin";
 
 const MIN_FILL_MS = 3000;
 
+/** The demo church's public pages can be looked at, but nothing sent from them is saved. */
+function notDemo(org: { isDemo: boolean }) {
+  if (org.isDemo) throw new ValidationError(DEMO_MESSAGE);
+}
+
 /**
  * Shared guard for public forms. The church is resolved ONLY from the slug in
  * the URL — no organization id is ever accepted from the browser.
@@ -29,6 +34,7 @@ async function guard(fd: FormData) {
   const slug = str(fd, "slug");
   const org = await findPublicOrganization(slug);
   if (!org || !org.formsEnabled) throw new NotFoundError("This form isn't available.");
+  notDemo(org);
   const { ip } = await clientInfo();
   await rateLimit(`public:${org.slug}:${ip}`, 10, 3600);
   const started = Number(str(fd, "t"));
@@ -200,6 +206,7 @@ async function checkinGuard(fd: FormData) {
   const slug = str(fd, "slug");
   const org = await findPublicOrganization(slug);
   if (!org || !org.formsEnabled) throw new NotFoundError("Check-in isn't available.");
+  notDemo(org);
   const { ip } = await clientInfo();
   // Families check in together on one phone, so this is looser than the other forms.
   await rateLimit(`checkin:${org.slug}:${ip}`, 40, 3600);
@@ -235,6 +242,7 @@ export async function startGiftAction(_: ActionState, fd: FormData): Promise<Act
   return act(async () => {
     const org = await findPublicOrganization(str(fd, "slug"));
     if (!org) throw new NotFoundError("This page isn't available.");
+    notDemo(org);
     const { ip } = await clientInfo();
     await rateLimit(`give:${org.slug}:${ip}`, 10, 3600);
     if (str(fd, "website").trim() !== "") throw new ValidationError("Please try again.");
@@ -247,6 +255,7 @@ export async function startGiftAction(_: ActionState, fd: FormData): Promise<Act
 async function serveGuard(fd: FormData) {
   const org = await findPublicOrganization(str(fd, "slug"));
   if (!org) throw new NotFoundError("This link isn't valid any more.");
+  notDemo(org);
   const { ip } = await clientInfo();
   await rateLimit(`serve:${org.slug}:${ip}`, 30, 3600);
   revalidatePath(`/c/${org.slug}/serve/${str(fd, "token")}`);

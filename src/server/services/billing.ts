@@ -362,9 +362,9 @@ export async function runBillingCycle(now = new Date()) {
       .where(and(ne(subscriptions.planCode, "free"), lte(subscriptions.currentPeriodEnd, new Date(now.getTime() + 30 * DAY)))),
   );
 
-  // Churches closed for deletion get no reminders or charges.
+  // Churches closed for deletion (and the demo church) get no reminders or charges.
   const closed = new Set(
-    (await runAsSystem((tx) => tx.select({ id: organizations.id }).from(organizations).where(or(isNotNull(organizations.deletionScheduledFor), isNotNull(organizations.deletedAt))))).map((o) => o.id),
+    (await runAsSystem((tx) => tx.select({ id: organizations.id }).from(organizations).where(or(isNotNull(organizations.deletionScheduledFor), isNotNull(organizations.deletedAt), eq(organizations.isDemo, true))))).map((o) => o.id),
   );
   for (const sub of due) {
     if (closed.has(sub.organizationId)) continue;

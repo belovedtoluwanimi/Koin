@@ -355,14 +355,15 @@ export async function myWhatsAppAction(_: ActionState, fd: FormData): Promise<Ac
 
 export async function markAllReadAction(fd: FormData) {
   const ctx = await requireOrg(slugOf(fd));
-  await markNotificationsRead(ctx);
+  // The demo church is read-only: notifications there stay unread.
+  if (!ctx.org.demo) await markNotificationsRead(ctx);
   refresh(ctx.org.slug, "");
 }
 
 export async function openNotificationAction(fd: FormData) {
   const ctx = await requireOrg(slugOf(fd));
   const id = str(fd, "id");
-  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) await markNotificationsRead(ctx, id);
+  if (!ctx.org.demo && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) await markNotificationsRead(ctx, id);
   const href = str(fd, "href");
   // Only same-workspace relative paths.
   // Notifications from before links were workspace-relative may still carry "/w/<slug>/…".

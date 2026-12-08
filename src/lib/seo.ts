@@ -15,6 +15,7 @@ export const PUBLIC_PAGES: { path: string; priority: number; changeFrequency: Me
   { path: "/", priority: 1, changeFrequency: "weekly" },
   { path: "/features", priority: 0.9, changeFrequency: "monthly" },
   { path: "/pricing", priority: 0.9, changeFrequency: "monthly" },
+  { path: "/demo", priority: 0.8, changeFrequency: "monthly" },
   { path: "/guide", priority: 0.8, changeFrequency: "monthly" },
   { path: "/about", priority: 0.7, changeFrequency: "monthly" },
   { path: "/security", priority: 0.7, changeFrequency: "monthly" },

@@ -137,6 +137,8 @@ export const users = pgTable("users", {
   backupCodes: jsonb("backup_codes").$type<string[]>().notNull().default([]),
   /** Hashes of devices this account has signed in from, for new-sign-in alerts. */
   knownDevices: jsonb("known_devices").$type<string[]>().notNull().default([]),
+  /** A demo persona (/demo): can look around the demo church but never change anything. */
+  isDemo: boolean("is_demo").notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -244,6 +246,8 @@ export const organizations = pgTable("organizations", {
   deletionRequestedById: uuid("deletion_requested_by_id").references(() => users.id, { onDelete: "set null" }),
   deletionReason: text("deletion_reason"),
   deletionReminderSentAt: ts("deletion_reminder_sent_at"),
+  /** The public demo church (/demo): read-only for everyone, rebuilt every night. */
+  isDemo: boolean("is_demo").notNull().default(false),
 });
 
 /* ─────────────────────── Tenant: access control ─────────────────────── */

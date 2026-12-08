@@ -2,6 +2,8 @@ import "server-only";
 import { unstable_rethrow } from "next/navigation";
 import { ZodError } from "zod";
 import type { ActionState } from "@/components/ui/form";
+import { getSessionUser } from "@/server/auth/session";
+import { isReadOnlyError } from "@/server/db";
 import { AppError, ValidationError, publicMessage } from "@/server/errors";
 import { kickWorker } from "@/server/services/jobs";
 
@@ -9,7 +11,12 @@ import { kickWorker } from "@/server/services/jobs";
  * Wraps a server action body: maps validation and domain errors to a
  * human-readable ActionState, and never leaks internals to the client.
  */
+/** What anyone trying to change something in the public demo church sees. */
+export const DEMO_MESSAGE = "This is the demo church, so changes aren't saved. Start your own church to try it for real.";
+
 export async function act(fn: () => Promise<string | void | { message?: string; data?: unknown }>): Promise<ActionState> {
+  // Demo personas can look at everything but change nothing (the database refuses too, as a backstop).
+  if ((await getSessionUser())?.isDemo) return { error: DEMO_MESSAGE };
   // Opportunistically deliver anything that has come due (scheduled messages, automation delays).
   kickWorker({ throttleMs: 60_000 });
   try {
@@ -18,6 +25,7 @@ export async function act(fn: () => Promise<string | void | { message?: string; 
     return { ok: true, ...(r ?? {}) };
   } catch (e) {
     unstable_rethrow(e);
+    if (isReadOnlyError(e)) return { error: DEMO_MESSAGE };
     if (e instanceof ZodError) {
       const fieldErrors: Record<string, string[]> = {};
       for (const issue of e.issues) {

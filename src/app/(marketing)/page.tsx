@@ -244,6 +244,9 @@ export default function HomePage() {
             <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
               <RegisterOrDashboard size="lg" className="group bg-ivory text-ink hover:bg-surface" />
               <Button asChild size="lg" variant="ghost" className="text-ivory hover:bg-ivory/10 hover:text-ivory">
+                <Link href="/demo">Try the demo</Link>
+              </Button>
+              <Button asChild size="lg" variant="ghost" className="text-ivory hover:bg-ivory/10 hover:text-ivory">
                 <Link href="/features">See all features</Link>
               </Button>
             </div>

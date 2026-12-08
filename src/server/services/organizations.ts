@@ -34,7 +34,7 @@ export function slugify(input: string): string {
   );
 }
 
-const RESERVED = new Set(["app", "api", "admin", "login", "signup", "www", "koin", "c", "w", "onboarding", "invite", "new"]);
+const RESERVED = new Set(["app", "api", "admin", "login", "signup", "www", "koin", "c", "w", "onboarding", "invite", "new", "demo"]);
 
 async function uniqueSlug(tx: Tx, base: string): Promise<string> {
   const root = RESERVED.has(base) ? `${base}-church` : base;
@@ -235,6 +235,7 @@ export async function findPublicOrganization(slug: string) {
         closing: organizations.deletionScheduledFor,
         formsEnabled: organizationSettings.publicFormsEnabled,
         memberApp: organizationSettings.memberAppEnabled,
+        isDemo: organizations.isDemo,
       })
       .from(organizations)
       .innerJoin(organizationSettings, eq(organizationSettings.organizationId, organizations.id))
