@@ -1,5 +1,5 @@
 "use client";
-import { ImagePlus, Megaphone, MessageCircle, Pin, Users, X } from "lucide-react";
+import { ImagePlus, Megaphone, MessageCircle, Pin, Smartphone, Users, X } from "lucide-react";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { createAnnouncementAction, previewAnnouncementAction } from "@/app/w/[org]/(shell)/announcements/actions";
 import { Checkbox, Field, FormMessage, Input, Select, SubmitButton, Textarea } from "@/components/ui/form";
@@ -43,6 +43,7 @@ export function AnnouncementComposer({
   const [important, setImportant] = useState(false);
   const [team, setTeam] = useState("everyone");
   const [whatsapp, setWhatsapp] = useState(false);
+  const [memberApp, setMemberApp] = useState(false);
   const [image, setImage] = useState<string | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -151,12 +152,26 @@ export function AnnouncementComposer({
               <Select {...f} name="teamAudience" value={team} onChange={(e) => setTeam(e.target.value)}>
                 <option value="everyone">Everyone on the team</option>
                 <option value="leaders">Leaders only (pastors, follow-up leaders, superintendents, coordinators)</option>
-                {canWhatsApp && <option value="none">No one on the team (members only)</option>}
+                <option value="none">No one on the team (members only)</option>
               </Select>
             )}
           </Field>
           <Checkbox name="important" checked={important} onChange={(e) => setImportant(e.target.checked)} label="Mark as important" description="Highlighted, and the notification starts with “Important”." />
           <Checkbox name="pinned" label="Pin to the top" description="Stays first on the Announcements page until you unpin it." />
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-3 rounded-lg border border-sand-200 p-4">
+          <legend className="flex items-center gap-2 px-1 text-[13px] font-semibold">
+            <Smartphone className="size-4 text-emerald-700" /> Member app
+          </legend>
+          <Checkbox
+            name="memberApp"
+            checked={memberApp || whatsapp}
+            disabled={whatsapp}
+            onChange={(e) => setMemberApp(e.target.checked)}
+            label="Show it in the member app"
+            description={whatsapp ? "Anything sent to members on WhatsApp shows in the member app too." : "Members see it under News when they sign in."}
+          />
         </fieldset>
 
         {canWhatsApp && (

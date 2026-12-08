@@ -1,7 +1,55 @@
 /* KOIN service worker: shows push notifications and opens the right page when one is tapped. */
 
-self.addEventListener("install", () => self.skipWaiting());
+/*
+ * It also keeps the member app (/m/…) usable on a poor connection: member pages are fetched from the
+ * network first and kept, so a page opened before still shows when there's no signal; the app's static
+ * files are served from the cache. Team pages (/w/…) are never kept.
+ */
+const PAGES = "koin-member-pages-v1";
+const STATIC = "koin-static-v1";
+const OFFLINE = "/m/offline";
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(PAGES).then((c) => c.add(OFFLINE)).catch(() => undefined));
+  self.skipWaiting();
+});
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  if (url.pathname.startsWith("/_next/static/")) {
+    event.respondWith(
+      caches.open(STATIC).then(async (cache) => {
+        const hit = await cache.match(req);
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok) cache.put(req, res.clone());
+        return res;
+      }),
+    );
+    return;
+  }
+
+  if (req.mode === "navigate" && url.pathname.startsWith("/m/") && url.pathname !== OFFLINE) {
+    event.respondWith(
+      (async () => {
+        try {
+          const res = await fetch(req);
+          // Keep signed-in pages only (a redirect to sign in isn't worth keeping).
+          if (res.ok && !res.redirected) (await caches.open(PAGES)).put(req, res.clone());
+          return res;
+        } catch {
+          const cache = await caches.open(PAGES);
+          return (await cache.match(req)) || (await cache.match(OFFLINE)) || Response.error();
+        }
+      })(),
+    );
+  }
+});
 
 self.addEventListener("push", (event) => {
   let data = {};

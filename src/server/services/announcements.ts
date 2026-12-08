@@ -34,10 +34,12 @@ export const announcementInput = z
     important: z.boolean().default(false),
     pinned: z.boolean().default(false),
     whatsapp: z.boolean().default(false),
+    /** Show it in the member app (anything sent to members on WhatsApp shows there too). */
+    memberApp: z.boolean().default(false),
     audience: audienceSchema.optional(),
   })
   .superRefine((v, ctx) => {
-    if (v.teamAudience === "none" && !v.whatsapp) ctx.addIssue({ code: "custom", path: ["teamAudience"], message: "Choose who should get this announcement" });
+    if (v.teamAudience === "none" && !v.whatsapp && !v.memberApp) ctx.addIssue({ code: "custom", path: ["teamAudience"], message: "Choose who should get this announcement" });
     if (v.linkLabel && !v.linkUrl) ctx.addIssue({ code: "custom", path: ["linkUrl"], message: "Add the web address for the button" });
   });
 export type AnnouncementInput = z.input<typeof announcementInput>;
@@ -99,7 +101,7 @@ export async function createAnnouncement(ctx: OrgContext, raw: AnnouncementInput
         teamAudience: input.teamAudience,
         important: input.important,
         pinned: input.pinned,
-        isPublic: input.whatsapp,
+        isPublic: input.whatsapp || input.memberApp,
         createdById: ctx.userId,
       })
       .returning();

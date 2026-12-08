@@ -50,6 +50,14 @@ export default async function ChurchLanding({ params }: { params: Promise<{ slug
           </li>
         ))}
       </ul>
+      {org.memberApp && (
+        <p className="mt-8 text-center text-[15px] text-sand-600">
+          Already part of {org.name}?{" "}
+          <Link href={`/m/${slug}`} className="font-medium text-emerald-700 hover:underline">
+            Sign in to the member app
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

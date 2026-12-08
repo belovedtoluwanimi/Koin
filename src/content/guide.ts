@@ -338,6 +338,19 @@ export const GUIDE: GuideGroup[] = [
         ],
       },
       {
+        id: "member-app",
+        title: "The member app",
+        who: "Pastors and administrators",
+        intro: "Your members get their own app on their phone: news, events, their groups, their prayer requests and their giving. It's separate from KOIN for your team, and members only ever see their own details.",
+        steps: [
+          { title: "Share it", detail: "The member app link and its QR code are under Church settings → Public links, and your church's public page has a “Sign in to the member app” link. It can be turned off in Church settings." },
+          { title: "How members sign in", detail: "They enter the email or phone number you have for them in People, and get a 6-digit code: by WhatsApp or SMS (if connected) or email. No passwords. If two people share a number, they need to use their email instead." },
+          { title: "Add it to the home screen", detail: "On their phone, “Add to Home Screen” (iPhone: Share → Add to Home Screen) installs it under your church's name. Pages they've opened still show without signal." },
+          { title: "What members see", detail: "News you sent to members (announcements with “Send to members”), upcoming public events they can register for, their groups, their own prayer requests, their household, and what they've given each year." },
+          { title: "When members update their details", detail: "Changes wait for you: People → “Profile changes”. Approve applies them to their profile; “Turn down” leaves everything as it is." },
+        ],
+      },
+      {
         id: "serving",
         title: "Serving rotas",
         who: "Pastors, administrators and team leaders",

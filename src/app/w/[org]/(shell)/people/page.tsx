@@ -14,6 +14,7 @@ import { fileUrl } from "@/lib/files";
 import { getOrganizationProfile } from "@/server/services/organizations";
 import { AGE_BANDS, listAssignableTeam, listPeople, peopleStatusCounts } from "@/server/services/people";
 import { peopleFilterOptions } from "@/server/services/people-tools";
+import { pendingChangeCount } from "@/server/services/member-changes";
 
 export const metadata = { title: "People" };
 
@@ -33,13 +34,14 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
   const canEdit = ctx.can("people.edit");
   const canArchive = ctx.can("people.delete");
 
-  const [counts, result, team, profile, options, fields] = await Promise.all([
+  const [counts, result, team, profile, options, fields, changes] = await Promise.all([
     peopleStatusCounts(ctx),
     listPeople(ctx, { ...filter, archived, page, pageSize: 25 }),
     ctx.can("people.create") || canEdit ? listAssignableTeam(ctx) : [],
     ctx.can("people.create") ? getOrganizationProfile(ctx) : null,
     peopleFilterOptions(ctx),
     listCustomFields(ctx),
+    pendingChangeCount(ctx),
   ]);
   const addButton = (
     <AddPersonButton slug={org} team={team} ministries={profile?.settings.ministries ?? []} customFields={fields} autoNumber={profile?.settings.membershipAuto} />
@@ -75,6 +77,13 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
         description={`${total.toLocaleString()} people in your church family.`}
         actions={
           <>
+            {changes > 0 && (
+              <Button variant="secondary" asChild>
+                <Link href={`${base}/changes`}>
+                  Profile changes <span className="rounded-full bg-emerald-600 px-1.5 text-[12px] text-white tabular">{changes}</span>
+                </Link>
+              </Button>
+            )}
             {ctx.can("people.export") && (
               <Button variant="secondary" asChild>
                 <a href={`/api/v1/orgs/${org}/people/export${exportQs ? `?${exportQs}` : ""}`}>

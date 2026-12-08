@@ -2,8 +2,8 @@ import "server-only";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { todayIn, zonedToUtc } from "@/lib/dates";
-import type { Ctx } from "@/server/authz/context";
-import type { Tx } from "@/server/db";
+import { systemCtx, type Ctx } from "@/server/authz/context";
+import { runInTenant, type Tx } from "@/server/db";
 import { q } from "@/server/db/sql";
 import { activities, attendance, eventRegistrations, events, people } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
@@ -390,4 +390,28 @@ export async function registerPublic(ctx: Ctx, eventId: string, raw: z.input<typ
   }
   const r = await insertRegistration(tx, ctx, e, personId, input.guests, "public_form");
   return { personId, already: r.already, isNew, title: e.title };
+}
+
+/** A signed-in member registers themselves (member app). Same rules as the public form. */
+export async function registerMember(orgId: string, eventId: string, personId: string, guests: number) {
+  const ctx = systemCtx(orgId);
+  if (!Number.isInteger(guests) || guests < 0 || guests > 20) throw new ValidationError("Choose how many guests are coming with you (up to 20).");
+  return ctx.run(async (tx) => {
+    const e = await loadEvent(tx, orgId, eventId, true);
+    if (!e.isPublic) throw new NotFoundError("We couldn't find that event.");
+    if (!e.registrationOpen) throw new ValidationError("Registration for this event is closed.");
+    if ((e.endsAt ?? e.startsAt) < new Date()) throw new ValidationError("This event has already taken place.");
+    return insertRegistration(tx, ctx, e, personId, guests, "public_form");
+  });
+}
+
+/** A signed-in member cancels their own registration. */
+export async function cancelMemberRegistration(orgId: string, eventId: string, personId: string) {
+  await runInTenant(orgId, null, async (tx) => {
+    ensureId(eventId);
+    await tx
+      .update(eventRegistrations)
+      .set({ status: "cancelled" })
+      .where(and(eq(eventRegistrations.eventId, eventId), eq(eventRegistrations.personId, personId), eq(eventRegistrations.organizationId, orgId), eq(eventRegistrations.status, "registered")));
+  });
 }

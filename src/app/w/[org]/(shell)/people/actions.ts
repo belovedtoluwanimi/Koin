@@ -10,6 +10,7 @@ import * as people from "@/server/services/people";
 import * as tools from "@/server/services/people-tools";
 import { ValidationError } from "@/server/errors";
 import { setPersonPhoto } from "@/server/services/membership";
+import { reviewChangeRequest } from "@/server/services/member-changes";
 
 /** People feed the overview, reports and follow-up, so refresh the whole workspace. */
 const refreshWorkspace = (slug: string) => revalidatePath(`/w/${slug}`, "layout");
@@ -196,4 +197,16 @@ export async function mergePeopleAction(slug: string, keepId: string, otherId: s
   if (res?.error) return res;
   refreshWorkspace(slug);
   redirect(`/w/${slug}/people/${keepId}?merged=1`);
+}
+
+export async function reviewChangeAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return act(async () => {
+    const slug = str(fd, "slug");
+    const ctx = await requireOrg(slug, "people.edit");
+    const approve = str(fd, "decision") === "approve";
+    const personId = await reviewChangeRequest(ctx, str(fd, "id"), approve);
+    refreshWorkspace(slug);
+    revalidatePath(`/w/${slug}/people/${personId}`);
+    return approve ? "Changes applied to their profile." : "Turned down. Nothing was changed.";
+  });
 }

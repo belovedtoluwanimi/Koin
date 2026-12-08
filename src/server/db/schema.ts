@@ -259,6 +259,8 @@ export const organizationSettings = pgTable("organization_settings", {
   absenceThresholdWeeks: integer("absence_threshold_weeks").notNull().default(3),
   discipleshipStallDays: integer("discipleship_stall_days").notNull().default(21),
   publicFormsEnabled: boolean("public_forms_enabled").notNull().default(true),
+  /** Members can sign in to the member app at /m/<church>. */
+  memberAppEnabled: boolean("member_app_enabled").notNull().default(true),
   /** Who must use two-step verification: "off", "leaders" (owners and administrators) or "everyone". */
   requireTwoFactor: text("require_two_factor").notNull().default("off"),
   /** Sign team members out after this many minutes without activity; null = never. */
@@ -1318,6 +1320,89 @@ export const serviceOccurrences = pgTable(
   ],
 );
 
+/* ───────────────────────────── Member app ───────────────────────────── */
+
+/**
+ * A member's sign-in to the member app (/m/<church>). Separate from team `users` on purpose: a member
+ * account is tied to one person in one church and can never hold team roles or permissions.
+ */
+export const memberAccounts = pgTable(
+  "member_accounts",
+  {
+    id: id(),
+    organizationId: orgId(),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    lastLoginAt: ts("last_login_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("member_accounts_person_uq").on(t.personId)],
+);
+
+export const memberSessions = pgTable(
+  "member_sessions",
+  {
+    /** SHA-256 hash of the session token; the raw token only lives in the cookie. */
+    id: text("id").primaryKey(),
+    organizationId: orgId(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => memberAccounts.id, { onDelete: "cascade" }),
+    expiresAt: ts("expires_at").notNull(),
+    lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+    userAgent: text("user_agent"),
+    ipAddress: text("ip_address"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("member_sessions_account_idx").on(t.accountId)],
+);
+
+/** A sign-in code (and, by email, a one-tap link) sent to a member. Only hashes are stored. */
+export const memberLoginCodes = pgTable(
+  "member_login_codes",
+  {
+    id: id(),
+    organizationId: orgId(),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    /** Random id the browser keeps between "send code" and "enter code". */
+    attemptKey: text("attempt_key").notNull(),
+    codeHash: text("code_hash").notNull(),
+    linkHash: text("link_hash"),
+    /** "email" | "whatsapp" | "sms" */
+    channel: text("channel").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    expiresAt: ts("expires_at").notNull(),
+    usedAt: ts("used_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("member_login_codes_attempt_uq").on(t.attemptKey), uniqueIndex("member_login_codes_link_uq").on(t.linkHash), index("member_login_codes_person_idx").on(t.personId)],
+);
+
+export type MemberChange = { field: string; from: string | null; to: string | null };
+
+/** Changes a member asked for from the member app, waiting for the team to approve. */
+export const memberChangeRequests = pgTable(
+  "member_change_requests",
+  {
+    id: id(),
+    organizationId: orgId(),
+    personId: uuid("person_id")
+      .notNull()
+      .references(() => people.id, { onDelete: "cascade" }),
+    changes: jsonb("changes").$type<MemberChange[]>().notNull(),
+    note: text("note"),
+    /** "pending" | "approved" | "rejected" */
+    status: text("status").notNull().default("pending"),
+    reviewedById: uuid("reviewed_by_id").references(() => users.id, { onDelete: "set null" }),
+    reviewedAt: ts("reviewed_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("member_change_requests_org_status_idx").on(t.organizationId, t.status, t.createdAt)],
+);
+
 /* ───────────────────────────── Serving (rotas) ───────────────────────────── */
 
 /** A serving team: ushers, choir, media, children's church… */
@@ -1767,4 +1852,8 @@ export const TENANT_TABLES = [
   "serve_blockouts",
   "serve_assignments",
   "service_plan_items",
+  "member_accounts",
+  "member_sessions",
+  "member_login_codes",
+  "member_change_requests",
 ] as const;

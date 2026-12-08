@@ -217,9 +217,10 @@ export function SettingsForm({
   settings,
 }: {
   slug: string;
-  settings: { followUpDueHours: number; escalateAfterHours: number; absenceThresholdWeeks: number; discipleshipStallDays: number; publicFormsEnabled: boolean };
+  settings: { followUpDueHours: number; escalateAfterHours: number; absenceThresholdWeeks: number; discipleshipStallDays: number; publicFormsEnabled: boolean; memberAppEnabled: boolean };
 }) {
   const [publicForms, setPublicForms] = useState(settings.publicFormsEnabled);
+  const [memberApp, setMemberApp] = useState(settings.memberAppEnabled);
   return (
     <ActionForm action={settingsAction} values={{ slug }} submit="Save settings">
       {(state) => (
@@ -245,6 +246,16 @@ export function SettingsForm({
             </span>
             <Switch checked={publicForms} onCheckedChange={setPublicForms} aria-label="Public forms enabled" />
             <input type="hidden" name="publicFormsEnabled" value={publicForms ? "on" : ""} />
+          </label>
+          <label className="flex items-center justify-between gap-4 rounded-md border border-sand-200 px-4 py-3">
+            <span>
+              <span className="block text-sm font-medium">Member app</span>
+              <span className="block text-[13px] text-sand-500">
+                People in your directory sign in with a code sent to their email or phone to see announcements, events, their groups, prayer requests and giving.
+              </span>
+            </span>
+            <Switch checked={memberApp} onCheckedChange={setMemberApp} aria-label="Member app enabled" />
+            <input type="hidden" name="memberAppEnabled" value={memberApp ? "on" : ""} />
           </label>
         </>
       )}

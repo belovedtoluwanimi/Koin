@@ -169,6 +169,7 @@ export async function settingsAction(_: ActionState, fd: FormData): Promise<Acti
       absenceThresholdWeeks: num(fd, "absenceThresholdWeeks", 1, 26, "Absence threshold"),
       discipleshipStallDays: num(fd, "discipleshipStallDays", 3, 180, "Discipleship check-in window"),
       publicFormsEnabled: bool(fd, "publicFormsEnabled"),
+      memberAppEnabled: bool(fd, "memberAppEnabled"),
     });
     refresh(ctx.org.slug, "/admin/organization");
     return "Settings saved.";

@@ -80,7 +80,7 @@ export default async function OrganizationPage({ params }: { params: Promise<{ o
           </Button>
         </Section>
         <Section id="forms" title="Public forms & QR codes" description="Print the QR codes on your bulletin or screens. Responses go straight into your follow-up and prayer inboxes.">
-          <PublicLinks baseUrl={env().NEXT_PUBLIC_APP_URL.replace(/\/$/, "")} slug={slug} enabled={settings.publicFormsEnabled} giving={!!(await publicGiving(ctx.orgId))} />
+          <PublicLinks baseUrl={env().NEXT_PUBLIC_APP_URL.replace(/\/$/, "")} slug={slug} enabled={settings.publicFormsEnabled} giving={!!(await publicGiving(ctx.orgId))} memberApp={settings.memberAppEnabled} />
         </Section>
       </div>
 

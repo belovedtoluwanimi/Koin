@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { KoinMark } from "@/components/brand/logo";
 
-export function ChurchHeader({ slug, name, logoFileId, city }: { slug: string; name: string; logoFileId: string | null; city?: string | null }) {
+export function ChurchHeader({ slug, name, logoFileId, city, href }: { slug: string; name: string; logoFileId: string | null; city?: string | null; href?: string }) {
   return (
-    <Link href={`/c/${slug}`} className="flex items-center gap-3">
+    <Link href={href ?? `/c/${slug}`} className="flex items-center gap-3">
       {logoFileId ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={`/api/files/${logoFileId}`} alt="" className="size-11 rounded-lg object-cover ring-1 ring-sand-200" />

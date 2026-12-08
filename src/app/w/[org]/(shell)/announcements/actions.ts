@@ -45,6 +45,7 @@ export async function createAnnouncementAction(slug: string, _: ActionState, fd:
         important: bool(fd, "important"),
         pinned: bool(fd, "pinned"),
         whatsapp,
+        memberApp: bool(fd, "memberApp"),
         audience: whatsapp ? audienceFrom(fd) : undefined,
       },
       image instanceof File ? image : null,

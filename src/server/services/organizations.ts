@@ -191,6 +191,7 @@ export async function updateOrganizationSettings(
     absenceThresholdWeeks: number;
     discipleshipStallDays: number;
     publicFormsEnabled: boolean;
+    memberAppEnabled: boolean;
   }>,
 ) {
   ctx.require("organization.manage");
@@ -233,6 +234,7 @@ export async function findPublicOrganization(slug: string) {
         deletedAt: organizations.deletedAt,
         closing: organizations.deletionScheduledFor,
         formsEnabled: organizationSettings.publicFormsEnabled,
+        memberApp: organizationSettings.memberAppEnabled,
       })
       .from(organizations)
       .innerJoin(organizationSettings, eq(organizationSettings.organizationId, organizations.id))
