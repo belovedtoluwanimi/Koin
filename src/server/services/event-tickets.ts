@@ -34,7 +34,7 @@ const ticketQuery = (tx: Tx, orgId: string) =>
 
 export type PublicTicket = {
   code: string;
-  status: "registered" | "attended" | "cancelled" | "waitlisted" | "expired";
+  status: "registered" | "attended" | "cancelled" | "waitlisted";
   firstName: string;
   guests: number;
   waitlistPosition: number | null;
@@ -59,8 +59,7 @@ export async function publicTicket(orgId: string, rawCode: string): Promise<Publ
     }
     return {
       code,
-      // Old tickets that were never paid for (from when tickets could be sold) have lapsed.
-      status: reg.status === "pending_payment" ? "expired" : reg.status,
+      status: reg.status,
       firstName: person.preferredName || person.firstName,
       guests: reg.guests,
       waitlistPosition,
@@ -100,8 +99,6 @@ export async function checkInTicket(ctx: Ctx, eventId: string, rawCode: string):
       return { ...base, ok: false, message: `${name}'s registration was cancelled.` };
     case "waitlisted":
       return { ...base, ok: false, message: `${name} is on the waiting list and doesn't have a place yet.` };
-    case "pending_payment":
-      return { ...base, ok: false, message: `${name}'s ticket was never confirmed.` };
   }
   await setRegistrationStatus(ctx, t.reg.id, "attended");
   return { ...base, ok: true, message: t.reg.guests ? `Welcome, ${name} (+${t.reg.guests} ${t.reg.guests === 1 ? "guest" : "guests"}).` : `Welcome, ${name}.` };

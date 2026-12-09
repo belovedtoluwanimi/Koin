@@ -40,7 +40,7 @@ export const PLANS: {
   {
     code: "growth",
     name: "Growth",
-    description: "For growing churches with several ministries, groups and teams.",
+    description: "For growing churches with several ministries, groups and teams, and churches with branches.",
     currency: "NGN",
     priceMonthlyMinor: 12_000_00,
     priceYearlyMinor: 120_000_00,

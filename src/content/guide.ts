@@ -355,7 +355,7 @@ export const GUIDE: GuideGroup[] = [
         id: "networks",
         title: "Branches and networks",
         who: "Pastors and administrators of churches with branches",
-        intro: "A network groups several churches, such as a church and its branches, so their leaders can see combined numbers in one place. Each church's people and records stay private to that church.",
+        intro: "A network groups several churches, such as a church and its branches, so their leaders can see combined numbers in one place. Each church's people and records stay private to that church. Branches come with the Growth plan and above: each church starting or joining a network needs to be on it.",
         steps: [
           { title: "Start a network", detail: "Administration → Network → “Start the network”. Your church is its first church, and you become a network admin." },
           { title: "Add your other churches", detail: "Copy the join link from the network's page and send it to each church's administrator. They open it while signed in, see exactly what the network can see, and choose “Join”. A church can only be in one network." },

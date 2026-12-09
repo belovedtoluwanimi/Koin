@@ -8,7 +8,7 @@ import { Card, PageHeader } from "@/components/ui/primitives";
 import { leaveNetworkAction } from "@/app/networks/actions";
 import { formatDate } from "@/lib/utils";
 import { requireOrgPage } from "@/server/authz/context";
-import { churchNetwork } from "@/server/services/networks";
+import { churchNetwork, networksAllowed } from "@/server/services/networks";
 
 export const metadata: Metadata = { title: "Network" };
 
@@ -18,7 +18,7 @@ export default async function NetworkPage({ params, searchParams }: { params: Pr
   const { joined } = await searchParams;
   const ctx = await requireOrgPage(org);
   if (!ctx.can("organization.manage")) return <AccessDenied what="the network settings" />;
-  const n = await churchNetwork(ctx);
+  const [n, plan] = await Promise.all([churchNetwork(ctx), networksAllowed(ctx)]);
 
   return (
     <div className="max-w-3xl">
@@ -69,6 +69,17 @@ export default async function NetworkPage({ params, searchParams }: { params: Pr
             </div>
           </Card>
         </div>
+      ) : !plan.allowed ? (
+        <Card className="p-5 sm:p-6" data-testid="network-plan">
+          <h2 className="text-[15px] font-semibold">Branches come with Growth and above</h2>
+          <p className="mt-1 text-[14px] text-sand-600">
+            Starting or joining a network isn&apos;t part of the {plan.planName} plan.{" "}
+            <Link href={`/w/${org}/admin/billing`} className="font-medium text-emerald-700 hover:underline">
+              See the plans
+            </Link>
+            .
+          </p>
+        </Card>
       ) : (
         <div className="flex flex-col gap-6">
           <Card className="p-5 sm:p-6">

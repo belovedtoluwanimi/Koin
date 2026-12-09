@@ -227,7 +227,6 @@ const m: Messages = {
   "public.ticket.next": "Vous êtes le prochain sur la liste.",
   "public.ticket.position": "Vous êtes numéro {count} sur la liste.",
   "public.ticket.willMessage": "Si une place se libère, nous vous écrirons.",
-  "public.ticket.expired": "Cette inscription n'a jamais été confirmée",
   "public.ticket.cancelled": "Cette inscription a été annulée",
   "public.ticket.registerAgain": "S'inscrire à nouveau",
 

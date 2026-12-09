@@ -2,7 +2,7 @@
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { runInTenant } from "@/server/db";
-import { auditLogs } from "@/server/db/schema";
+import { auditLogs, subscriptions } from "@/server/db/schema";
 import { createPerson } from "@/server/services/people";
 import * as networks from "@/server/services/networks";
 import { makeChurch } from "../support/factory";
@@ -14,6 +14,9 @@ describe("networks", () => {
   it("lets a church start a network, other churches join by link, and shows combined counts only", async () => {
     const A = await makeChurch("Network Main");
     const B = await makeChurch("Network Branch");
+    // Branches come with Growth and above: a Free church can't start one.
+    await expect(networks.createNetwork(A.owner, "Too Early")).rejects.toThrow(/Growth and above/);
+    for (const C of [A, B]) await runInTenant(C.orgId, null, (tx) => tx.update(subscriptions).set({ planCode: "growth" }).where(eq(subscriptions.organizationId, C.orgId)));
     await createPerson(A.owner, { firstName: "Zebedee", lastName: "Unforgettable", status: "member" });
     await createPerson(A.owner, { firstName: "Amaka", status: "visitor" });
     await createPerson(B.owner, { firstName: "Bolanle", status: "member" });

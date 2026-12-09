@@ -248,6 +248,5 @@ export const LABELS: Record<string, string> = {
   registered: "Registered",
   attended: "Attended",
   waitlisted: "Waiting list",
-  pending_payment: "Awaiting payment",
 };
 export const label = (key: string | null | undefined) => (key ? (LABELS[key] ?? key) : "");

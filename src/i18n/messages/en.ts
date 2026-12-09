@@ -232,7 +232,6 @@ const en = {
   "public.ticket.next": "You're next in line.",
   "public.ticket.position": "You're number {count} in line.",
   "public.ticket.willMessage": "If a place opens up, we'll message you.",
-  "public.ticket.expired": "This registration was never confirmed",
   "public.ticket.cancelled": "This registration was cancelled",
   "public.ticket.registerAgain": "Register again",
 

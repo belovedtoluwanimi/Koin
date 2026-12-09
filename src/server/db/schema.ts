@@ -13,7 +13,6 @@
  */
 import { sql } from "drizzle-orm";
 import {
-  bigint,
   boolean,
   customType,
   date,
@@ -112,8 +111,8 @@ export const absenceReviewStatus = pgEnum("absence_review_status", ["open", "rea
 export const taskOutcome = pgEnum("task_outcome", ["reached", "messaged", "visited", "call_back", "not_interested", "no_answer", "voicemail", "wrong_number"]);
 export const jobStatus = pgEnum("job_status", ["pending", "running", "done", "failed"]);
 export const householdRole = pgEnum("household_role", ["head", "spouse", "child", "other"]);
-/** waitlisted: the event was full; pending_payment: a paid ticket whose place is held until hold_until. */
-export const eventRegistrationStatus = pgEnum("event_registration_status", ["registered", "attended", "cancelled", "waitlisted", "pending_payment"]);
+/** waitlisted: the event was full; they move up in order as places free. */
+export const eventRegistrationStatus = pgEnum("event_registration_status", ["registered", "attended", "cancelled", "waitlisted"]);
 export const donationMethod = pgEnum("donation_method", ["cash", "transfer", "card", "other", "online"]);
 export const broadcastStatus = pgEnum("broadcast_status", ["draft", "sending", "sent"]);
 
@@ -552,10 +551,6 @@ export const groupReports = pgTable(
     visitors: jsonb("visitors").$type<ReportVisitor[]>().notNull().default([]),
     testimonies: text("testimonies"),
     prayerPoints: text("prayer_points"),
-    /** Offering in the church currency's minor unit (kobo), if one was taken. */
-    offeringMinor: bigint("offering_minor", { mode: "number" }),
-    offeringConfirmedAt: ts("offering_confirmed_at"),
-    offeringConfirmedById: uuid("offering_confirmed_by_id").references(() => users.id, { onDelete: "set null" }),
     notes: text("notes"),
     /** Something the coordinator should know or act on. */
     needsAttention: text("needs_attention"),
@@ -1630,9 +1625,6 @@ export const events = pgTable(
     capacity: integer("capacity"),
     isPublic: boolean("is_public").notNull().default(false),
     registrationOpen: boolean("registration_open").notNull().default(true),
-    /** Ticket price per place (registrant and each guest), in minor units; null = free. Paid through the church's own Paystack. */
-    priceMinor: integer("price_minor"),
-    currency: text("currency").notNull().default("NGN"),
     /** When full, people can join a waiting list and are moved up as places free. */
     waitlist: boolean("waitlist").notNull().default(false),
     createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
@@ -1660,98 +1652,16 @@ export const eventRegistrations = pgTable(
     source: followUpSource("source").notNull().default("manual"),
     /** Shown on the ticket as a QR code and as text; the door team scans or types it to check in. */
     ticketCode: text("ticket_code"),
-    /** A paid ticket waiting for payment keeps its place until then. */
-    holdUntil: ts("hold_until"),
-    paymentReference: text("payment_reference"),
-    amountPaidMinor: integer("amount_paid_minor"),
-    paidAt: ts("paid_at"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     uniqueIndex("event_registrations_event_person_uq").on(t.eventId, t.personId),
     uniqueIndex("event_registrations_ticket_uq").on(t.organizationId, t.ticketCode),
-    uniqueIndex("event_registrations_payment_uq").on(t.paymentReference),
     index("event_registrations_person_idx").on(t.personId),
   ],
 );
 
-/* ────────────────────────────── Giving ────────────────────────────── */
-
-export const funds = pgTable(
-  "funds",
-  {
-    id: id(),
-    organizationId: orgId(),
-    name: text("name").notNull(),
-    description: text("description"),
-    isActive: boolean("is_active").notNull().default(true),
-    position: integer("position").notNull().default(0),
-    createdAt: createdAt(),
-  },
-  (t) => [uniqueIndex("funds_org_name_uq").on(t.organizationId, t.name)],
-);
-
-export const donations = pgTable(
-  "donations",
-  {
-    id: id(),
-    organizationId: orgId(),
-    /** Null for anonymous gifts and Sunday offering batches. */
-    personId: uuid("person_id").references(() => people.id, { onDelete: "set null" }),
-    fundId: uuid("fund_id")
-      .notNull()
-      .references(() => funds.id, { onDelete: "restrict" }),
-    /** Amount in the currency's minor unit (kobo for NGN). */
-    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
-    currency: text("currency").notNull().default("NGN"),
-    method: donationMethod("method").notNull().default("cash"),
-    reference: text("reference"),
-    receivedAt: date("received_at").notNull(),
-    recordedById: uuid("recorded_by_id").references(() => users.id, { onDelete: "set null" }),
-    note: text("note"),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    index("donations_org_received_idx").on(t.organizationId, t.receivedAt),
-    index("donations_person_idx").on(t.personId, t.receivedAt),
-    index("donations_fund_idx").on(t.fundId),
-  ],
-);
-
-/**
- * A gift started on the church's public give page and paid through the church's own Paystack.
- * It becomes a donation once Paystack confirms it (from the return page or the webhook, whichever
- * comes first; never twice).
- */
-export const onlineGifts = pgTable(
-  "online_gifts",
-  {
-    id: id(),
-    organizationId: orgId(),
-    reference: text("reference").notNull(),
-    fundId: uuid("fund_id")
-      .notNull()
-      .references(() => funds.id, { onDelete: "restrict" }),
-    amountMinor: bigint("amount_minor", { mode: "number" }).notNull(),
-    currency: text("currency").notNull().default("NGN"),
-    name: text("name").notNull(),
-    email: text("email").notNull(),
-    phone: text("phone"),
-    /** "pending" | "paid" | "failed" */
-    status: text("status").notNull().default("pending"),
-    /** Set when the giver matched exactly one person in People. */
-    personId: uuid("person_id").references(() => people.id, { onDelete: "set null" }),
-    donationId: uuid("donation_id").references(() => donations.id, { onDelete: "set null" }),
-    paidAt: ts("paid_at"),
-    createdAt: createdAt(),
-  },
-  (t) => [uniqueIndex("online_gifts_reference_uq").on(t.reference), index("online_gifts_org_idx").on(t.organizationId, t.createdAt)],
-);
-
-/* ──────────────────────────── Broadcasts ──────────────────────────── */
-
-/** A one-to-many message. Individual deliveries are `messages` rows carrying `broadcast_id`. */
 export const broadcasts = pgTable(
   "broadcasts",
   {
@@ -1896,8 +1806,6 @@ export const TENANT_TABLES = [
   "household_members",
   "events",
   "event_registrations",
-  "funds",
-  "donations",
   "broadcasts",
   "announcements",
   "announcement_reads",
@@ -1905,7 +1813,6 @@ export const TENANT_TABLES = [
   "promo_redemptions",
   "custom_fields",
   "care_appointments",
-  "online_gifts",
   "serve_teams",
   "serve_positions",
   "serve_team_members",

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { systemCtx } from "@/server/authz/context";
 import { runInTenant } from "@/server/db";
@@ -63,7 +63,7 @@ export async function memberEvents(m: Member) {
     tx
       .select({ eventId: eventRegistrations.eventId, guests: eventRegistrations.guests, status: eventRegistrations.status, ticketCode: eventRegistrations.ticketCode })
       .from(eventRegistrations)
-      .where(and(eq(eventRegistrations.personId, m.personId), inArray(eventRegistrations.eventId, list.map((e) => e.id)), notInArray(eventRegistrations.status, ["cancelled", "pending_payment"]))),
+      .where(and(eq(eventRegistrations.personId, m.personId), inArray(eventRegistrations.eventId, list.map((e) => e.id)), ne(eventRegistrations.status, "cancelled"))),
   );
   return list.map((e) => {
     const r = mine.find((x) => x.eventId === e.id);

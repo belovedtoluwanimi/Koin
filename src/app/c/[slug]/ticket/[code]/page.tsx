@@ -1,4 +1,4 @@
-import { CalendarDays, CircleCheck, CircleX, Clock, ListOrdered, MapPin } from "lucide-react";
+import { CalendarDays, CircleCheck, CircleX, ListOrdered, MapPin } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -71,14 +71,6 @@ export default async function TicketPage({ params }: { params: Promise<{ slug: s
             <p className="mt-2 text-[15px] text-sand-600" data-testid="waitlist-position">
               {tk.waitlistPosition === 1 ? t("public.ticket.next") : t("public.ticket.position", { count: tk.waitlistPosition ?? "" })} {t("public.ticket.willMessage")}
             </p>
-          </>
-        ) : tk.status === "expired" ? (
-          <>
-            <Clock className="mx-auto size-10 text-sand-400" />
-            <p className="mt-3 text-[18px] font-semibold">{t("public.ticket.expired")}</p>
-            <Link href={`/c/${slug}/events/${e.id}`} className="mt-4 inline-block text-[15px] font-medium text-emerald-700 hover:underline">
-              {t("public.ticket.registerAgain")}
-            </Link>
           </>
         ) : (
           <>

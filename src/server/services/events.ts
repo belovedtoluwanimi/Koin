@@ -155,7 +155,7 @@ export async function getEvent(ctx: Ctx, id: string) {
       .innerJoin(people, eq(people.id, eventRegistrations.personId))
       .where(and(eq(eventRegistrations.eventId, e.id), isNull(people.deletedAt)))
       .orderBy(
-        sql`case ${eventRegistrations.status} when 'cancelled' then 3 when 'waitlisted' then 2 when 'pending_payment' then 1 else 0 end`,
+        sql`case ${eventRegistrations.status} when 'cancelled' then 3 when 'waitlisted' then 2 else 0 end`,
         // The waiting list in the order people joined; everyone else by name.
         sql`case when ${eventRegistrations.status} = 'waitlisted' then ${eventRegistrations.createdAt} end`,
         asc(people.firstName),
@@ -252,7 +252,7 @@ async function insertRegistration(
   let ticketCode: string;
   if (existing) {
     ticketCode = existing.ticketCode ?? newTicketCode();
-    await tx.update(eventRegistrations).set({ status, guests, holdUntil: null, ticketCode, createdAt: status === "waitlisted" ? new Date() : existing.createdAt }).where(eq(eventRegistrations.id, existing.id));
+    await tx.update(eventRegistrations).set({ status, guests, ticketCode, createdAt: status === "waitlisted" ? new Date() : existing.createdAt }).where(eq(eventRegistrations.id, existing.id));
     regId = existing.id;
   } else {
     let row: { id: string; ticketCode: string | null } | undefined;
@@ -291,7 +291,7 @@ export async function promoteWaitlist(tx: Tx, orgId: string, eventId: string) {
   for (const w of waiting) {
     if (!fits(e, used, 1 + w.guests)) continue;
     used += 1 + w.guests;
-    await tx.update(eventRegistrations).set({ status: "registered", holdUntil: null }).where(eq(eventRegistrations.id, w.id));
+    await tx.update(eventRegistrations).set({ status: "registered" }).where(eq(eventRegistrations.id, w.id));
     moved.push(w);
   }
   if (moved.length) {
@@ -354,7 +354,7 @@ export async function setRegistrationStatus(ctx: Ctx, registrationId: string, st
     const e = await loadEvent(tx, ctx.orgId, r.eventId, true);
     const held = r.status === "registered" || r.status === "attended";
     if (!held && s !== "cancelled") assertCapacity(e, await placesUsed(tx, e.id, r.id), 1 + r.guests);
-    await tx.update(eventRegistrations).set({ status: s, holdUntil: null }).where(eq(eventRegistrations.id, r.id));
+    await tx.update(eventRegistrations).set({ status: s }).where(eq(eventRegistrations.id, r.id));
     if (s === "cancelled") await promoteWaitlist(tx, ctx.orgId, e.id);
     if (s === "attended" && r.status !== "attended") {
       const { timezone } = await churchCalendar(tx, ctx.orgId);
@@ -510,7 +510,7 @@ export async function cancelMemberRegistration(orgId: string, eventId: string, p
     ensureId(eventId);
     const [r] = await tx
       .update(eventRegistrations)
-      .set({ status: "cancelled", holdUntil: null })
+      .set({ status: "cancelled" })
       .where(and(eq(eventRegistrations.eventId, eventId), eq(eventRegistrations.personId, personId), eq(eventRegistrations.organizationId, orgId), inArray(eventRegistrations.status, ["registered", "waitlisted"])))
       .returning({ id: eventRegistrations.id });
     if (r) await promoteWaitlist(tx, orgId, eventId);

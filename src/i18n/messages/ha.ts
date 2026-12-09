@@ -227,7 +227,6 @@ const m: Messages = {
   "public.ticket.next": "Kai ne na gaba a layi.",
   "public.ticket.position": "Kai ne na {count} a layi.",
   "public.ticket.willMessage": "Idan gurbi ya samu, za mu turo maka saƙo.",
-  "public.ticket.expired": "Ba a taɓa tabbatar da wannan rajista ba",
   "public.ticket.cancelled": "An soke wannan rajista",
   "public.ticket.registerAgain": "Sake yin rajista",
 

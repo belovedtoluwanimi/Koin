@@ -11,7 +11,6 @@ import {
   automationRuns,
   careCases,
   discipleshipParticipants,
-  donations,
   eventRegistrations,
   followUps,
   followUpTasks,
@@ -293,8 +292,7 @@ export async function mergePeople(ctx: Ctx, keepId: string, otherId: string) {
     else await tx.update(householdMembers).set({ personId: a.id }).where(eq(householdMembers.personId, b.id));
     await tx.update(households).set({ primaryContactId: a.id }).where(eq(households.primaryContactId, b.id));
 
-    // Old giving records (from before giving was taken out of KOIN) move too, so nothing is left pointing at the archived record.
-    for (const table of [followUps, followUpTasks, careCases, prayerRequests, messages, activities, donations, automationRuns] as const) {
+    for (const table of [followUps, followUpTasks, careCases, prayerRequests, messages, activities, automationRuns] as const) {
       await tx.update(table).set({ personId: a.id }).where(eq(table.personId, b.id));
     }
 

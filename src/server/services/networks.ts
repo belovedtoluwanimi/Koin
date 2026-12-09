@@ -8,6 +8,7 @@ import { db, runAsSystem, runInTenant } from "@/server/db";
 import { networkAdmins, networks, organizationMemberships, organizations, people, users } from "@/server/db/schema";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 import { audit } from "./audit";
+import { getPlan } from "./limits";
 import { slugify } from "./organizations";
 import { dashboardKpis } from "./reports";
 
@@ -42,12 +43,24 @@ export async function churchNetwork(ctx: OrgContext) {
   return { id: n.id, name: n.name, slug: n.slug, joinedAt: org.joinedAt, churches, admins, isAdmin: admins.some((a) => a.userId === ctx.userId) };
 }
 
+/** Branches come with the Growth plan and above (on Free and Starter, a church can't start or join a network). */
+const PLANS_WITHOUT_NETWORKS = new Set(["free", "starter"]);
+export async function networksAllowed(ctx: OrgContext) {
+  const plan = await ctx.run((tx) => getPlan(tx, ctx.orgId));
+  return { allowed: !!plan && !PLANS_WITHOUT_NETWORKS.has(plan.code), planName: plan?.name ?? "current" };
+}
+async function requireNetworksPlan(ctx: OrgContext) {
+  const { allowed, planName } = await networksAllowed(ctx);
+  if (!allowed) throw new ValidationError(`Branches aren't part of the ${planName} plan. They come with Growth and above: see Administration → Billing.`);
+}
+
 /** Starts a network with this church as its first member and the signed-in user as its admin. */
 export async function createNetwork(ctx: OrgContext, rawName: string) {
   ctx.require("organization.manage");
   const name = nameSchema.parse(rawName);
   const [org] = await db().select({ networkId: organizations.networkId }).from(organizations).where(eq(organizations.id, ctx.orgId));
   if (org?.networkId) throw new ValidationError("This church is already part of a network. Leave it first to start a new one.");
+  await requireNetworksPlan(ctx);
   const slug = await uniqueNetworkSlug(name);
   const n = await runAsSystem(async (tx) => {
     const [row] = await tx.insert(networks).values({ name, slug, joinToken: newToken(), createdById: ctx.userId }).returning();
@@ -74,6 +87,7 @@ export async function joinNetwork(ctx: OrgContext, token: string) {
   const [org] = await db().select({ networkId: organizations.networkId, isDemo: organizations.isDemo }).from(organizations).where(eq(organizations.id, ctx.orgId));
   if (org?.networkId === n.id) return n;
   if (org?.networkId) throw new ValidationError("This church is already part of another network. Leave it first in Administration → Network.");
+  await requireNetworksPlan(ctx);
   await runAsSystem((tx) => tx.update(organizations).set({ networkId: n.id, networkJoinedAt: new Date() }).where(and(eq(organizations.id, ctx.orgId), isNull(organizations.networkId))));
   await ctx.run((tx) => audit(tx, ctx, { action: "network.joined", summary: `Joined the network "${n.name}": its admins can now see this church's combined numbers` }));
   return n;

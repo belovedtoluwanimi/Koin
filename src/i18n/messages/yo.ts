@@ -227,7 +227,6 @@ const m: Messages = {
   "public.ticket.next": "Ẹ̀yin ni ẹ kàn.",
   "public.ticket.position": "Ẹ̀yin ni nọ́mbà {count} nínú ìlà.",
   "public.ticket.willMessage": "Tí ààyè bá ṣí sílẹ̀, a ó fi ọ̀rọ̀ ránṣẹ́ sí yín.",
-  "public.ticket.expired": "A kò fìdí ìforúkọsílẹ̀ yìí múlẹ̀ rí",
   "public.ticket.cancelled": "A ti fagilé ìforúkọsílẹ̀ yìí",
   "public.ticket.registerAgain": "Forúkọ sílẹ̀ lẹ́ẹ̀kan sí i",
 

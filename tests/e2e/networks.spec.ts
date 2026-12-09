@@ -3,6 +3,8 @@ import { db, login } from "./helpers";
 
 /** Branches: Grace City starts a network, Hope Chapel's owner joins by link, and the network sees counts only. */
 
+let plans: { id: string; plan_code: string }[] = [];
+
 async function cleanUp() {
   await db(async (sql) => {
     await sql`update organizations set network_id = null, network_joined_at = null where slug in ('grace-city', 'hope-chapel')`;
@@ -10,8 +12,16 @@ async function cleanUp() {
   });
 }
 
-test.beforeAll(cleanUp);
-test.afterAll(cleanUp);
+// Branches come with Growth and above.
+test.beforeAll(async () => {
+  await cleanUp();
+  plans = await db((sql) => sql`select s.organization_id as id, s.plan_code from subscriptions s join organizations o on o.id = s.organization_id where o.slug in ('grace-city', 'hope-chapel')`);
+  await db((sql) => sql`update subscriptions set plan_code = 'growth' where organization_id in ${sql(plans.map((p) => p.id))}`);
+});
+test.afterAll(async () => {
+  await cleanUp();
+  for (const p of plans) await db((sql) => sql`update subscriptions set plan_code = ${p.plan_code} where organization_id = ${p.id}`);
+});
 
 test("a church starts a network, another joins by link, and the dashboard shows combined numbers", async ({ browser }) => {
   // Grace City's owner starts the network.

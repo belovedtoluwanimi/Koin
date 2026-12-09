@@ -227,7 +227,6 @@ const m: Messages = {
   "public.ticket.next": "Ọ bụ gị na-esote n'usoro.",
   "public.ticket.position": "Ị bụ nọmba {count} n'usoro.",
   "public.ticket.willMessage": "Ọ bụrụ na ohere ghe oghe, anyị ga-ezitere gị ozi.",
-  "public.ticket.expired": "Ekwenyeghị ndebanye aha a",
   "public.ticket.cancelled": "Akagbuola ndebanye aha a",
   "public.ticket.registerAgain": "Debanye aha ọzọ",
 

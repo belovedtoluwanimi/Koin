@@ -83,23 +83,6 @@ describe("tickets and check-in", () => {
     await expect(tickets.checkInTicket(stranger.owner, id, ada.ticketCode)).resolves.toMatchObject({ ok: false });
   });
 
-  it("treats old unpaid tickets as lapsed: they hold no place and can't be checked in", async () => {
-    const C = await church("Tickets Legacy");
-    const id = await ev.saveEvent(C.owner, null, { title: "Concert", startsAt: tomorrow(), capacity: "1", isPublic: true, registrationOpen: true, waitlist: true });
-    const ada = await register(C, id, { firstName: "Ada", email: "ada@example.test" });
-    // A ticket left waiting for payment from when tickets could be sold.
-    await runInTenant(C.orgId, null, (tx) => tx.update(eventRegistrations).set({ status: "pending_payment", holdUntil: new Date(Date.now() + 3_600_000) }).where(eq(eventRegistrations.id, ada.registrationId)));
-    expect(await tickets.publicTicket(C.orgId, ada.ticketCode)).toMatchObject({ status: "expired" });
-    expect(await tickets.checkInTicket(C.owner, id, ada.ticketCode)).toMatchObject({ ok: false });
-    // Its place is free again, and registering again confirms it.
-    expect((await register(C, id, { firstName: "Ben", email: "ben@example.test" })).status).toBe("registered");
-    expect((await ev.getEvent(C.owner, id)).stats).toMatchObject({ registered: 1, places: 1 });
-
-    // Staff can still give the place back by hand.
-    await ev.setRegistrationStatus(C.owner, ada.registrationId, "cancelled");
-    expect((await regOf(C, ada.registrationId)).status).toBe("cancelled");
-  });
-
   it("lets members register for any open event from the member app", async () => {
     const C = await church("Tickets Member");
     const id = await ev.saveEvent(C.owner, null, { title: "Picnic", startsAt: tomorrow(), isPublic: true, registrationOpen: true });

@@ -253,6 +253,13 @@
       "when": 1796769716787,
       "tag": "0035_languages",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796826292025,
+      "tag": "0036_wipe_giving",
+      "breakpoints": true
     }
   ]
 }

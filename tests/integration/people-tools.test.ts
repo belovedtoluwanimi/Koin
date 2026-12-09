@@ -2,7 +2,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { runInTenant } from "@/server/db";
-import { activities, attendance, auditLogs, donations, funds, groupMembers, groups, people } from "@/server/db/schema";
+import { activities, attendance, auditLogs, groupMembers, groups, people } from "@/server/db/schema";
 import { ForbiddenError, ValidationError } from "@/server/errors";
 import { archivePerson, createPerson, listPeople } from "@/server/services/people";
 import * as tools from "@/server/services/people-tools";
@@ -111,9 +111,6 @@ describe("duplicates and merge", () => {
         { organizationId: C.orgId, personId: dupe.id, kind: "group", groupId: g.id, date: "2026-06-01" },
         { organizationId: C.orgId, personId: dupe.id, kind: "group", groupId: g.id, date: "2026-06-08" },
       ]);
-      // Giving records from before giving left KOIN still follow the person.
-      const [f] = await tx.insert(funds).values({ organizationId: C.orgId, name: "Tithe" }).returning();
-      await tx.insert(donations).values({ organizationId: C.orgId, personId: dupe.id, fundId: f!.id, amountMinor: 500000, receivedAt: "2026-06-01" });
     });
     expect((await tools.possibleDuplicatesOf(C.owner, keep.id)).map((d) => d.id)).toEqual([dupe.id]);
 
@@ -131,7 +128,6 @@ describe("duplicates and merge", () => {
     await runInTenant(C.orgId, null, async (tx) => {
       expect((await tx.select().from(attendance).where(eq(attendance.personId, keep.id))).map((a) => a.date).sort()).toEqual(["2026-06-01", "2026-06-08"]);
       expect(await tx.select().from(groupMembers).where(eq(groupMembers.personId, keep.id))).toHaveLength(1);
-      expect(await tx.select().from(donations).where(eq(donations.personId, keep.id))).toHaveLength(1);
       expect((await tx.select().from(activities).where(eq(activities.personId, keep.id))).some((a) => a.type === "person.merged")).toBe(true);
     });
     await expect(tools.restorePerson(C.owner, dupe.id)).rejects.toThrow(/merged into another/);

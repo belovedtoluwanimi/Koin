@@ -159,7 +159,7 @@ export function RegistrationActions({ slug, eventId, registrationId, status, nam
       </Button>
     );
   }
-  if (status === "waitlisted" || status === "pending_payment") {
+  if (status === "waitlisted") {
     return (
       <span className="flex items-center gap-1">
         <Button size="sm" variant="subtle" loading={pending} onClick={() => set("registered")} aria-label={`Confirm ${name}'s place`}>
