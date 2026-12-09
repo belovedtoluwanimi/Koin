@@ -279,7 +279,6 @@
 | P2.1 | **Member web app (PWA)** | <ul><li>Sign-in for members with a magic link by email or a WhatsApp code.</li><li>Members see announcements, events (register), their groups, their own profile and household (edit, with changes going to an approval queue), their own prayer requests, and their giving history once P2.4 is done.</li><li>A service worker caches the shell for poor connections.</li><li>A new `member_accounts` table, separate from team users, so members can never reach team permissions.</li></ul> | XL |
 | P2.2 | **SMS** | <ul><li>A provider adapter (Termii is the local standard).</li><li>Used as a fallback when WhatsApp isn't allowed or fails, only for people who opted in to SMS.</li><li>Counted per plan.</li></ul> | M |
 | P2.3 | **WhatsApp notifications for the team** | Makes the hidden toggle real for assignments and escalations, using an approved utility template. | S |
-| P2.4 | **Online giving into the church's own Paystack** | <ul><li>The church connects its own Paystack subaccount or keys, stored encrypted.</li><li>A public give page with funds.</li><li>A webhook records the gift.</li><li>KOIN never holds the money.</li><li>Then yearly statements.</li></ul> | L |
 | P2.5 | **Volunteer rotas and service plans** | <ul><li>Teams, positions, availability and blockout dates, rota requests with accept or decline, and reminders.</li><li>An order of service for each occurrence.</li></ul> | L |
 | P2.6 | **QR self check-in** | <ul><li>A link for each service occurrence: the member enters a phone number and is matched, or a visitor is created.</li><li>Feeds attendance.</li></ul> | M |
 | P2.7 | **Counselling appointments** | Care appointments with time, place and counsellor; reminders; private to the care team. | M |
@@ -292,7 +291,7 @@
 
 | Item | Size |
 |---|---|
-| Event tickets and payments; waiting lists; QR check-in | L |
+| Event tickets, waiting lists and QR check-in (done; payments removed) | L |
 | Prepaid messaging credit | M |
 | Asset register; room and facility bookings | M |
 | Cell multiplication suggestions | M |

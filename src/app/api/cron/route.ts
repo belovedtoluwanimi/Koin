@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cronAuthorized } from "@/server/cron-auth";
 import { runBillingCycle } from "@/server/services/billing";
 import { runDeletionCycle } from "@/server/services/church-deletion";
+import { moveFilesToStorage } from "@/server/services/files";
 import { cleanUpOldRows, recoverStuckJobs } from "@/server/services/jobs";
 import { processDueJobs, runPeriodicChecks } from "@/server/services/worker";
 
@@ -22,5 +23,7 @@ export async function GET(req: Request) {
   // Deletion reminders, and erasing churches whose 30 days are up.
   const deletion = await runDeletionCycle().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
   const cleanup = await cleanUpOldRows().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
-  return NextResponse.json({ ok: true, recovered, jobs, ...checks, billing, deletion, cleanup });
+  // With file storage set up, pictures still in the database move across (also every few minutes, if /api/cron/jobs is scheduled).
+  const filesMoved = await moveFilesToStorage(500).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+  return NextResponse.json({ ok: true, recovered, jobs, ...checks, billing, deletion, cleanup, filesMoved });
 }
