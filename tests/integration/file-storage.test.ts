@@ -6,7 +6,7 @@ import { files } from "@/server/db/schema";
 import { moveFilesToStorage } from "@/server/services/files";
 import * as membership from "@/server/services/membership";
 import { createPerson } from "@/server/services/people";
-import { checkStorage } from "@/server/storage";
+import { checkStorage, clean } from "@/server/storage";
 import { makeChurch } from "../support/factory";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
@@ -101,5 +101,11 @@ describe("file storage", () => {
     expect(r.ok).toBe(false);
     expect(r.message).toContain("InvalidArgument: Credential access key has length 40, should be 32");
     expect(r.message).not.toContain("test-secret");
+  });
+  it("ignores spaces, line breaks and quote marks pasted around the settings", () => {
+    expect(clean(' "0123456789abcdef0123456789abcdef"\n')).toBe("0123456789abcdef0123456789abcdef");
+    expect(clean("'koin-files' ")).toBe("koin-files");
+    expect(clean("  ")).toBeUndefined();
+    expect(clean('ab"cd')).toBe('ab"cd');
   });
 });

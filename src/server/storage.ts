@@ -11,8 +11,18 @@ import { env } from "@/server/env";
 type Store = { client: AwsClient; base: string };
 let cached: { key: string; store: Store | null } | undefined;
 
+/** Settings pasted into a dashboard often pick up spaces, line breaks or quote marks around them. */
+export const clean = (v: string | undefined) => v?.trim().replace(/^(["'])([\s\S]*)\1$/, "$2").trim() || undefined;
+
 function store(): Store | null {
-  const e = env();
+  const raw = env();
+  const e = {
+    STORAGE_ENDPOINT: clean(raw.STORAGE_ENDPOINT),
+    STORAGE_BUCKET: clean(raw.STORAGE_BUCKET),
+    STORAGE_ACCESS_KEY_ID: clean(raw.STORAGE_ACCESS_KEY_ID),
+    STORAGE_SECRET_ACCESS_KEY: clean(raw.STORAGE_SECRET_ACCESS_KEY),
+    STORAGE_REGION: clean(raw.STORAGE_REGION) ?? "auto",
+  };
   const key = [e.STORAGE_ENDPOINT, e.STORAGE_BUCKET, e.STORAGE_ACCESS_KEY_ID, e.STORAGE_REGION].join("|");
   if (cached?.key === key) return cached.store;
   const ready = e.STORAGE_ENDPOINT && e.STORAGE_BUCKET && e.STORAGE_ACCESS_KEY_ID && e.STORAGE_SECRET_ACCESS_KEY;
