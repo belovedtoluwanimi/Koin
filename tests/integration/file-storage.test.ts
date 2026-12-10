@@ -6,6 +6,7 @@ import { files } from "@/server/db/schema";
 import { moveFilesToStorage } from "@/server/services/files";
 import * as membership from "@/server/services/membership";
 import { createPerson } from "@/server/services/people";
+import { checkStorage } from "@/server/storage";
 import { makeChurch } from "../support/factory";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
@@ -90,5 +91,15 @@ describe("file storage", () => {
     expect(Buffer.from(row!.data!)).toEqual(PNG);
     expect(String(spy.mock.calls.flat().join(" "))).toContain("SignatureDoesNotMatch");
     spy.mockRestore();
+  });
+  it("the storage check does a round trip, and explains a refusal in words", async () => {
+    mockBucket();
+    expect(await checkStorage()).toMatchObject({ ok: true });
+    expect([...bucket.keys()].some((k) => k.includes("_koin-check"))).toBe(false);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<Error><Code>InvalidArgument</Code><Message>Credential access key has length 40, should be 32</Message></Error>", { status: 400 })));
+    const r = await checkStorage();
+    expect(r.ok).toBe(false);
+    expect(r.message).toContain("InvalidArgument: Credential access key has length 40, should be 32");
+    expect(r.message).not.toContain("test-secret");
   });
 });

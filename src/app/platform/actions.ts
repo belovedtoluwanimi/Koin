@@ -4,7 +4,9 @@ import { after } from "next/server";
 import type { ActionState } from "@/components/ui/form";
 import { act, str } from "@/server/action";
 import { getSessionUser } from "@/server/auth/session";
+import { ValidationError } from "@/server/errors";
 import { createPromo, requirePlatformAdmin, revokePromo } from "@/server/services/billing";
+import { checkStorage } from "@/server/storage";
 import { createPlatformAnnouncement, deletePlatformAnnouncement, emailPlatformAnnouncement } from "@/server/services/platform-announcements";
 
 export async function createPilotLinkAction(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -63,5 +65,15 @@ export async function deletePlatformAnnouncementAction(_: ActionState, fd: FormD
     await deletePlatformAnnouncement(await getSessionUser(), str(fd, "id"));
     revalidatePath("/platform/announcements");
     return "Announcement removed. Churches no longer see it.";
+  });
+}
+
+/** Tries a real upload to file storage and says what happened. */
+export async function checkStorageAction(): Promise<ActionState> {
+  return act(async () => {
+    requirePlatformAdmin(await getSessionUser());
+    const r = await checkStorage();
+    if (!r.ok) throw new ValidationError(r.message);
+    return r.message;
   });
 }

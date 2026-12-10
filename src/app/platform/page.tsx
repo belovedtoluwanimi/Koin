@@ -11,7 +11,7 @@ import { PLANS } from "@/lib/plans";
 import { formatDate } from "@/lib/utils";
 import { getSessionUser } from "@/server/auth/session";
 import { canManagePilots, listPromos } from "@/server/services/billing";
-import { revokePilotLinkAction } from "./actions";
+import { checkStorageAction, revokePilotLinkAction } from "./actions";
 
 export const metadata: Metadata = { title: "Pilot links", robots: { index: false } };
 
@@ -34,6 +34,12 @@ export default async function PlatformPage() {
       <Card className="mt-8 p-5 sm:p-6">
         <h2 className="mb-4 font-semibold">New link</h2>
         <PilotLinkForm plans={PLANS.filter((p) => p.code !== "free").map((p) => ({ code: p.code, name: p.name }))} />
+      </Card>
+
+      <Card className="mt-8 p-5 sm:p-6" data-testid="storage-check">
+        <h2 className="font-semibold">File storage</h2>
+        <p className="mt-1 mb-4 text-[14px] text-sand-600">Tries a real upload to the bucket (Cloudflare R2) with a tiny test file, then deletes it. Use it after changing the STORAGE_* settings in Vercel and redeploying.</p>
+        <ActionForm action={checkStorageAction} submit="Test file storage" submitVariant="secondary" />
       </Card>
 
       <ul className="mt-8 flex flex-col gap-3">

@@ -75,3 +75,22 @@ export async function deleteObject(key: string) {
     return false;
   }
 }
+
+/**
+ * Tries a real round trip (upload, read back, delete) with a tiny test file, for the KOIN team's
+ * "Test file storage" button. Returns what happened in plain words; never shows the keys.
+ */
+export async function checkStorage(): Promise<{ ok: boolean; message: string }> {
+  if (!store()) return { ok: false, message: "File storage isn't set up: one or more of the STORAGE_* settings is missing in Vercel." };
+  const key = `_koin-check/${Date.now()}`;
+  const data = new TextEncoder().encode("KOIN storage check") as Uint8Array<ArrayBuffer>;
+  try {
+    await putObject(key, data, "text/plain");
+    const back = await getObject(key);
+    await deleteObject(key);
+    if (!back || new TextDecoder().decode(back) !== "KOIN storage check") return { ok: false, message: "The test file went up but didn't come back the same. Check the bucket name." };
+    return { ok: true, message: "File storage works: a test file went up, came back and was deleted. New pictures now go to the bucket." };
+  } catch (e) {
+    return { ok: false, message: `File storage didn't work: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
