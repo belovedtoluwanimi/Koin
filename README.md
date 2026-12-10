@@ -109,6 +109,7 @@ Sign in as different roles to see the same church through different permissions.
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | ✅ | Postgres connection for the app role. Use a non-superuser (Neon's default owner role is fine), otherwise RLS is bypassed. On Neon use the **pooled** URL; prepared statements are disabled automatically for poolers. |
+| `APP_DATABASE_URL` | Recommended | The restricted account the app runs as, created with `CREATE ROLE koin_app LOGIN PASSWORD '…'` (no BYPASSRLS). Each deploy grants it table access and checks it can connect (the deploy stops if not). Neon's owner role can skip row-level security, so without this the database's own wall between churches is off; the KOIN team page shows whether it's on. |
 | `NEXT_PUBLIC_APP_URL` | ✅ | Public base URL for email links, invites, QR codes and CSRF origin checks. |
 | `ENCRYPTION_KEY` | ✅ for integrations | 32 random bytes, base64. Encrypts WhatsApp credentials (AES-256-GCM). |
 | `CRON_SECRET` | ✅ in production | Bearer secret for `/api/cron` (Vercel Cron sends it automatically). |

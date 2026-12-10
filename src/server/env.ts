@@ -8,6 +8,12 @@ import { z } from "zod";
  */
 const schema = z.object({
   DATABASE_URL: z.string().url(),
+  /**
+   * Optional: the restricted database account the app runs as (no BYPASSRLS), so the database's
+   * row-level security is a real second wall between churches. DATABASE_URL (or
+   * DATABASE_URL_UNPOOLED) stays the owner, used only by migrations at deploy time.
+   */
+  APP_DATABASE_URL: z.string().url().optional(),
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
   /** Public website address for SEO (src/lib/site.ts reads it directly; validated here so a typo fails loudly). */

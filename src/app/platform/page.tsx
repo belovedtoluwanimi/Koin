@@ -10,6 +10,7 @@ import { Badge, Card } from "@/components/ui/primitives";
 import { PLANS } from "@/lib/plans";
 import { formatDate } from "@/lib/utils";
 import { getSessionUser } from "@/server/auth/session";
+import { databaseLockOn } from "@/server/db";
 import { canManagePilots, listPromos } from "@/server/services/billing";
 import { checkStorageAction, revokePilotLinkAction } from "./actions";
 
@@ -20,7 +21,7 @@ export default async function PlatformPage() {
   const user = await getSessionUser();
   if (!user) redirect("/login?next=/platform");
   if (!canManagePilots(user)) return <NotAllowed email={user.email} verified={user.emailVerified} />;
-  const promos = await listPromos();
+  const [promos, lock] = await Promise.all([listPromos(), databaseLockOn().catch(() => null)]);
 
   return (
     <main className="mx-auto max-w-5xl px-5 py-10 sm:px-8">
@@ -34,6 +35,18 @@ export default async function PlatformPage() {
       <Card className="mt-8 p-5 sm:p-6">
         <h2 className="mb-4 font-semibold">New link</h2>
         <PilotLinkForm plans={PLANS.filter((p) => p.code !== "free").map((p) => ({ code: p.code, name: p.name }))} />
+      </Card>
+
+      <Card className="mt-8 p-5 sm:p-6" data-testid="database-lock">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="font-semibold">Database lock between churches</h2>
+          {lock ? <Badge tone={lock.on ? "emerald" : "danger"}>{lock.on ? "On" : "Off"}</Badge> : <Badge>Unknown</Badge>}
+        </div>
+        <p className="mt-1 text-[14px] text-sand-600">
+          {lock?.on
+            ? `KOIN uses the database account "${lock.role}", which can't skip row-level security, so the database itself keeps each church's records apart, as well as KOIN's own checks.`
+            : `KOIN uses the database account "${lock?.role ?? "unknown"}", which can skip row-level security. KOIN's own checks still keep churches apart, but the database's second wall is off. Set up a restricted account in APP_DATABASE_URL.`}
+        </p>
       </Card>
 
       <Card className="mt-8 p-5 sm:p-6" data-testid="storage-check">

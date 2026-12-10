@@ -13,7 +13,8 @@ export type DbOrTx = Database | Tx;
 const globalForDb = globalThis as unknown as { koinSql?: postgres.Sql; koinDb?: Database };
 
 function create(): Database {
-  const url = env().DATABASE_URL;
+  // The restricted account when set up (see APP_DATABASE_URL), so row-level security applies.
+  const url = env().APP_DATABASE_URL || env().DATABASE_URL;
   const client =
     globalForDb.koinSql ??
     postgres(url, {
@@ -100,3 +101,14 @@ export async function runAsSystem<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
 }
 
 export { schema };
+
+/**
+ * Whether the database itself keeps churches apart for the account the app uses: true when that
+ * account is neither a superuser nor allowed to skip row-level security.
+ */
+export async function databaseLockOn(): Promise<{ on: boolean; role: string }> {
+  const rows = await db().execute<{ role: string; bypass: boolean }>(
+    sql`select current_user as role, (rolsuper or rolbypassrls) as bypass from pg_roles where rolname = current_user`,
+  );
+  return { on: rows[0]?.bypass === false, role: rows[0]?.role ?? "unknown" };
+}
