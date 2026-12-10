@@ -37,8 +37,17 @@ export async function uploadImage(ctx: Ctx, file: File | null, opts: { isPublic:
     await assertWithinLimit(tx, ctx.orgId, "storageMb", Math.ceil(data.length / (1024 * 1024)));
     // With file storage set up, the file goes to the bucket and only its details stay in the database.
     const id = randomUUID();
-    const storageKey = storageConfigured() ? keyFor(ctx.orgId, id) : null;
-    if (storageKey) await putObject(storageKey, bytes, contentType);
+    let storageKey = storageConfigured() ? keyFor(ctx.orgId, id) : null;
+    if (storageKey) {
+      try {
+        await putObject(storageKey, bytes, contentType);
+      } catch (e) {
+        // Storage is unhappy (wrong key, bucket or address): keep the file in the database so the
+        // upload still works. The daily run moves it across once storage is fixed.
+        console.error("[koin:files] file storage refused an upload; kept it in the database instead.", e instanceof Error ? e.message : e);
+        storageKey = null;
+      }
+    }
     const [row] = await tx
       .insert(files)
       .values({ id, organizationId: ctx.orgId, uploadedById: ctx.userId, contentType, sizeBytes: data.length, isPublic: opts.isPublic, data: storageKey ? null : data, storageKey })

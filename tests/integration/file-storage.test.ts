@@ -79,4 +79,16 @@ describe("file storage", () => {
     expect(moved).toMatchObject({ data: null, storageKey: `${C.orgId}/${old!.id}` });
     expect(Buffer.from(bucket.get(`/koin-files/${C.orgId}/${old!.id}`)!)).toEqual(PNG);
   });
+  it("keeps the upload working when storage refuses it (wrong key or bucket)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<Error><Code>SignatureDoesNotMatch</Code></Error>", { status: 403 })));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const C = await makeChurch("Storage Refused");
+    const p = await createPerson(C.owner, { firstName: "Pic" });
+    const id = await membership.setPersonPhoto(C.owner, p.id, png());
+    const [row] = await runInTenant(C.orgId, null, (tx) => tx.select().from(files).where(eq(files.id, id!)));
+    expect(row!.storageKey).toBeNull();
+    expect(Buffer.from(row!.data!)).toEqual(PNG);
+    expect(String(spy.mock.calls.flat().join(" "))).toContain("SignatureDoesNotMatch");
+    spy.mockRestore();
+  });
 });

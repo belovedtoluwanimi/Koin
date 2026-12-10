@@ -42,7 +42,14 @@ export async function putObject(key: string, data: Uint8Array<ArrayBuffer>, cont
     body: data,
     headers: { "Content-Type": contentType, "Content-Length": String(data.byteLength) },
   });
-  if (!res.ok) throw new StorageError(`File storage refused the upload (${res.status})`);
+  if (!res.ok) throw new StorageError(`File storage refused the upload (${res.status}${await reason(res)})`);
+}
+
+/** The service's error code (e.g. "SignatureDoesNotMatch", "NoSuchBucket"), so the logs say what to fix. */
+async function reason(res: Response): Promise<string> {
+  const body = await res.text().catch(() => "");
+  const code = body.match(/<Code>([^<]+)<\/Code>/)?.[1];
+  return code ? ` ${code}` : "";
 }
 
 /** The file's bytes, or null if it isn't there. */
@@ -51,7 +58,7 @@ export async function getObject(key: string): Promise<Uint8Array | null> {
   if (!s) throw new StorageError("File storage isn't set up");
   const res = await s.client.fetch(url(s, key));
   if (res.status === 404) return null;
-  if (!res.ok) throw new StorageError(`File storage couldn't send the file (${res.status})`);
+  if (!res.ok) throw new StorageError(`File storage couldn't send the file (${res.status}${await reason(res)})`);
   return new Uint8Array(await res.arrayBuffer());
 }
 
