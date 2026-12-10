@@ -49,7 +49,9 @@ export async function putObject(key: string, data: Uint8Array<ArrayBuffer>, cont
 async function reason(res: Response): Promise<string> {
   const body = await res.text().catch(() => "");
   const code = body.match(/<Code>([^<]+)<\/Code>/)?.[1];
-  return code ? ` ${code}` : "";
+  // The message explains it in words (e.g. "Credential access key has length 40, should be 32"); it never contains the secret.
+  const message = body.match(/<Message>([^<]+)<\/Message>/)?.[1];
+  return code ? ` ${code}${message ? `: ${message.slice(0, 200)}` : ""}` : "";
 }
 
 /** The file's bytes, or null if it isn't there. */
