@@ -207,6 +207,8 @@ const m: Messages = {
   "public.reg.alreadyBody": "Mun ajiye maka gurbi a {title}. Sai mun gan ka!",
   "public.reg.registered": "Ka yi rajista, {name}!",
   "public.reg.registeredBody": "Mun ajiye maka gurbi a {title}. Nuna tikitinka a ƙofa.",
+  "public.reg.ticketSent": "Mun aika tikitinka zuwa lambar waya ko imel da muke da ita a gare ka.",
+  "public.reg.ticketNotSent": "Ba mu iya aika tikitinka yanzu ba. Ƙungiyar da ke ƙofa za ta iya samo gurbinka da sunanka.",
   "public.reg.phoneHint": "Za mu yi amfani da ita don tabbatar da gurbinka.",
   "public.reg.bringing": "Za ka zo da wani?",
   "public.reg.guests.one": "Ni + baƙo {count}",

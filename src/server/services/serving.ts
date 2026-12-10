@@ -204,6 +204,9 @@ export async function deletePosition(ctx: Ctx, id: string) {
 }
 
 export async function addTeamMembers(ctx: Ctx, teamId: string, personIds: string[]) {
+  // Choosing people means picking them from the directory (the person picker needs it too);
+  // without this a team leader could probe any person id in the church.
+  ctx.require("people.view");
   const ids = [...new Set(personIds)].filter((p) => uuid.safeParse(p).success);
   if (!ids.length) throw new ValidationError("Choose someone to add.");
   return ctx.run(async (tx) => {

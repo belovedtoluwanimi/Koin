@@ -207,6 +207,8 @@ const m: Messages = {
   "public.reg.alreadyBody": "A ti fi ààyè yín pamọ́ fún {title}. A ó rí yín níbẹ̀!",
   "public.reg.registered": "Ẹ ti forúkọ sílẹ̀, {name}!",
   "public.reg.registeredBody": "A ti fi ààyè yín pamọ́ fún {title}. Ẹ fi tíkẹ́ẹ̀tì yín hàn lẹ́nu ọ̀nà.",
+  "public.reg.ticketSent": "A ti fi tíkẹ́ẹ̀tì yín ránṣẹ́ sí nọ́mbà fóònù tàbí ímeèlì tí a ní fún yín.",
+  "public.reg.ticketNotSent": "A kò lè fi tíkẹ́ẹ̀tì yín ránṣẹ́ báyìí. Àwọn òṣìṣẹ́ lẹ́nu ọ̀nà lè rí ààyè yín pẹ̀lú orúkọ yín.",
   "public.reg.phoneHint": "A ó lò ó láti fìdí ààyè yín múlẹ̀.",
   "public.reg.bringing": "Ṣé ẹ ń mú ẹnìkan wá?",
   "public.reg.guests.one": "Èmi + àlejò {count}",

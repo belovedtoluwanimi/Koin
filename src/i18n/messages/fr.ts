@@ -207,6 +207,8 @@ const m: Messages = {
   "public.reg.alreadyBody": "Votre place pour {title} est réservée. À bientôt !",
   "public.reg.registered": "Vous êtes inscrit, {name} !",
   "public.reg.registeredBody": "Votre place pour {title} est réservée. Présentez votre billet à l'entrée.",
+  "public.reg.ticketSent": "Nous avons envoyé votre billet au numéro de téléphone ou à l'adresse e-mail que nous avons pour vous.",
+  "public.reg.ticketNotSent": "Nous n'avons pas pu envoyer votre billet pour l'instant. L'équipe à l'entrée peut retrouver votre place à votre nom.",
   "public.reg.phoneHint": "Nous l'utiliserons pour confirmer votre place.",
   "public.reg.bringing": "Vous venez accompagné ?",
   "public.reg.guests.one": "Moi + {count} invité",

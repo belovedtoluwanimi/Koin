@@ -5,7 +5,8 @@ import { Checkbox, Field, FormMessage, Input, Select, SubmitButton } from "@/com
 import { useT } from "@/i18n/client";
 import { Hidden, ThankYou } from "./forms";
 
-type Registered = { name: string; already: boolean; status: string; ticketUrl?: string };
+/** ticketUrl only when this form created the person; otherwise `sent` says whether it went to their own phone or email. */
+type Registered = { name: string; already: boolean; status: string; ticketUrl?: string; sent?: boolean };
 
 export function EventRegistrationForm({
   slug,
@@ -27,12 +28,15 @@ export function EventRegistrationForm({
   if (d) {
     const ticket = d.ticketUrl ? { href: d.ticketUrl.replace(`/c/${slug}`, ""), label: t("public.reg.seeTicket") } : { href: "/events", label: t("public.reg.seeOther") };
     const name = { name: d.name };
+    const sent = d.ticketUrl || d.sent === undefined ? null : d.sent ? t("public.reg.ticketSent") : t("public.reg.ticketNotSent");
     const [heading, body] =
       d.status === "waitlisted"
-        ? [d.already ? t("public.reg.alreadyWaitlist", name) : t("public.reg.onWaitlist", name), t("public.reg.waitlistBody", { title })]
-        : d.already
-          ? [t("public.reg.alreadyRegistered", name), t("public.reg.alreadyBody", { title })]
-          : [t("public.reg.registered", name), t("public.reg.registeredBody", { title })];
+        ? [d.already ? t("public.reg.alreadyWaitlist", name) : t("public.reg.onWaitlist", name), [t("public.reg.waitlistBody", { title }), sent].filter(Boolean).join(" ")]
+        : sent
+          ? [d.already ? t("public.reg.alreadyRegistered", name) : t("public.reg.registered", name), `${t("public.reg.alreadyBody", { title })} ${sent}`]
+          : d.already
+            ? [t("public.reg.alreadyRegistered", name), t("public.reg.alreadyBody", { title })]
+            : [t("public.reg.registered", name), t("public.reg.registeredBody", { title })];
     return <ThankYou slug={slug} title={heading} body={body} other={ticket} />;
   }
   const fe = state?.fieldErrors;

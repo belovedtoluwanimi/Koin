@@ -100,10 +100,20 @@ export async function getPathway(ctx: Ctx, id: string) {
   });
 }
 
+/** An optional web link: http(s) only (never javascript: or data:); a bare "example.com" gets https://. */
+const optionalUrl = z
+  .string()
+  .trim()
+  .max(500)
+  // Only a bare address ("example.com/x") gets https://; anything already naming a scheme keeps it, so it can be refused.
+  .transform((v) => (v && !/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(v) ? `https://${v}` : v))
+  .refine((v) => v === "" || (/^https?:\/\//i.test(v) && z.url({ protocol: /^https?$/ }).safeParse(v).success), "Enter a web address, like https://example.com")
+  .transform((v) => v || null);
+
 const pathwayInput = z.object({
   name: z.string().trim().min(2, "Name the pathway").max(80),
   description: z.string().trim().max(500).nullish(),
-  steps: z.array(z.object({ id: z.uuid().optional(), title: z.string().trim().min(1).max(120), description: z.string().trim().max(1000).nullish(), resourceUrl: z.url().nullish().or(z.literal("").transform(() => null)) })).min(1, "Add at least one step").max(52),
+  steps: z.array(z.object({ id: z.uuid().optional(), title: z.string().trim().min(1).max(120), description: z.string().trim().max(1000).nullish(), resourceUrl: optionalUrl.nullish() })).min(1, "Add at least one step").max(52),
 });
 
 export async function savePathway(ctx: Ctx, id: string | null, raw: z.input<typeof pathwayInput>) {

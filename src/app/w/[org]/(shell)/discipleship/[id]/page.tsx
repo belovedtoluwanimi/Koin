@@ -74,7 +74,7 @@ export default async function PathwayPage({ params }: { params: Promise<{ org: s
                   <div className="min-w-0 pt-0.5">
                     <p className="text-sm font-medium">{s.title}</p>
                     {s.description && <p className="text-[13px] text-sand-600">{s.description}</p>}
-                    {s.resourceUrl && (
+                    {s.resourceUrl && /^https?:\/\//i.test(s.resourceUrl) && (
                       <a href={s.resourceUrl} target="_blank" rel="noopener noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-[13px] text-emerald-700 hover:underline">
                         Resource <ExternalLink className="size-3" />
                       </a>

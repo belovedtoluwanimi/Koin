@@ -15,8 +15,8 @@ import { db, runAsSystem } from "@/server/db";
 import { auditLogs, organizationMemberships, users } from "@/server/db/schema";
 import { appUrl, sendEmail } from "@/server/email";
 import { UnauthorizedError, ValidationError } from "@/server/errors";
-import { rateLimit } from "@/server/rate-limit";
-import { noteSignIn, rememberDevice, verifySecondFactor } from "@/server/services/security";
+import { countInWindow, rateLimit } from "@/server/rate-limit";
+import { noteSignIn, rememberDevice, verifySecondFactor, warnTwoFactorFailures } from "@/server/services/security";
 
 const password = z
   .string()
@@ -63,7 +63,10 @@ export async function signInAction(_: ActionState, fd: FormData): Promise<Action
     const parsed = z.object({ email, password: z.string().min(1).max(200) }).safeParse({ email: str(fd, "email"), password: str(fd, "password") });
     if (!parsed.success) throw new ValidationError("Enter your email and password.");
     await rateLimit(`login:ip:${ip}`, 30, 900);
-    await rateLimit(`login:email:${parsed.data.email}`, 8, 900);
+    // Per email from this address (so a stranger can't lock someone out from elsewhere), with a
+    // looser overall cap per email against attempts spread over many addresses.
+    await rateLimit(`login:email-ip:${parsed.data.email}:${ip}`, 8, 900);
+    await rateLimit(`login:email:${parsed.data.email}`, 60, 3600);
     const [u] = await db().select().from(users).where(eq(users.email, parsed.data.email)).limit(1);
     const ok = await verifyPassword(parsed.data.password, u?.passwordHash ?? (await getDummyHash()));
     if (!u || !ok) throw new ValidationError("That email and password don't match. Try again or reset your password.");
@@ -109,7 +112,13 @@ export async function verifyTwoFactorAction(_: ActionState, fd: FormData): Promi
     const pending = await getPendingSession();
     if (!pending) throw new ValidationError("Your sign-in took too long. Please enter your password again.");
     await rateLimit(`2fa:${pending.userId}`, 8, 900);
+    // At most 20 wrong codes a day, then wait: guessing a 6-digit code needs far more.
+    await rateLimit(`2fa:day:${pending.userId}`, 20, 86_400);
     const how = await verifySecondFactor(pending.userId, str(fd, "code"));
+    if (!how) {
+      // The password was right, so tell the account owner after a few wrong codes (once an hour).
+      if ((await countInWindow(`2fa-fail:${pending.userId}`, 3600)) === 5) await warnTwoFactorFailures(pending.userId, await clientInfo()).catch(() => undefined);
+    }
     if (!how) throw new ValidationError("That code didn't work. Use the newest code from your app, or one of your backup codes.", { code: ["Code didn't work"] });
     await completePendingSession(pending.sessionId);
     await finishSignIn(pending.userId, how === "backup" ? "signed in with a backup code" : "signed in with two-step verification");

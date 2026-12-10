@@ -95,4 +95,12 @@ describe("discipleship classes", () => {
     expect(s!.reminderSentAt).toBeNull();
     expect(await classes.sendClassReminders(C.owner)).toBe(2);
   });
+
+  it("keeps step resource links to http(s)", async () => {
+    const C = await makeChurch("Pathway Links");
+    for (const bad of ["javascript:alert(1)", "data:text/html,<script>alert(1)</script>", "JAVASCRIPT://%0aalert(1)"])
+      await expect(savePathway(C.owner, null, { name: "Bad", steps: [{ title: "One", resourceUrl: bad }] })).rejects.toThrow();
+    const id = await savePathway(C.owner, null, { name: "Good", steps: [{ title: "One", resourceUrl: "example.com/notes" }, { title: "Two", resourceUrl: "http://example.org" }, { title: "Three", resourceUrl: "" }] });
+    expect((await getPathway(C.owner, id)).steps.map((s) => s.resourceUrl)).toEqual(["https://example.com/notes", "http://example.org", null]);
+  });
 });

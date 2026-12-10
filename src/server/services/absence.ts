@@ -276,7 +276,8 @@ export async function sendAbsenceMessage(ctx: Ctx, id: string, input: { body: st
     const r = await loadReview(ctx, tx, id);
     if (r.status === "resolved" || r.status === "dismissed") throw new ValidationError("This review is already closed.");
     if (r.messageId) throw new ValidationError("A message has already been sent for this review.");
-    const msg = await sendMessage(ctx, { personId: r.personId, channel: input.channel, body: input.body }, tx);
+    // loadReview has checked this review is theirs (or they can edit people), so they may reach this person.
+    const msg = await sendMessage(ctx, { personId: r.personId, channel: input.channel, body: input.body }, tx, { personChecked: true });
     // Not sendable (no consent, or the channel isn't connected): undo everything and say why.
     if (msg.status === "not_sent") throw new ValidationError(msg.statusReason ?? "This message couldn't be sent.");
     await tx.update(absenceReviews).set({ status: "reached_out", messageId: msg.id }).where(eq(absenceReviews.id, r.id));

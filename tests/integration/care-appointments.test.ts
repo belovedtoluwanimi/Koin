@@ -99,4 +99,20 @@ describe("care appointments", () => {
     await appts.updateAppointment(C.owner, id, { startsAt: inHours(22), counsellorId: counsellor.userId });
     expect(await appts.sendAppointmentReminders(C.owner)).toBe(2);
   });
+
+  it("needs care.assign to bring a new counsellor onto the case", async () => {
+    const { C, carer, counsellor, other, caseId } = await setup("Appt Widen");
+    // The carer (care.edit, no care.assign) can't name someone else and so show them the case…
+    await expect(appts.scheduleAppointment(carer, caseId, { startsAt: inHours(30), counsellorId: other.userId })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(care.getCase(other, caseId)).rejects.toBeInstanceOf(NotFoundError);
+    // …but can book themselves (the assignee).
+    const id = await appts.scheduleAppointment(carer, caseId, { startsAt: inHours(30), counsellorId: carer.userId });
+    // Nor switch their own appointment over to someone else.
+    await expect(appts.updateAppointment(carer, id, { startsAt: inHours(30), counsellorId: other.userId })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(care.getCase(other, caseId)).rejects.toBeInstanceOf(NotFoundError);
+    // Someone who can assign care can.
+    await appts.scheduleAppointment(C.owner, caseId, { startsAt: inHours(40), counsellorId: counsellor.userId });
+    await appts.updateAppointment(C.owner, id, { startsAt: inHours(30), counsellorId: other.userId });
+    expect((await care.getCase(other, caseId)).case.id).toBe(caseId);
+  });
 });

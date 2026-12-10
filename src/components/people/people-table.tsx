@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/app/status";
 import { Button } from "@/components/ui/button";
 import { Input, Select, type ActionState, SubmitButton } from "@/components/ui/form";
 import { Avatar, Card } from "@/components/ui/primitives";
+import { ErasePersonButton } from "@/components/people/erase-person";
 import { toast, withToast } from "@/components/ui/toast";
 import { label, PERSON_STATUSES } from "@/lib/constants";
 import { cn, relative } from "@/lib/utils";
@@ -64,6 +65,7 @@ export function PeopleTable({
   filter,
   canEdit,
   canArchive,
+  canErase = false,
   archived,
   options,
 }: {
@@ -73,6 +75,8 @@ export function PeopleTable({
   filter: Record<string, string | undefined>;
   canEdit: boolean;
   canArchive: boolean;
+  /** The owner can permanently erase an archived person. */
+  canErase?: boolean;
   archived: boolean;
   options: Options;
 }) {
@@ -254,7 +258,16 @@ export function PeopleTable({
                 </td>
                 <td className="px-3 py-3 text-sand-600">{archived ? relative(p.archivedAt) : (p.leaderName ?? <span className="text-sand-400">—</span>)}</td>
                 <td className="px-5 py-3 text-right text-sand-500 tabular">
-                  {archived ? !p.merged && canArchive && <RestoreButton slug={slug} id={p.id} name={p.name} /> : p.lastSeen ? relative(p.lastSeen) : "—"}
+                  {archived
+                    ? !p.merged && (
+                        <span className="inline-flex gap-1">
+                          {canArchive && <RestoreButton slug={slug} id={p.id} name={p.name} />}
+                          {canErase && <ErasePersonButton slug={slug} id={p.id} name={p.name} />}
+                        </span>
+                      )
+                    : p.lastSeen
+                      ? relative(p.lastSeen)
+                      : "—"}
                 </td>
               </tr>
             ))}
@@ -275,6 +288,7 @@ export function PeopleTable({
                   <span className="block truncate text-[13px] text-sand-500">{p.merged ? "Merged into another record" : `Archived ${relative(p.archivedAt)}`}</span>
                 </span>
                 {!p.merged && canArchive && <RestoreButton slug={slug} id={p.id} name={p.name} />}
+                {!p.merged && canErase && <ErasePersonButton slug={slug} id={p.id} name={p.name} />}
               </div>
             ) : (
               <Link href={`${base}/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg border border-sand-200 bg-surface p-3.5 shadow-card active:bg-sand-50">

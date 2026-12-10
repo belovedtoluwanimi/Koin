@@ -148,4 +148,19 @@ describe("serving rotas", () => {
       ["song", "Great is Thy Faithfulness", 5],
     ]);
   });
+
+  it("needs directory access to add people to a team", async () => {
+    const { C, leader, ushers } = await setup("Serve Add Gate");
+    const cara = await createPerson(C.owner, { firstName: "Cara", lastName: "Hidden" });
+    // A team leader with only "View rotas" can't add (and so probe) people they can't see.
+    await expect(serving.addTeamMembers(leader, ushers, [cara.id])).rejects.toThrow(/permission/);
+    await runAsSystem((tx) =>
+      tx
+        .update(organizationMemberships)
+        .set({ grantedPermissions: ["serving.view", "people.view"] })
+        .where(and(eq(organizationMemberships.organizationId, C.orgId), eq(organizationMemberships.userId, leader.userId!))),
+    );
+    const withDirectory = (await loadOrgContext(leader.user, C.slug))!;
+    expect(await serving.addTeamMembers(withDirectory, ushers, [cara.id])).toBe(1);
+  });
 });

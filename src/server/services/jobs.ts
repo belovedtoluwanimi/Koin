@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, isNotNull, lt, lte, or, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { outsideTenantScope, runAsSystem, type Tx } from "@/server/db";
-import { authTokens, notifications, rateLimits, scheduledJobs, sessions } from "@/server/db/schema";
+import { authTokens, memberLoginCodes, memberSessions, notifications, rateLimits, scheduledJobs, sessions } from "@/server/db/schema";
 
 export type JobKind = "send_message" | "notification_email" | "notification_whatsapp" | "notification_push" | "automation_step" | "automation_run_step";
 
@@ -123,7 +123,8 @@ export async function recoverStuckJobs(now = new Date()) {
 /**
  * Removes rows nobody needs any more, so tables don't grow forever:
  * old rate-limit windows, finished jobs, expired sign-in sessions and
- * links, and notifications read long ago. Never touches church records.
+ * links (staff and member app), and notifications read long ago. Never
+ * touches church records.
  */
 export async function cleanUpOldRows(now = new Date()) {
   const ago = (days: number) => new Date(now.getTime() - days * 86_400_000);
@@ -139,6 +140,8 @@ export async function cleanUpOldRows(now = new Date()) {
       ),
       sessions: await n(tx.delete(sessions).where(lt(sessions.expiresAt, ago(7))).returning({ id: sessions.id })),
       authTokens: await n(tx.delete(authTokens).where(lt(authTokens.expiresAt, ago(7))).returning({ id: authTokens.id })),
+      memberSessions: await n(tx.delete(memberSessions).where(lt(memberSessions.expiresAt, ago(7))).returning({ id: memberSessions.id })),
+      memberLoginCodes: await n(tx.delete(memberLoginCodes).where(lt(memberLoginCodes.expiresAt, ago(1))).returning({ id: memberLoginCodes.id })),
       notifications: await n(
         tx
           .delete(notifications)

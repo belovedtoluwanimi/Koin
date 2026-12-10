@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "You're offline", robots: { index: false } };
-export const dynamic = "force-static";
 
 /** Shown by the service worker when a member page can't load and hasn't been opened before. */
 export default function MemberOffline() {

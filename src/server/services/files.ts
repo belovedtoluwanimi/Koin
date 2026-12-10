@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import type { Tx } from "@/server/db";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-import type { Ctx } from "@/server/authz/context";
+import { effectivePermissions, type Ctx } from "@/server/authz/context";
 import { getSessionUser } from "@/server/auth/session";
-import { runAsSystem, runAsUser } from "@/server/db";
-import { files, organizationMemberships } from "@/server/db/schema";
+import { runAsSystem, runInTenant } from "@/server/db";
+import { files, organizationMemberships, rolePermissions, roles } from "@/server/db/schema";
 import { ValidationError } from "@/server/errors";
 import { deleteObject, getObject, putObject, storageConfigured } from "@/server/storage";
 import { audit } from "./audit";
@@ -50,10 +50,11 @@ export async function uploadImage(ctx: Ctx, file: File | null, opts: { isPublic:
 }
 
 /**
- * Resolves a file for HTTP delivery. Public files (logos) are served to anyone;
- * private files only to active members of the file's church.
+ * Resolves a file for HTTP delivery. Public files (logos, announcement pictures) are served to anyone;
+ * private files (people's photos) only to active members of the file's church who can see the directory.
+ * `sessionUser` is for tests; requests use the signed-in user.
  */
-export async function getFileForRequest(id: string) {
+export async function getFileForRequest(id: string, sessionUser?: { id: string } | null) {
   if (!z.uuid().safeParse(id).success) return null;
   const [file] = await runAsSystem((tx) =>
     tx
@@ -64,22 +65,35 @@ export async function getFileForRequest(id: string) {
   );
   if (!file) return null;
   if (file.isPublic) return withContent(file);
-  const user = await getSessionUser();
+  const user = sessionUser === undefined ? await getSessionUser() : sessionUser;
   if (!user) return null;
-  const [m] = await runAsUser(user.id, (tx) =>
-    tx
-      .select({ id: organizationMemberships.id })
+  return (await canSeeDirectory(file.orgId, user.id)) ? withContent(file) : null;
+}
+
+/** Whether this user is an active member of the church with people.view (the same sum loadOrgContext does). */
+async function canSeeDirectory(orgId: string, userId: string) {
+  return runInTenant(orgId, userId, async (tx) => {
+    const [m] = await tx
+      .select({
+        roleId: organizationMemberships.roleId,
+        granted: organizationMemberships.grantedPermissions,
+        revoked: organizationMemberships.revokedPermissions,
+        isOwner: roles.isOwner,
+      })
       .from(organizationMemberships)
+      .innerJoin(roles, eq(roles.id, organizationMemberships.roleId))
       .where(
         and(
-          eq(organizationMemberships.organizationId, file.orgId),
-          eq(organizationMemberships.userId, user.id),
+          eq(organizationMemberships.organizationId, orgId),
+          eq(organizationMemberships.userId, userId),
           eq(organizationMemberships.status, "active"),
         ),
       )
-      .limit(1),
-  );
-  return m ? withContent(file) : null;
+      .limit(1);
+    if (!m) return false;
+    const rp = await tx.select({ key: rolePermissions.permissionKey }).from(rolePermissions).where(eq(rolePermissions.roleId, m.roleId));
+    return effectivePermissions({ isOwner: m.isOwner, rolePermissions: rp.map((r) => r.key), granted: m.granted, revoked: m.revoked }).has("people.view");
+  });
 }
 
 /** Fetches the file's bytes from wherever it is. */

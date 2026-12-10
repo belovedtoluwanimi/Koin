@@ -54,6 +54,7 @@ export function list(fd: FormData, key: string): string[] {
 
 /** Only allow same-site relative redirects. */
 export function safeNext(next: string | null | undefined, fallback = "/app"): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
+  // Only paths on this site: not "//host", "/\\host", or anything with control characters browsers ignore.
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\") || /[\u0000-\u001f\u007f\\]/.test(next)) return fallback;
   return next;
 }

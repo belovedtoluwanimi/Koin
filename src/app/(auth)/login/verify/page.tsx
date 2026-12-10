@@ -1,3 +1,4 @@
+import { safeNext } from "@/server/action";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -8,7 +9,7 @@ export const metadata: Metadata = { title: "Two-step verification", robots: { in
 
 export default async function VerifyPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
-  if (await getSessionUser()) redirect(next?.startsWith("/") && !next.startsWith("//") ? next : "/app");
+  if (await getSessionUser()) redirect(safeNext(next));
   const pending = await getPendingSession();
   if (!pending) redirect(`/login${next ? `?next=${encodeURIComponent(next)}` : ""}`);
   return (

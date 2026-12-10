@@ -1,5 +1,6 @@
 "use server";
 
+import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { ActionState } from "@/components/ui/form";
@@ -12,7 +13,7 @@ import { runInTenant } from "@/server/db";
 import { NotFoundError, ValidationError } from "@/server/errors";
 import { rateLimit } from "@/server/rate-limit";
 import { publicRegistrationInput, registerPublic } from "@/server/services/events";
-import { createVisitor } from "@/server/services/followup";
+import { recordConnectCard } from "@/server/services/followup";
 import { findPublicOrganization } from "@/server/services/organizations";
 import { phoneSchema } from "@/server/services/people";
 import { createPrayer } from "@/server/services/prayer";
@@ -96,7 +97,7 @@ export async function submitConnectCard(_: ActionState, fd: FormData): Promise<A
 
     await runInTenant(org.id, null, async (tx) => {
       const ctx = systemCtx(org.id);
-      const res = await createVisitor(
+      await recordConnectCard(
         ctx,
         {
           firstName: input.firstName,
@@ -115,22 +116,12 @@ export async function submitConnectCard(_: ActionState, fd: FormData): Promise<A
           city: input.city,
           address: input.address,
         },
+        // Linked to the person only when this card created them (see recordConnectCard).
+        input.prayer.length >= 3
+          ? { body: input.prayer, visibility: input.prayerPrivacy, submitterName: `${input.firstName} ${input.lastName}`.trim(), submitterContact: input.phone ?? (input.email || null) }
+          : null,
         tx,
       );
-      if (input.prayer.length >= 3) {
-        await createPrayer(
-          ctx,
-          {
-            body: input.prayer,
-            visibility: input.prayerPrivacy,
-            personId: res.personId,
-            submitterName: `${input.firstName} ${input.lastName}`.trim(),
-            submitterContact: input.phone ?? input.email ?? null,
-            source: source(fd),
-          },
-          tx,
-        );
-      }
     });
     return { message: t("public.thankYou"), data };
   });
@@ -152,6 +143,9 @@ export async function submitEventRegistration(_: ActionState, fd: FormData): Pro
     const eventId = str(fd, "eventId");
     if (bot) return { message: t("public.thankYou"), data: { name: input.firstName, already: false, status: "registered" } };
     const r = await runInTenant(org.id, null, (tx) => registerPublic(systemCtx(org.id), eventId, raw, tx));
+    // A phone number or email isn't proof of who someone is: only show the ticket to whoever created the
+    // person just now. Someone already on file gets it on their own phone or email instead.
+    if (!r.showTicket) return { message: t("public.thankYou"), data: { name: input.firstName, already: r.already, status: r.status, sent: r.ticketSent } };
     const ticketUrl = `/c/${org.slug}/ticket/${r.ticketCode}`;
     return { message: t("public.thankYou"), data: { name: input.firstName, already: r.already, status: r.status, ticketUrl } };
   });
@@ -214,15 +208,22 @@ async function checkinGuard(fd: FormData) {
   const { ip } = await clientInfo();
   // Families check in together on one phone, so this is looser than the other forms.
   await rateLimit(`checkin:${org.slug}:${ip}`, 40, 3600);
-  return { org, token: str(fd, "token") };
+  return { org, ip, token: str(fd, "token") };
 }
 
 export async function checkinPhoneAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return act(async () => {
-    const { org, token } = await checkinGuard(fd);
+    const { org, ip, token } = await checkinGuard(fd);
     const phone = str(fd, "phone");
     const ids = fd.getAll("personId").filter((v): v is string => typeof v === "string");
-    const r = ids.length || str(fd, "step") === "choose" ? await checkin.checkInPeople(org.id, token, phone, ids) : await checkin.checkInByPhone(org.id, token, phone);
+    const choosing = ids.length > 0 || str(fd, "step") === "choose";
+    // Looking up a number shows the first names on it, so lookups are capped tightly: per device (IP)
+    // and per open check-in link, so the link can't be used to try number after number.
+    if (!choosing) {
+      await rateLimit(`checkin-lookup:${org.slug}:${ip}`, 15, 3600);
+      await rateLimit(`checkin-lookup:${org.slug}:${createHash("sha256").update(token).digest("hex").slice(0, 16)}`, 600, 3600);
+    }
+    const r = choosing ? await checkin.checkInPeople(org.id, token, phone, ids) : await checkin.checkInByPhone(org.id, token, phone);
     return { data: { ...r, phone } };
   });
 }

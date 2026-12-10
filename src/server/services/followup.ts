@@ -22,6 +22,8 @@ import { recordActivity } from "./activity";
 import { fireTrigger } from "./automation-engine";
 import { notify } from "./notifications";
 import { churchCalendar } from "./calendar";
+import { queuePublicFormChanges } from "./member-changes";
+import { createPrayer } from "./prayer";
 import { assertTeamMember, createPerson, displayName, findPersonOrThrow, personInput, phoneSchema, type PersonInput } from "./people";
 
 const uuid = z.uuid();
@@ -131,6 +133,8 @@ export const visitorInput = z.object({
   city: personInput.shape.city,
 });
 export type VisitorInput = z.input<typeof visitorInput>;
+/** How self check-in describes a first-timer (checkin.ts). */
+export const CHECKIN_HOW_HEARD = "Checked in at a service";
 
 /**
  * Records a visitor and starts their follow-up journey, then runs the
@@ -139,7 +143,12 @@ export type VisitorInput = z.input<typeof visitorInput>;
  */
 export async function createVisitor(ctx: Ctx, raw: VisitorInput, existingTx?: Tx) {
   ctx.require("followup.create");
-  const input = visitorInput.parse(raw);
+  const parsed = visitorInput.parse(raw);
+  // Choosing who follows up is for people who assign follow-ups; otherwise it's assigned automatically.
+  const input = parsed.assignedToId && !ctx.can("followup.assign") ? { ...parsed, assignedToId: null } : parsed;
+  // No signed-in user: a public form (connect card, event registration, check-in). A matching phone or
+  // email proves nothing, so a match is never changed; differences are queued for the team to check.
+  const publicForm = ctx.userId === null;
   const exec = async (tx: Tx) => {
     const visitDate = input.visitDate ?? (await churchCalendar(tx, ctx.orgId)).today;
     await assertTeamMember(tx, ctx.orgId, input.assignedToId);
@@ -186,8 +195,11 @@ export async function createVisitor(ctx: Ctx, raw: VisitorInput, existingTx?: Tx
         tx,
       ));
 
-    // Someone we already know filled in a card again: add details we didn't have, never overwrite what the team recorded.
-    if (match) {
+    if (match && publicForm) {
+      const formName = input.source === "event" ? "event registration form" : input.howHeard === CHECKIN_HOW_HEARD ? "check-in form" : "connect card";
+      await queuePublicFormChanges(tx, ctx.orgId, match, input, formName);
+    } else if (match) {
+      // Staff added someone we already know: add details we didn't have, never overwrite what the team recorded.
       const fill: Partial<typeof people.$inferInsert> = {};
       if (!match.dateOfBirth && input.dateOfBirth) fill.dateOfBirth = input.dateOfBirth;
       if (!match.gender && input.gender) fill.gender = input.gender;
@@ -201,9 +213,28 @@ export async function createVisitor(ctx: Ctx, raw: VisitorInput, existingTx?: Tx
     }
 
     const r = await startFollowUp(ctx, tx, person, { ...input, visitDate, returning: !!match });
-    return { personId: person.id, ...r };
+    /** matched: an existing person had this phone/email (nothing about them was changed by a public form). */
+    return { personId: person.id, matched: !!match, ...r };
   };
   return existingTx ? exec(existingTx) : ctx.run(exec);
+}
+
+/**
+ * A connect card from the church's public page: the visitor, and their prayer request if they left one.
+ * The prayer is linked to the person only when this card created them. A phone or email that matched
+ * someone already on file proves nothing, so the request keeps just the name and contact given.
+ */
+export async function recordConnectCard(
+  ctx: Ctx,
+  visitor: VisitorInput,
+  prayer: { body: string; visibility: "private" | "team" | "anonymous"; submitterName: string; submitterContact: string | null } | null,
+  tx: Tx,
+) {
+  const res = await createVisitor(ctx, visitor, tx);
+  if (prayer) {
+    await createPrayer(ctx, { ...prayer, personId: res.matched ? null : res.personId, source: visitor.source }, tx);
+  }
+  return res;
 }
 
 /**
@@ -526,6 +557,9 @@ export async function moveStage(ctx: Ctx, followUpId: string, stageId: string) {
   ensureId(stageId, "that stage");
   await ctx.run(async (tx) => {
     const fu = await loadFollowUp(tx, ctx.orgId, followUpId);
+    if (fu.assignedToId !== ctx.userId && !ctx.can("followup.assign")) {
+      throw new ForbiddenError("You can move people assigned to you. Ask your follow-up leader to move this one.");
+    }
     const stages = await listStages(ctx, tx);
     const stage = stages.find((s) => s.id === stageId);
     if (!stage) throw new NotFoundError("We couldn't find that stage.");
@@ -739,6 +773,9 @@ export async function rescheduleTask(ctx: Ctx, taskId: string, dueAt: Date) {
   await ctx.run(async (tx) => {
     const task = await loadTask(tx, ctx.orgId, taskId);
     if (task.status !== "pending") throw new ValidationError("This task is already closed.");
+    if (task.assignedToId !== ctx.userId && !ctx.can("followup.assign")) {
+      throw new ForbiddenError("You can reschedule follow-ups assigned to you. Ask your follow-up leader to change this one.");
+    }
     await tx.update(followUpTasks).set({ dueAt, overdueNotifiedAt: null, escalatedAt: null }).where(eq(followUpTasks.id, task.id));
   });
 }
@@ -819,7 +856,8 @@ export async function listTasks(ctx: Ctx, scope: TaskScope = "mine", limit = 50)
           eq(followUpTasks.organizationId, ctx.orgId),
           eq(followUpTasks.status, "pending"),
           isNull(people.deletedAt),
-          scope === "mine" && ctx.userId ? eq(followUpTasks.assignedToId, ctx.userId) : undefined,
+          // Without followup.assign, people only see their own tasks, whatever the scope (as on the journey board).
+          (scope === "mine" || !ctx.can("followup.assign")) && ctx.userId ? eq(followUpTasks.assignedToId, ctx.userId) : undefined,
           scope === "overdue" ? lt(followUpTasks.dueAt, now) : undefined,
           scope === "unassigned" ? isNull(followUpTasks.assignedToId) : undefined,
           scope === "escalated" ? isNotNull(followUpTasks.escalatedAt) : undefined,

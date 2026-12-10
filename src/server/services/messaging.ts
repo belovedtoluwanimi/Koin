@@ -4,8 +4,8 @@ import { z } from "zod";
 import type { Ctx } from "@/server/authz/context";
 import type { Tx } from "@/server/db";
 import { runAsSystem, runInTenant } from "@/server/db";
-import { integrations, messageTemplates, messages, organizations, people, users } from "@/server/db/schema";
-import { NotFoundError, ValidationError } from "@/server/errors";
+import { groupMembers, groups, integrations, messageTemplates, messages, organizations, people, users } from "@/server/db/schema";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/server/errors";
 import { resolveProvider } from "@/server/integrations";
 import { recordActivity } from "./activity";
 import { audit } from "./audit";
@@ -13,6 +13,7 @@ import { enqueueJob } from "./jobs";
 import { assertWithinLimit } from "./limits";
 import { SMS_FALLBACK_MAX_CHARS, smsFallbackOn } from "./sms";
 import { LimitError } from "@/server/errors";
+import { groupVisibility } from "./groups";
 import { findPersonOrThrow } from "./people";
 import { renderTemplate, toWhatsAppNumber, whatsAppLink } from "@/lib/phone";
 import { notify } from "./notifications";
@@ -71,14 +72,39 @@ export const sendInput = z.object({
 });
 
 /**
+ * Who a sender may message by person id: anyone in the directory with people.view, otherwise
+ * only members of groups they lead or oversee (a group leader messaging their own group).
+ */
+async function assertCanMessage(tx: Tx, ctx: Ctx, personId: string) {
+  if (ctx.can("people.view")) return;
+  const groupsTheyLead = groupVisibility(ctx);
+  if (groupsTheyLead) {
+    const [m] = await tx
+      .select({ personId: groupMembers.personId })
+      .from(groupMembers)
+      .innerJoin(groups, eq(groups.id, groupMembers.groupId))
+      .where(and(eq(groupMembers.personId, personId), eq(groupMembers.organizationId, ctx.orgId), groupsTheyLead))
+      .limit(1);
+    if (m) return;
+  }
+  throw new ForbiddenError("You can message the people in groups you lead. To message anyone else you need access to People.");
+}
+
+/**
  * Records an outbound message and queues delivery.
  * If the channel has no connected provider the message is stored as
  * `not_sent` with the reason — KOIN never pretends a message went out.
  */
-export async function sendMessage(ctx: Ctx, raw: z.input<typeof sendInput>, existingTx?: Tx, extra: { broadcastId?: string; mediaUrl?: string | null } = {}) {
+export async function sendMessage(
+  ctx: Ctx,
+  raw: z.input<typeof sendInput>,
+  existingTx?: Tx,
+  extra: { broadcastId?: string; mediaUrl?: string | null; /** The caller has already checked this sender may reach this person. */ personChecked?: boolean } = {},
+) {
   ctx.require("messages.send");
   const input = sendInput.parse(raw);
   const exec = async (tx: Tx) => {
+    if (!extra.personChecked) await assertCanMessage(tx, ctx, input.personId);
     const person = await findPersonOrThrow(tx, ctx.orgId, input.personId);
     const [org] = await tx
       .select({ name: organizations.name, country: organizations.country, timezone: organizations.timezone })

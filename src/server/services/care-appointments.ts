@@ -198,7 +198,17 @@ async function assertFree(
   }
 }
 
-async function assertCounsellor(tx: Tx, ctx: Ctx, userId: string) {
+async function assertCounsellor(
+  tx: Tx,
+  ctx: Ctx,
+  userId: string,
+  c: { assignedToId: string | null },
+) {
+  // Naming a counsellor shows them the whole case (see careVisibility), so
+  // bringing in anyone other than yourself or the current assignee is an
+  // assignment: it needs care.assign.
+  if (userId !== ctx.userId && userId !== c.assignedToId)
+    ctx.require("care.assign");
   if (!(await careTeam(ctx, tx)).some((m) => m.id === userId)) {
     throw new ValidationError(
       "Choose someone on the team who can see care cases.",
@@ -220,7 +230,7 @@ export async function scheduleAppointment(
       throw new ValidationError(
         "This case is resolved. Reopen it to book an appointment.",
       );
-    await assertCounsellor(tx, ctx, input.counsellorId);
+    await assertCounsellor(tx, ctx, input.counsellorId, c);
     await assertFree(
       tx,
       ctx.orgId,
@@ -293,11 +303,11 @@ export async function updateAppointment(
   ctx.require("care.edit");
   const input = appointmentInput.parse(raw);
   return ctx.run(async (tx) => {
-    const { a } = await visibleAppointment(tx, ctx, id);
+    const { a, c } = await visibleAppointment(tx, ctx, id);
     if (a.status !== "scheduled")
       throw new ValidationError("Only an upcoming appointment can be changed.");
     if (input.counsellorId !== a.counsellorId)
-      await assertCounsellor(tx, ctx, input.counsellorId);
+      await assertCounsellor(tx, ctx, input.counsellorId, c);
     await assertFree(
       tx,
       ctx.orgId,

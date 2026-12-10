@@ -298,6 +298,12 @@ export async function setMemberStatus(ctx: OrgContext, membershipId: string, sta
     if (m.isOwner && status !== "active" && (await ownerCount(tx, ctx.orgId)) <= 1) {
       throw new ValidationError("Every church needs at least one owner.");
     }
+    // Bringing back someone who was removed gives them their role and individual permissions again:
+    // the same rule as assigning them, so you can't restore access you don't have yourself.
+    if (status === "active" && m.status === "removed") {
+      await assertCanAssignRole(tx, ctx, m.roleId);
+      assertCanGrant(ctx, m.granted);
+    }
     if (status === "active") await assertWithinLimit(tx, ctx.orgId, "teamUsers", m.status === "removed" ? 1 : 0);
     await tx.update(organizationMemberships).set({ status }).where(eq(organizationMemberships.id, m.id));
     await audit(tx, ctx, {

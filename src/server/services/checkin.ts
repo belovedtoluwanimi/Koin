@@ -10,7 +10,7 @@ import { NotFoundError, ValidationError } from "@/server/errors";
 import { markPresent } from "./attendance";
 import { audit } from "./audit";
 import { churchCalendar } from "./calendar";
-import { createVisitor } from "./followup";
+import { CHECKIN_HOW_HEARD, createVisitor } from "./followup";
 import { phoneSchema } from "./people";
 
 /**
@@ -193,7 +193,7 @@ export async function checkInFirstTimer(orgId: string, token: string, raw: z.inp
         email: input.email,
         visitDate: occ.date,
         source: "qr",
-        howHeard: "Checked in at a service",
+        howHeard: CHECKIN_HOW_HEARD,
         whatsappOptIn: input.whatsappOptIn,
       },
       tx,

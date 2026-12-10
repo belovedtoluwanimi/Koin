@@ -10,11 +10,11 @@ import { runAsSystem, type Tx } from "@/server/db";
 import { organizations, payments, promoCodes, promoRedemptions, subscriptionPlans, subscriptions, users } from "@/server/db/schema";
 import { appUrl, sendEmail } from "@/server/email";
 import { decryptJson, encryptJson } from "@/server/encryption";
-import { env } from "@/server/env";
 import { NotFoundError, ValidationError } from "@/server/errors";
 import * as paystack from "@/server/integrations/paystack";
 import { audit } from "./audit";
 import { getPlan, usage } from "./limits";
+import { platformAdminEmails } from "./ops-alerts";
 
 const DAY = 86_400_000;
 /** Days a church keeps its plan after a renewal fails or a free period ends without payment. */
@@ -476,12 +476,7 @@ async function renewWithCard(orgId: string, planCode: string, interval: BillingI
 
 /* ─────────────────────────── Pilot links ─────────────────────────── */
 
-const isPlatformAdmin = (email: string) =>
-  (env().PLATFORM_ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean)
-    .includes(email.toLowerCase());
+const isPlatformAdmin = (email: string) => platformAdminEmails().includes(email.toLowerCase());
 
 export function requirePlatformAdmin(user: { email: string; emailVerified: boolean } | null) {
   if (!user || !user.emailVerified || !isPlatformAdmin(user.email)) throw new NotFoundError();

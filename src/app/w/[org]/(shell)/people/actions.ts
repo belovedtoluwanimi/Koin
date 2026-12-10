@@ -8,6 +8,7 @@ import { recordActivity } from "@/server/services/activity";
 import { addPerson } from "@/server/services/followup";
 import * as people from "@/server/services/people";
 import * as tools from "@/server/services/people-tools";
+import { erasePerson } from "@/server/services/person-erasure";
 import { ValidationError } from "@/server/errors";
 import { setPersonPhoto } from "@/server/services/membership";
 import { reviewChangeRequest } from "@/server/services/member-changes";
@@ -184,6 +185,17 @@ export async function restorePersonAction(slug: string, id: string): Promise<Act
     const ctx = await requireOrg(slug, "people.delete");
     const p = await tools.restorePerson(ctx, id);
     return `${p.firstName} is back in the directory.`;
+  });
+  refreshWorkspace(slug);
+  return res;
+}
+
+/** Owner only: permanently erases an archived person and everything linked to them (name + password to confirm). */
+export async function erasePersonAction(slug: string, id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const res = await act(async () => {
+    const ctx = await requireOrg(slug, "people.delete");
+    await erasePerson(ctx, id, { confirmName: str(fd, "confirmName"), password: str(fd, "password") });
+    return "Permanently erased.";
   });
   refreshWorkspace(slug);
   return res;

@@ -212,6 +212,8 @@ const en = {
   "public.reg.alreadyBody": "We have your place for {title}. See you there!",
   "public.reg.registered": "You're registered, {name}!",
   "public.reg.registeredBody": "We've saved your place for {title}. Show your ticket at the door.",
+  "public.reg.ticketSent": "We've sent your ticket to the phone number or email we have for you.",
+  "public.reg.ticketNotSent": "We couldn't send your ticket just now. The team at the door can find your place by name.",
   "public.reg.phoneHint": "We'll use this to confirm your place.",
   "public.reg.bringing": "Bringing anyone?",
   "public.reg.guests.one": "Me + {count} guest",

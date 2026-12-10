@@ -157,6 +157,7 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
             filter={filter}
             canEdit={canEdit}
             canArchive={canArchive}
+            canErase={ctx.membership.isOwner}
             archived={archived}
             options={{ team, groups: options.groups, tags: options.tags }}
           />

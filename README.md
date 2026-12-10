@@ -200,7 +200,7 @@ Integrations sit behind a provider interface (`src/server/integrations`). KOIN n
 | Channel | Status |
 | --- | --- |
 | **WhatsApp** (Meta Cloud API) | Implemented. Credentials are verified against Meta when connecting, encrypted at rest and decrypted only server-side. Delivery-status webhook at `/api/webhooks/whatsapp`. Meta only allows free-form text inside the 24-hour customer-service window; outside it Meta rejects the message and KOIN records it as `failed`. |
-| **Email** (Gmail/SMTP or Resend) | Implemented. Gmail via `GMAIL_USER` + `GMAIL_APP_PASSWORD`, any SMTP server via `SMTP_*`, or Resend via `RESEND_API_KEY`. `/api/health` shows which one is active. |
+| **Email** (Gmail/SMTP or Resend) | Implemented. Gmail via `GMAIL_USER` + `GMAIL_APP_PASSWORD`, any SMTP server via `SMTP_*`, or Resend via `RESEND_API_KEY`. `/api/health` shows which one is active (send `Authorization: Bearer <CRON_SECRET>` to see the details). |
 | **SMS** | Interface only; messages are recorded as Not sent. |
 | **Payments** | Paystack (cards, transfer, USSD), monthly or yearly in naira. See `docs/pricing.md`. |
 

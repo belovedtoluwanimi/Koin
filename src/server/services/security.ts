@@ -251,6 +251,17 @@ export async function noteSignIn(userId: string, info: { userAgent: string | nul
   );
 }
 
+/** Someone keeps getting the two-step code wrong: they have the password, so the owner should know. */
+export async function warnTwoFactorFailures(userId: string, info: { userAgent: string | null; ip: string }) {
+  const u = await loadUser(userId);
+  await notify(
+    u.email,
+    u.name,
+    "Someone is trying to sign in to your KOIN account",
+    `Someone entered your KOIN password correctly but got the two-step code wrong several times.\n\nDevice: ${describeDevice(info.userAgent)}\nIP address: ${info.ip}\n\nIf this wasn't you, your password is known to someone else: change it now at ${appUrl("/forgot-password")} and sign out every other device at ${appUrl("/account/security")}.`,
+  );
+}
+
 /** Remember the device someone signs up on, so their next sign-in from it isn't reported as new. */
 export async function rememberDevice(userId: string, info: { userAgent: string | null }) {
   const key = sha256(`${describeDevice(info.userAgent)}|${info.userAgent ?? ""}`).slice(0, 32);

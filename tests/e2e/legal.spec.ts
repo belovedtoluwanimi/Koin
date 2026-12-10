@@ -17,9 +17,18 @@ test("terms, privacy, refund and contact pages are public and linked from every 
   for (const name of ["Terms", "Privacy", "Refund policy", "Contact"]) await expect(footer.getByRole("link", { name, exact: true })).toBeVisible();
 });
 
-test("health reports whether payments are in test or live mode, never the key", async ({ request }) => {
-  const res = await request.get("/api/health");
+test("health tells strangers only ok/error; details need the cron secret and never show the key", async ({ request }) => {
+  const open = await request.get("/api/health");
+  expect(await open.json()).toEqual({ status: "ok" });
+  const res = await request.get("/api/health", { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
   const body = await res.text();
   expect(JSON.parse(body)).toMatchObject({ payments: "test" });
   expect(body).not.toContain("sk_test");
+});
+
+test("pages carry a nonce-based Content Security Policy", async ({ request }) => {
+  const res = await request.get("/");
+  const csp = res.headers()["content-security-policy"] ?? "";
+  expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'/);
+  expect(csp).not.toContain("'unsafe-inline' https://js.paystack.co");
 });

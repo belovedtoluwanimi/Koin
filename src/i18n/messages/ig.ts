@@ -207,6 +207,8 @@ const m: Messages = {
   "public.reg.alreadyBody": "Anyị jidere ohere gị maka {title}. Ka anyị hụ gị ebe ahụ!",
   "public.reg.registered": "I debanyela aha, {name}!",
   "public.reg.registeredBody": "Anyị echekwala ohere gị maka {title}. Gosi tiketi gị n'ọnụ ụzọ.",
+  "public.reg.ticketSent": "Anyị ezitela tiketi gị na nọmba ekwentị ma ọ bụ email anyị nwere maka gị.",
+  "public.reg.ticketNotSent": "Anyị enweghị ike iziga tiketi gị ugbu a. Ndị otu nọ n'ọnụ ụzọ nwere ike ịchọta ohere gị site n'aha gị.",
   "public.reg.phoneHint": "Anyị ga-eji ya kwado ohere gị.",
   "public.reg.bringing": "Ị na-akpọta onye ọ bụla?",
   "public.reg.guests.one": "Mụ + ọbịa {count}",

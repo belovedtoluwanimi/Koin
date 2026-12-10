@@ -24,7 +24,7 @@ export default async function ProfileChangesPage({ params }: { params: Promise<{
           </Link>
         }
         title="Profile changes"
-        description="Members asked for these changes in the member app. Approving applies them to their profile."
+        description="Changes members asked for in the member app, and new details sent on a public form for someone already on file. Approving applies them to their profile."
       />
       {!list.length ? (
         <EmptyState title="Nothing waiting" description="When a member updates their details in the member app, it shows up here for you to check." />

@@ -371,7 +371,7 @@ export async function openNotificationAction(fd: FormData) {
   // Notifications from before links were workspace-relative may still carry "/w/<slug>/…".
   const relative = href.startsWith(`/w/${ctx.org.slug}/`) ? href.slice(`/w/${ctx.org.slug}`.length) : href;
   const safe =
-    relative === "" ? "" : /^#[a-z0-9-]+$/i.test(relative) ? relative : relative.startsWith("/") && !relative.startsWith("//") ? relative : "/notifications";
+    relative === "" ? "" : /^#[a-z0-9-]+$/i.test(relative) ? relative : relative.startsWith("/") && !relative.startsWith("//") && !relative.includes("\\") ? relative : "/notifications";
   refresh(ctx.org.slug, "");
   redirect(`/w/${ctx.org.slug}${safe}`);
 }

@@ -293,6 +293,7 @@ export const GUIDE: GuideGroup[] = [
           { title: "Change many people at once", detail: "Tick people in the list, or “Select all” to take everyone matching your filters. Then add or remove a tag, change status, assign a leader, add to a group or archive. Up to 500 at a time, and every change is recorded." },
           { title: "Merge duplicates", detail: "When a profile looks like someone else's, KOIN shows “This might be the same person”. Press “Compare and merge”, choose which record to keep, and press “Merge records”. Attendance, groups, follow-up, care, prayer and messages all move across." },
           { title: "Undo an archive", detail: "People → “Archived” lists everyone archived. Press “Restore” to bring someone back." },
+          { title: "Erase someone for good (owners only)", detail: "When someone asks for their data to be deleted, archive them, then go to People → “Archived” and press “Erase”. Type their name and your password. Everything linked to them is deleted and can't be brought back; the audit log keeps its entries without their name." },
           { title: "Export", detail: "“Export” downloads everyone as a CSV (for those allowed). With filters on, it downloads just the people shown." },
         ],
       },

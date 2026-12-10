@@ -13,6 +13,7 @@ import { recordActivity } from "./activity";
 import { audit } from "./audit";
 import { churchCalendar } from "./calendar";
 import { createVisitor } from "./followup";
+import { queuePublicFormChanges } from "./member-changes";
 import { sendMessage } from "./messaging";
 import { personInput, phoneSchema } from "./people";
 
@@ -295,16 +296,21 @@ export async function promoteWaitlist(tx: Tx, orgId: string, eventId: string) {
     moved.push(w);
   }
   if (moved.length) {
-    const [org] = await tx.select({ slug: organizations.slug }).from(organizations).where(eq(organizations.id, orgId));
-    const { timezone } = await churchCalendar(tx, orgId);
-    const when = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(e.startsAt);
     for (const w of moved) {
-      const link = appUrl(`/c/${org!.slug}/ticket/${w.ticketCode}`);
+      const { link, when } = await ticketDetails(tx, orgId, e, w.ticketCode);
       const body = `Hi {{first_name}}, good news: a place has opened up for ${e.title} (${when}), and it's yours. Your ticket: ${link}`;
       await tellPerson(tx, orgId, w.person, body, `A place for you at ${e.title}`);
     }
   }
   return moved.length;
+}
+
+/** The link to a ticket and when the event starts, in the church's words and time zone. */
+async function ticketDetails(tx: Tx, orgId: string, e: { startsAt: Date }, ticketCode: string | null) {
+  const [org] = await tx.select({ slug: organizations.slug }).from(organizations).where(eq(organizations.id, orgId));
+  const { timezone } = await churchCalendar(tx, orgId);
+  const when = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(e.startsAt);
+  return { link: appUrl(`/c/${org!.slug}/ticket/${ticketCode}`), when };
 }
 
 /** Sends an event message by WhatsApp (or SMS fallback) if they have a phone, else email. Never fails the caller. */
@@ -447,7 +453,7 @@ export async function registerPublic(ctx: Ctx, eventId: string, raw: z.input<typ
   const email = input.email ?? null;
   const phone = input.phone ?? null;
   const [match] = await tx
-    .select({ id: people.id })
+    .select()
     .from(people)
     .where(
       and(
@@ -488,7 +494,31 @@ export async function registerPublic(ctx: Ctx, eventId: string, raw: z.input<typ
     isNew = true;
   }
   const r = await insertRegistration(tx, ctx, e, personId, input.guests, "public_form");
-  return { personId, already: r.already, isNew, title: e.title, status: r.status, ticketCode: r.ticketCode, registrationId: r.id };
+  // Anyone can type a phone number or email. When it matched someone already on file, their ticket goes
+  // to their own phone or email rather than to this browser, and nothing on their record changes: new
+  // details are queued for the team to check.
+  let ticketSent = false;
+  if (match) {
+    await queuePublicFormChanges(tx, ctx.orgId, match, { email, phone, whatsappOptIn: input.whatsappOptIn }, "event registration form");
+    const { link, when } = await ticketDetails(tx, ctx.orgId, e, r.ticketCode);
+    const body =
+      r.status === "waitlisted"
+        ? `Hi {{first_name}}, you're on the waiting list for ${e.title} (${when}). We'll message you if a place opens up. Your place in the queue: ${link}`
+        : `Hi {{first_name}}, you're registered for ${e.title} (${when}). Show this ticket at the door: ${link}`;
+    ticketSent = await tellPerson(tx, ctx.orgId, match, body, `Your ticket for ${e.title}`);
+  }
+  return {
+    personId,
+    already: r.already,
+    isNew,
+    title: e.title,
+    status: r.status,
+    ticketCode: r.ticketCode,
+    registrationId: r.id,
+    /** The ticket may be shown on screen only when this submission created the person. */
+    showTicket: isNew,
+    ticketSent,
+  };
 }
 
 /** A signed-in member registers themselves (member app). Same rules as the public form. */

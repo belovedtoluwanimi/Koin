@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
+import { cronAuthorized } from "@/server/cron-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -24,8 +25,25 @@ function dbRegion(url: string | undefined): string | null {
  * categories, the database region and round-trip latency, the app's own
  * region, which email provider is active and whether payments are in test or
  * live mode — never messages or secrets.
+ *
+ * The public answer is only "ok" or "error" (enough for an uptime monitor).
+ * The details need `Authorization: Bearer <CRON_SECRET>`, so strangers can't
+ * learn how the service is set up.
  */
-export async function GET() {
+export async function GET(req: Request) {
+  const res = await check();
+  let detailed = false;
+  try {
+    detailed = cronAuthorized(req);
+  } catch {
+    // Configuration is broken; the public answer below still says "error".
+  }
+  if (detailed) return res;
+  const body = (await res.json()) as { status: string };
+  return NextResponse.json({ status: body.status }, { status: res.status, headers: { "Cache-Control": "no-store" } });
+}
+
+async function check() {
   const headers = { "Cache-Control": "no-store" };
   const appRegion = process.env.VERCEL_REGION ?? null;
   const region = dbRegion(process.env.DATABASE_URL);
